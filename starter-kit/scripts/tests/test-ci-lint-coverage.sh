@@ -106,6 +106,43 @@ scenario "a step NAME that says make lint does not count" 1 \
 scenario "make -n (a dry run) does not run the target" 1 \
   "$MAKEFILE" "${HEADER}      - run: make -n lint\n"
 
+# A CI that needs a display runs `xvfb-run [options] make …`, which read as covering
+# nothing. The make counts behind the options every xvfb-run documents, in the form its
+# usage shows; any other form leaves the step unread.
+scenario "make behind xvfb-run -a runs the target" 0 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run -a make lint\n"
+
+scenario "make behind xvfb-run with server arguments runs the target" 0 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run -a -s \"-screen 0 1280x800x24\" make lint\n"
+
+scenario "make behind xvfb-run with a long option and its value runs the target" 0 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run --server-args=\"-screen 0 1280x800x24\" make lint\n"
+
+scenario "make behind an xvfb-run option the gate cannot read does not count" 1 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run --unknown make lint\n"
+
+scenario "make behind a long option xvfb-run does not have does not count" 1 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run --bogus=1 make lint\n"
+
+# -h prints the usage and exits 0 without running the command: a green step
+# that runs nothing.
+scenario "make behind xvfb-run -h never runs" 1 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run -h make lint\n"
+
+# -d is in Fedora's xvfb-run only; Debian's and Ubuntu's reject it and run
+# nothing. Which one CI has is not in the workflow file.
+scenario "make behind xvfb-run -d, which only some xvfb-run accept, does not count" 1 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run -d make lint\n"
+
+scenario "a dry run behind xvfb-run is still a dry run" 1 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run -a make -n lint\n"
+
+scenario "a cd behind xvfb-run does not undo a cd elsewhere" 1 \
+  "$MAKEFILE" "${HEADER}      - run: cd sub && xvfb-run cd . && make lint\n"
+
+scenario "a shell behind xvfb-run is a wrapper the gate cannot read" 1 \
+  "$MAKEFILE" "${HEADER}      - run: xvfb-run -a sh -c 'make lint'\n"
+
 scenario "make -C <another directory> runs another Makefile" 1 \
   "$MAKEFILE" "${HEADER}      - run: make -C sub lint\n"
 

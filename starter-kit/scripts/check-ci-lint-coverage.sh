@@ -105,6 +105,9 @@ fi
 #     other reusable workflows. Being callable is not being called: a reusable
 #     workflow that nothing reaches covers nothing;
 #   - in a job and step that are not switched off with `if: false`;
+#   - with make as the command, alone or after `VAR=value`, `time`, `env`,
+#     `command` or `exec`, or behind `xvfb-run` with only the options
+#     `behind_xvfb_run` below reads;
 #   - in this directory — the step's `working-directory`, else the job's
 #     default, else the workflow's, else the root; no `cd elsewhere`,
 #     `make -C dir` or `make -f other` — and for real, not `make -n`/`-q`/`-t`.
@@ -115,9 +118,10 @@ fi
 # a step calls goes on to do. So it errs one way on purpose: a form it cannot
 # read is never counted as coverage — a workflow in another repository
 # (`owner/repo/…@ref`), a `uses:` built from an expression, a workflow that is
-# not block-style YAML, a `make` reached through a wrapper script, a variable
-# or `eval`. "Covered" means a step that is not visibly switched off names the
-# target: evidence that CI runs it, not proof.
+# not block-style YAML, a `make` reached through a wrapper script or a shell
+# (`sh -c`, `bash -c`), `xvfb-run` with an option this gate does not list, a
+# variable or `eval`. "Covered" means a step that is not visibly switched off
+# names the target: evidence that CI runs it, not proof.
 #
 # A deliberately small YAML reader (block style, which is how workflows are
 # written): the kit stays stdlib-only, and an unreadable workflow covers nothing.
@@ -257,6 +261,27 @@ def make_targets(args):
     return targets
 
 
+# xvfb-run runs its command in the caller's directory, so a make behind it counts — only behind
+# options every xvfb-run's usage lists, in the form shown there. Anything else (`-h`, `-d`,
+# `-n99`, `--server-args ARGS`, a shell) leaves the step unread.
+XVFB_RUN_VALUE_OPTIONS = ("--error-file=", "--auth-file=", "--server-num=",
+                          "--xauth-protocol=", "--server-args=", "--wait=")
+
+
+def behind_xvfb_run(words):
+    i = 1
+    while i < len(words) and words[i].startswith("-"):
+        if words[i] in ("-a", "-l", "--auto-servernum", "--listen-tcp") or words[i].startswith(
+                XVFB_RUN_VALUE_OPTIONS):
+            i += 1
+        elif words[i] in ("-e", "-f", "-n", "-p", "-s", "-w"):
+            i += 2
+        else:
+            return []
+    command = words[i:]
+    return command if command and os.path.basename(command[0]) in ("make", "gmake") else []
+
+
 def run_targets(script):
     try:
         # A line break ends a command like `;` does — after the newline, so a
@@ -276,6 +301,8 @@ def run_targets(script):
             words = words[1:]
         while words and words[0] in ("time", "env", "command", "exec"):
             words = words[1:]
+        if words and os.path.basename(words[0]) == "xvfb-run":
+            words = behind_xvfb_run(words)
         if words and words[0] == "cd":
             elsewhere = not (len(words) > 1 and same(words[1], "."))
         elif words and os.path.basename(words[0]) in ("make", "gmake") and not elsewhere:
