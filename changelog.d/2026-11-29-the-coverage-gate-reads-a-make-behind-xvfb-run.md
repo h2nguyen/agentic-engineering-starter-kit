@@ -1,5 +1,0 @@
-# The coverage gate reads a make behind xvfb-run
-
-## Fixed
-
-- `check-ci-lint-coverage.sh` counts a `make` that a workflow step runs behind `xvfb-run`, as a Linux CI that needs a display runs its suite: `run: xvfb-run -a make lint` covers `lint`. It used to count a `make` only where it was the command itself, so such a workflow failed with "these 'lint' sub-targets run in no workflow" although it ran them. The gate reads only the options every `xvfb-run` documents, in the form its usage text shows: `-a` and `-l`; `-e`, `-f`, `-n`, `-p`, `-s` and `-w` with the value as the next word; and their long forms, a value joined with `=` (`--server-args=ARGS`). Anything else leaves the step unread, as before: `-h`, which prints the usage and runs nothing; `-d`, which Fedora's `xvfb-run` accepts and Debian's and Ubuntu's reject; an attached or separated form (`-n99`, `--server-args ARGS`); an option it does not know; and a command behind `xvfb-run` other than `make`, such as `sh -c '…'`. A repository that passed before still passes. You get this by copying the kit's scripts in upgrade step 2.
