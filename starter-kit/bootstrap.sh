@@ -236,12 +236,12 @@ fi
 existing_workspace() {
   local f d
   for f in CLAUDE.md AGENTS.md .cursorrules .github/copilot-instructions.md; do
-    if [ -f "$TARGET/$f" ]; then echo "$f"; fi
+    if [ -f "$TARGET/$f" ] || [ -L "$TARGET/$f" ]; then echo "$f"; fi
   done
   for d in .claude/rules .claude/skills .claude/agents .claude/commands .cursor/rules \
            .github/instructions docs/agent-rules; do
-    if [ -d "$TARGET/$d" ]; then
-      ( cd "$TARGET" && find "$d" -type f | sort | head -5 )
+    if [ -d "$TARGET/$d" ] || [ -L "$TARGET/$d" ]; then
+      ( cd "$TARGET" && find "$d" \( -type f -o -type l \) | sort | sed -n '1,5p' )
     fi
   done
   return 0
@@ -340,9 +340,10 @@ install_file() { # $1 = kit-relative src, $2 = target-relative dst, $3 = "x" for
 }
 
 retarget_rule_links() { # $1 = target-relative file: rewrite .claude/rules/ links for non-claude layouts
-  local f="$TARGET/$1"
+  local f="$TARGET/$1" rules=docs/agent-rules
+  if [ "$1" = .github/copilot-instructions.md ]; then rules="../$rules"; fi
   [ -f "$f" ] || return 0
-  sed -i.bak 's|\.claude/rules/|docs/agent-rules/|g' "$f" && rm -f "$f.bak"
+  sed -i.bak "s|\\.claude/rules/|$rules/|g" "$f" && rm -f "$f.bak"
 }
 
 install_dir() { # $1 = kit-relative src dir, $2 = target-relative dst dir

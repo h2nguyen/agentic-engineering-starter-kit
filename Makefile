@@ -87,11 +87,12 @@ agent-feedback:
 ci-lint-coverage:
 	$(KIT)/scripts/check-ci-lint-coverage.sh
 
-## constitution — AGENTS.md and CLAUDE.md link only to files that exist. The
+## constitution — the entry points and installation instructions link only to files that exist. The
 ## kit ships this check unchained and leaves the choice to the adopter; this
 ## repository chains it.
 constitution:
 	$(KIT)/scripts/check-constitution.sh
+	$(KIT)/scripts/check-constitution.sh INSTALLING.md
 
 ## guide-templates — every template the guide embeds matches its kit file.
 guide-templates:

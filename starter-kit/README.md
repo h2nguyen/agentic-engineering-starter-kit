@@ -57,7 +57,8 @@ conventions beat the blueprint's defaults (guide § 4.4).
 `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, or files under
 `.claude/rules`, `.claude/skills`, `.claude/agents`, `.claude/commands`,
 `.cursor/rules`, `.github/instructions` or `docs/agent-rules` — stops a first
-install before anything is written. The message names what it found and
+install before anything is written. Linked rules and skill directories count
+even when their contents live elsewhere. The message names what it found and
 points at the Harmonize track. Once the user has approved installing beside
 those files, re-run with `--alongside-existing`; they are still never
 overwritten. On every tool but Claude Code a rule is read because the
@@ -317,7 +318,10 @@ with the kit's, whichever version you started from.
    workflow, the workspace changelog, and every changelog fragment,
    knowledge-base entry and decision record are never replaced. Some of yours
    started as kit skeletons, and a fix to a skeleton reaches you only by
-   hand — compare them and take what applies:
+   hand. For Copilot, update older rule links in `.github/copilot-instructions.md`
+   from `docs/agent-rules/…` to `../docs/agent-rules/…`. Run `make constitution`
+   to check the links from the recorded tool's entry point. For the other skeletons,
+   compare them and take what applies:
    ```bash
    diff -u changelog.d/README.md "$KIT"/starter-kit/changelog.d/README.md
    diff -u docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md "$KIT"/starter-kit/docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md
@@ -520,7 +524,7 @@ say which file is missing.
 | `check-<gate>.sh is installed but 'lint' never runs it` | Your own Makefile does not chain a gate the kit installed. All five are held: `registry-drift`, `registry-ids`, `kb-shape`, `graph-links`, `ci-lint-coverage` | Add the target the message names to the `lint:` prerequisites |
 | `STOP: … already has an agent workspace of its own` (installer) | A first install found agent instructions, rules or skills the kit did not write | Follow the Harmonize track in `SETUP-PROMPT.md`; once the user approves installing beside them, re-run with `--alongside-existing`. Nothing was written |
 | `this kit is inside the project it would install into` (installer) | The kit was cloned or copied, as a whole repository, into the target | Clone it outside the project and run it from there; remove the copy inside. Nothing was written |
-| `no constitution links this rule` (`make constitution`) | On `agents`, `cursor` or `copilot`, a rule under `docs/agent-rules/` is linked from no constitution, so no session reads it | Link it from `AGENTS.md` or `.github/copilot-instructions.md` the way the template indexes its rules, or delete the rule |
+| `does not link this rule` (`make constitution`) | The recorded tool's entry point has no link to this rule | Add the link to the named file. Use `docs/agent-rules/…` in `AGENTS.md` and `../docs/agent-rules/…` in `.github/copilot-instructions.md` |
 | `more than one agentic tool is set up … no --tool was given` | The installer found the files of several agent tools and nobody to ask | Re-run with `--tool` naming the one to install for. Nothing was written |
 | `link '…' names a file that does not exist` or `unfilled placeholder '<…>'` (`make constitution`) | The constitution points at a rule that was never written — the template's `testing.md` and `security.md` are examples — or it or `project-annotations.md` still has template text in it | Write the file, fix the link or delete the line; replace the placeholder or delete the row. Angle brackets that are meant to stay go in backticks |
 | `CHANGELOG.md is out of date with changelog.d/` | A fragment was added, or the generated file was edited by hand | `make registry-generate`, and commit the result with the fragment |
@@ -541,7 +545,7 @@ on these things:
 |---|---|
 | A relative Markdown link to a file or directory that does not exist | The template's `testing.md` and `security.md` lines, left in a project that never wrote those rules; a rule that was renamed without its index line |
 | A template placeholder nobody filled in: `<…>` that opens with a letter and contains a space, outside code | `<Project Name>`, `<language, framework, versions>`, `<add one line per rule file …>`, and every `<fill in: …>` of `project-annotations.md` |
-| On `agents`, `cursor` and `copilot` (as `.starter-kit-version` records): a rule under `docs/agent-rules/` that no constitution links | The kit's rules installed beside an `AGENTS.md` of your own, which links none of them |
+| A missing entry point for the recorded tool, or a rule under `docs/agent-rules/` missing from the active rule index on `agents`, `cursor` or `copilot` | On an `agents` install, a rule linked only from `CLAUDE.md` is missing from `AGENTS.md` |
 
 `make lint` checks neither. The typed-link gate resolves `Related:`,
 `Enforces:` and `Hands off to:` lines, not ordinary links, so a constitution
