@@ -34,7 +34,7 @@
 
   "graph": {
     "nodes": {
-      "RULE": ["starter-kit/rules/*.md"],
+      "RULE": ["starter-kit/rules/*.md", ".claude/rules/project-annotations.md"],
       "SKILL": ["starter-kit/skills/*/SKILL.md"],
       "AGENT": ["starter-kit/agents/*.md"],
       "COMMAND": ["starter-kit/commands/*.md"],

@@ -368,7 +368,9 @@ for tool in claude agents cursor copilot; do
     && grep -q 'project-annotations\.md' "$rules_dir/comments-and-annotations.md" \
     && ok "$tool: the comments rule asks the project to edit nothing in it, and names the file that holds the project's half" \
     || bad "$tool: the comments rule still has a part to fill in, or names testing.md: $(grep -ciE 'fill-in|complete the second table|testing\.md' "$rules_dir/comments-and-annotations.md") line(s)"
-  grep -qF "(${rules_dir#"$R"/}/project-annotations.md)" "$c" \
+  rule_href="${rules_dir#"$R"/}"
+  if [ "$tool" = copilot ]; then rule_href="../$rule_href"; fi
+  grep -qF "($rule_href/project-annotations.md)" "$c" && [ -f "$(dirname "$c")/$rule_href/project-annotations.md" ] \
     && ok "$tool: the constitution's rule index links it, at this layout's path" || bad "$tool: the constitution does not link ${rules_dir#"$R"/}/project-annotations.md"
   # The documentation rule prescribed docs/adr/ and `--registry adr` whether
   # or not the repository keeps decision records there. A project that
@@ -491,8 +493,8 @@ for tool in claude agents cursor copilot; do
   done
   [ -z "$unreported" ] && ok "$tool: every template line that opens a placeholder is reported by number" \
     || bad "$tool: template placeholder lines the check did not report:$unreported"
-  grep -q "link '${rules_dir#"$R"/}/testing.md' names a file that does not exist" "$WORK/constitution-$tool.log" \
-    && grep -q "link '${rules_dir#"$R"/}/security.md' names a file that does not exist" "$WORK/constitution-$tool.log" \
+  grep -qF "link '$rule_href/testing.md' names a file that does not exist" "$WORK/constitution-$tool.log" \
+    && grep -qF "link '$rule_href/security.md' names a file that does not exist" "$WORK/constitution-$tool.log" \
     && ok "$tool: and the two example rules the template links to, which no install has" \
     || bad "$tool: the links to testing.md and security.md were not reported"
   # What filling it in comes to, mechanically: every placeholder line and both
@@ -954,10 +956,20 @@ echo "=== a target with an agent workspace of its own: stop, then harmonize ==="
 # not installed, and on the tools whose rules are reached through the
 # constitution's links nothing linked them.
 for case in "claude CLAUDE.md" "agents AGENTS.md" "copilot .github/copilot-instructions.md" \
-            "claude .claude/skills/deploy/SKILL.md" "agents .cursor/rules/style.mdc"; do
+            "claude .claude/skills/deploy/SKILL.md" "agents .cursor/rules/style.mdc" \
+            "claude .claude/rules/team.md" "claude .claude/skills/linked-skill"; do
   tool="${case%% *}"; file="${case#* }"
   X="$WORK/existing-$(echo "$file" | tr '/.' '__')"; fresh_repo "$X"
-  mkdir -p "$X/$(dirname "$file")"; echo "# ours" > "$X/$file"
+  mkdir -p "$X/$(dirname "$file")"
+  case "$file" in
+    .claude/rules/team.md)
+      echo "# Team rule" > "$X/team-rule.md"
+      ln -s ../../team-rule.md "$X/$file" || { echo "  skip — symbolic links unavailable"; continue; } ;;
+    .claude/skills/linked-skill)
+      mkdir "$X/team-skill"; echo "# Skill" > "$X/team-skill/SKILL.md"
+      ln -s ../../team-skill "$X/$file" || { echo "  skip — symbolic links unavailable"; continue; } ;;
+    *) echo "# ours" > "$X/$file" ;;
+  esac
   git -C "$X" add -A >/dev/null; git -C "$X" commit -q -m ours
   out="$("$BOOTSTRAP" --tool "$tool" --target "$X" </dev/null 2>&1)"; rc=$?
   [ "$rc" -ne 0 ] && [ -z "$(git -C "$X" status --short)" ] \

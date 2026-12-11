@@ -42,6 +42,8 @@ ln -s ../../starter-kit/skills/semver "$R/.claude/skills/semver"
 ln -s ../../starter-kit/agents/agent-coach.md "$R/.claude/agents/agent-coach.md"
 ln -s ../../starter-kit/commands/audit.md "$R/.claude/commands/audit.md"
 echo "# Ours" > "$R/.claude/rules/project-annotations.md"
+echo "# Project instructions" > "$R/AGENTS.md"
+echo "@AGENTS.md" > "$R/CLAUDE.md"
 settings() { # $1 = text appended to both hook commands
   cat > "$R/.claude/settings.json" <<EOF
 {"hooks": {
@@ -64,6 +66,42 @@ grep -q 'project-annotations' "$WORK/out" && bad "a file of the project's own un
   || ok "a file of the project's own beside the links is left alone, and templates need no link"
 
 echo "=== the ways it decays, each named ==="
+for content in '# Entry point' $'```text\n@AGENTS.md\n```' $'<!--\n@AGENTS.md\n-->'; do
+  printf '%s\n' "$content" > "$R/CLAUDE.md"
+  gate; rc=$?
+  [ "$rc" -eq 1 ] && grep -q '^FAIL: CLAUDE.md.*@AGENTS.md' "$WORK/out" \
+    && ok "a missing or example-only Claude import fails" || bad "no active Claude import passed (exit $rc)"
+done
+echo "@AGENTS.md" > "$R/CLAUDE.md"
+mv "$R/AGENTS.md" "$R/instructions.saved"
+gate; rc=$?
+[ "$rc" -eq 1 ] && grep -q '^FAIL: AGENTS.md' "$WORK/out" \
+  && ok "the imported file must exist" || bad "the import's missing target passed (exit $rc)"
+mv "$R/instructions.saved" "$R/AGENTS.md"
+
+echo '[Setup](missing-setup.md)' > "$R/INSTALLING.md"
+make -s -C "$R" -f "$ROOT/Makefile" KIT="$ROOT/starter-kit" constitution > "$WORK/out" 2>&1; rc=$?
+[ "$rc" -ne 0 ] && grep -q '^FAIL: INSTALLING.md:1' "$WORK/out" \
+  && ok "moving the installation instructions preserves their link check" \
+  || bad "the installation runbook's dead link passed (exit $rc)"
+echo '[Entry point](AGENTS.md)' > "$R/INSTALLING.md"
+make -s -C "$R" -f "$ROOT/Makefile" KIT="$ROOT/starter-kit" constitution > "$WORK/out" 2>&1 \
+  && ok "the installation runbook links back to a real entry point" || bad "a valid runbook link failed"
+
+cp "$ROOT/registries.json" "$R/registries.json"
+graph_check() {
+  "$ROOT/starter-kit/scripts/python.sh" -B "$ROOT/starter-kit/scripts/graph_tool.py" \
+    --config "$R/registries.json" check > "$WORK/out" 2>&1
+}
+echo '**Related:** RULE:no-such-rule' > "$R/.claude/rules/project-annotations.md"
+graph_check; rc=$?
+[ "$rc" -eq 1 ] && grep -q 'FAIL: .claude/rules/project-annotations.md:1' "$WORK/out" \
+  && ok "the repository graph checks links in its own project annotations" \
+  || bad "a broken link in project-annotations.md went undetected (exit $rc)"
+echo '**Related:** RULE:testing' > "$R/.claude/rules/project-annotations.md"
+graph_check && ok "a link to a shipped rule resolves from project annotations" \
+  || bad "a valid project annotation failed the graph check"
+
 echo "# Security" > "$R/starter-kit/rules/security.md"; commit "a new rule in the kit"
 gate; rc=$?
 [ "$rc" -ne 0 ] && grep -q 'FAIL: .claude/rules/security.md' "$WORK/out" \

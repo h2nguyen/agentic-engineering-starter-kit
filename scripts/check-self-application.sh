@@ -20,7 +20,7 @@
 #     events, started through the kit's launcher, with --tool naming the graph
 #     tool where this repository keeps it — without that the hook stays silent.
 #
-# It reads the index, not the file system: a link is mode 120000 there on
+# For symbolic links it reads the index: a link is mode 120000 there on
 # every platform, including one whose checkout cannot hold symbolic links.
 #
 # Usage: check-self-application.sh
@@ -33,6 +33,35 @@ KIT=starter-kit
 fail=0
 checked=0
 failure() { echo "FAIL: $1"; shift; for line in "$@"; do echo "      $line"; done; fail=$((fail + 1)); }
+
+if [ ! -f AGENTS.md ]; then
+  failure "AGENTS.md is missing. Restore the instructions CLAUDE.md imports."
+fi
+if ! "$PY" -B - <<'PY'
+import re
+import sys
+from pathlib import Path
+
+entry = Path("CLAUDE.md")
+if not entry.is_file():
+    sys.exit(1)
+# Ignore Markdown examples and HTML comments in the Claude entry point.
+fence = None
+for line in re.sub(r"<!--.*?(?:-->|\Z)", "", entry.read_text(encoding="utf-8"), flags=re.S).splitlines():
+    marker = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
+    if marker:
+        run, rest = marker.groups()
+        if fence is None:
+            fence = run
+        elif run.startswith(fence) and not rest.strip():
+            fence = None
+    elif fence is None and line.rstrip() in ("@AGENTS.md", "@./AGENTS.md"):
+        sys.exit(0)
+sys.exit(1)
+PY
+then
+  failure "CLAUDE.md must import @AGENTS.md on its own line outside a code block or comment."
+fi
 
 check_link() { # $1 = path under .claude/, $2 = the target a link there must hold, $3 = the kit's file
   local entry mode target

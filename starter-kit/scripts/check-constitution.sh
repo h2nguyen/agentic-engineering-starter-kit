@@ -55,7 +55,25 @@ from urllib.parse import unquote
 CONSTITUTIONS = ("CLAUDE.md", "AGENTS.md", ".github/copilot-instructions.md")
 # The project's half of the comments rule, wherever this layout keeps rules.
 PROJECT_FILES = (".claude/rules/project-annotations.md", "docs/agent-rules/project-annotations.md")
+
+
+def recorded_entry():
+    entries = {"claude": "CLAUDE.md", "agents": "AGENTS.md", "cursor": "AGENTS.md",
+               "copilot": ".github/copilot-instructions.md"}
+    try:
+        with open(".starter-kit-version", encoding="utf-8") as record:
+            for line in record:
+                if line.startswith("tool:"):
+                    return entries.get(line.split(":", 1)[1].strip())
+    except OSError:
+        pass
+    return None
+
+
+active = recorded_entry() if not sys.argv[1:] else None
 files = sys.argv[1:] or [f for f in CONSTITUTIONS + PROJECT_FILES if os.path.isfile(f)]
+if active and active not in files:
+    files.append(active)
 if not files:
     print("SKIP: no constitution found (CLAUDE.md, AGENTS.md, .github/copilot-instructions.md).")
     sys.exit(0)
@@ -93,15 +111,6 @@ def prose(text):
     return COMMENT.sub(blank, "\n".join(lines))
 
 
-def exists(target, constitution):
-    """A link resolves from the constitution's directory or from the root."""
-    path = unquote(target.strip("<>").split("#", 1)[0].split("?", 1)[0])
-    if not path:
-        return True
-    return any(os.path.exists(os.path.normpath(os.path.join(base, path)))
-               for base in (os.path.dirname(constitution), "."))
-
-
 problems, links, linked = [], 0, set()
 for constitution in files:
     try:
@@ -119,9 +128,14 @@ for constitution in files:
                 continue  # a URL, a mail address, an anchor in this page
             links += 1
             path = unquote(target.strip("<>").split("#", 1)[0].split("?", 1)[0])
-            for base in (os.path.dirname(constitution), "."):
-                linked.add(os.path.normpath(os.path.join(base, path)))
-            if not exists(target, constitution):
+            if not path:
+                continue
+            destination = os.path.normpath(os.path.join(os.path.dirname(constitution), path))
+            if constitution == active:
+                linked.add(destination)
+            # Project notes and explicitly named playbooks also accept repository-relative paths.
+            legacy_path = constitution not in CONSTITUTIONS and os.path.exists(path)
+            if not os.path.exists(destination) and not legacy_path:
                 found.append((line_of(match.start(1)),
                               "link '%s' names a file that does not exist" % target.strip("<>")))
     # A link's own path is judged as a link, above — not again as a placeholder.
@@ -138,24 +152,12 @@ for constitution in files:
     problems += ["%s:%d — %s" % (constitution, line, what) for line, what in sorted(found)]
 
 
-def recorded_tool():
-    try:
-        for line in open(".starter-kit-version", encoding="utf-8"):
-            if line.startswith("tool:"):
-                return line.split(":", 1)[1].strip()
-    except OSError:
-        pass
-    return None
-
-
 RULES = "docs/agent-rules"
-if not sys.argv[1:] and recorded_tool() in ("agents", "cursor", "copilot") and os.path.isdir(RULES):
-    read_by = [f for f in files if f in CONSTITUTIONS and f != "CLAUDE.md"]
+if active in ("AGENTS.md", ".github/copilot-instructions.md") and os.path.isdir(RULES):
     for name in sorted(os.listdir(RULES)):
         rule = os.path.join(RULES, name)
         if name.endswith(".md") and not name.startswith("_") and os.path.normpath(rule) not in linked:
-            problems.append("%s — no constitution links this rule (%s), so no session reads it"
-                            % (rule, ", ".join(read_by) or "none found"))
+            problems.append("%s — %s does not link this rule" % (rule, active))
 
 if problems:
     for problem in problems:

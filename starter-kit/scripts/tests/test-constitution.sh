@@ -69,9 +69,8 @@ expect "a link with a title is checked by its path" 0 AGENTS.md \
 expect "a template link whose path still holds a placeholder fails as a dead link" 1 CLAUDE.md \
   '# Project\n\n| **Domain** | see [`.claude/rules/<domain>.md`](.claude/rules/<domain>.md) |\n' \
   "CLAUDE.md:3 — link '.claude/rules/<domain>.md' names a file that does not exist"
-# Copilot's constitution sits in .github/ and names its rules from the root.
-expect "in .github/copilot-instructions.md a link may be written from the repository root" 0 .github/copilot-instructions.md \
-  '# Project\n\n- [`testing.md`](docs/agent-rules/testing.md)\n'
+expect "a Copilot link must resolve from .github/" 1 .github/copilot-instructions.md \
+  '# Project\n\n- [`testing.md`](docs/agent-rules/testing.md)\n' "copilot-instructions.md:3"
 expect "and one that resolves from neither place fails" 1 .github/copilot-instructions.md \
   '# Project\n\n- [`security.md`](docs/agent-rules/security.md)\n' ".github/copilot-instructions.md:3"
 
@@ -160,6 +159,23 @@ echo "=== rules the constitution has to link ==="
 # the project's own, the kit's rules were linked from nothing and the check
 # was green.
 record() { printf 'version: 4.0.0\ncommit: 0\ntool: %s\n' "$2" > "$1/.starter-kit-version"; }
+for tool in agents cursor copilot; do
+  dir="$(repo)"; record "$dir" "$tool"
+  active=AGENTS.md; other=CLAUDE.md; target=docs/agent-rules/testing.md
+  if [ "$tool" = copilot ]; then active=.github/copilot-instructions.md; other=AGENTS.md; target=../$target; fi
+  echo '[testing](docs/agent-rules/testing.md)' > "$dir/$other"
+  echo '# Project' > "$dir/$active"
+  out="$(cd "$dir" && "$GATE" 2>&1)"; rc=$?
+  [ "$rc" -eq 1 ] && [[ "$out" == *"docs/agent-rules/testing.md"* ]] && [[ "$out" == *"$active"* ]] \
+    && ok "$tool: a link in $other does not cover $active" || bad "$tool: wrong entry point passed (exit $rc)"
+  printf '[testing](%s)\n' "$target" >> "$dir/$active"
+  ( cd "$dir" && "$GATE" >/dev/null 2>&1 ) && ok "$tool: a link from $active covers the rule" \
+    || bad "$tool: the rule is linked from the active entry point"
+done
+dir="$(repo)"; record "$dir" agents
+out="$(cd "$dir" && "$GATE" 2>&1)"; rc=$?
+[ "$rc" -eq 1 ] && [[ "$out" == *"AGENTS.md"* ]] \
+  && ok "a recorded agents install requires its entry point" || bad "missing AGENTS.md passed (exit $rc)"
 dir="$(repo)"; record "$dir" agents; echo "# Docs" > "$dir/docs/agent-rules/documentation.md"
 printf '# Project\n\n- [testing](docs/agent-rules/testing.md)\n' > "$dir/AGENTS.md"
 out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
