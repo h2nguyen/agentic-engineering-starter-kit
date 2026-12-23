@@ -1358,6 +1358,15 @@ done
   && [ -f "$R/.claude/skills/ai-engineering-workspace-audit/SKILL.md" ] \
   && ok "no command file is installed beside the skill that answers to its name, and no template for one" \
   || bad "the installer still writes a command file or its template: $(cd "$R" && ls .claude/commands docs/agent-templates 2>/dev/null | tr '\n' ' ')"
+# Claude Code gives no subagent AskUserQuestion, whatever its tools line says.
+# A coach told to use it has no way to ask, and still holds Edit.
+coach="$R/.claude/agents/agent-coach.md"
+! grep -q 'AskUserQuestion' "$coach" && flat "$coach" | grep 'end your run with the proposals' >/dev/null \
+  && ok "the agent-coach does not count on a question tool a subagent cannot have; it ends its run with the proposals" \
+  || bad "the agent-coach relies on AskUserQuestion, or does not say what it does instead"
+grep -q 'you do not change files' "$R/docs/agent-templates/_agent-template.md" \
+  && ok "the reviewer template tells the reviewer not to change files, which its Bash could" \
+  || bad "the reviewer template lists Bash and does not say that a reviewer changes no files"
 git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "bootstrap with meta" 2>/dev/null
 entry() { printf '# 2026-11-21 — %s\n\n## Headline result\n\n%s\n\n## Changes applied\n\n## Deliberately NOT changed (with reasons)\n\n## Follow-ups\n' "$1" "$2"; }
 for b in audit coach; do

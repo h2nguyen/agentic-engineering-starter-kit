@@ -164,7 +164,7 @@ The reference project is a multi-tenant SaaS platform operating under a strict r
 
 **L3 — Skills (`.claude/skills/`).** Two species: **workflow skills** (`gh-ticket-workflow` drives a ticket from branch to merged PR through TDD phases and quality gates; `release-workflow` encodes the bump-tag-build-deploy pipeline) and **knowledge skills** (`semver` bundles the full spec plus decision guides as `references/`, loaded only when versioning questions arise). The `description` frontmatter field is load-bearing: it enumerates trigger phrasings so the skill fires even when the user doesn't name it. Larger skills push detail into `references/*.md` (progressive disclosure again) and ship executable helpers in `scripts/`.
 
-**L4 — Agents (`.claude/agents/`).** Each is a Markdown file with YAML frontmatter (`name`, `description`, `tools`, `model`) and a body that reads like a specialist's employment contract: mandate, explicit violation lists to detect, output format. Review agents get read-only tools (`Read, Grep, Glob, Bash`); only `agent-coach` gets `Edit/Write` — plus `AskUserQuestion`, because its mandate *requires* human approval before applying anything.
+**L4 — Agents (`.claude/agents/`).** Each is a Markdown file with YAML frontmatter (`name`, `description`, `tools`, `model`) and a body that reads like a specialist's employment contract: mandate, explicit violation lists to detect, output format. Review agents get `Read, Grep, Glob, Bash` and no `Edit` or `Write`; only `agent-coach` gets those, and its mandate *requires* human approval before applying anything.
 
 **L5 — Commands (`.claude/commands/`).** `/review`, `/new-entity`, `/new-migration`, `/security-check` — checklist-style prompts with `$ARGUMENTS` interpolation. Lesson learned during the workspace audit: when a command and a skill covered the same workflow, the duplicated content drifted; the fix was making commands **thin pointers** into skills. Today the skill is the command (§3.6), and the second file is not needed.
 
@@ -446,7 +446,7 @@ is skipped or reordered. It lets an agent adapt a step instead of dropping it.>
 **Design rules**
 
 1. One specialist = one review dimension (architecture, security, tests, migrations…), added when the same kind of comment comes back. Until then one general review by a session that did not write the change is enough (§1.2 P5).
-2. **Minimal tools.** Reviewers get read-only tools. Grant `Edit`/`Write` only to agents whose mandate is to change files — and pair it with an approval mechanism.
+2. **Minimal tools.** Reviewers get no `Edit` or `Write`. `Bash` is there for `git diff`, and it can still change files; for a reviewer that must not, leave `Bash` out and hand it the diff. Grant `Edit`/`Write` only to agents whose mandate is to change files — and pair it with an approval mechanism. A Claude Code subagent cannot ask the person: it returns its proposals, and the main conversation asks.
 3. Pin the **model tier** to the task: strong models for judgment-heavy domains (security), cheap ones for mechanical checks a CI gate backstops anyway.
 4. The body enumerates **concrete violations to detect** — greppable patterns, not vibes — and defines an output format (severity, file:line, rationale).
 5. Keep agents aligned with the rule files they enforce; when a rule changes, its agent is part of the diff. An `Enforces:` line naming the rule (§3.12) is what makes that findable: `make graph-impact NODE=RULE:<name>` lists every agent and script that holds it.
@@ -463,6 +463,8 @@ model: sonnet
 ---
 
 You are the <Role Name> for <project>. Your job is to <mandate in one sentence>.
+You report findings; you do not change files. <`Bash` can still write. Where that
+must be impossible, delete `Bash` from `tools:` and hand the reviewer the diff.>
 
 ## Your Core Mandate
 
