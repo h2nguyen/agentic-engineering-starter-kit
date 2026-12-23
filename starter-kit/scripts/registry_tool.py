@@ -67,6 +67,8 @@ DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Sec
 VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
 # The same with other marks: "**1.2.0**", "#### 1.2.0", "Version 1.2.0" underlined.
 VERSION_LINE = re.compile(r"\W*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
+# One that a code block does not turn into a comment of the code.
+VERSION_NUMBER = re.compile(r"#{1,3}\s+\[?v?\d+\.\d")
 RULE_LINE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -368,6 +370,20 @@ def hidden_blocks(lines: list[str]) -> list[tuple[int, int, str]]:
 
 def hidden_lines(lines: list[str]) -> set[int]:
     return {i for first, last, _ in hidden_blocks(lines) for i in range(first, last + 1)}
+
+
+def refuse_hidden(rel: str, lines: list[str], heading: re.Pattern, start: int = 0) -> None:
+    """A block that nobody closed ends where the next one does. Name one that hides such a heading."""
+    for first, last, kind in hidden_blocks(lines):
+        at = next((i for i in range(first, last) if heading.match(lines[i])), None)
+        inside = "\n".join(lines[first:last + 1]).lstrip()[4:].split("-->")[0]
+        if first >= start and at is not None and (kind == "code" or "<!--" in inside):
+            raise RegistryError(
+                f"{rel}:{first + 1} — the {'code block' if kind == 'code' else kind} that begins here goes on past "
+                f"'{lines[at].strip()}' in line {at + 1}, so that heading is not read.\n"
+                f"  Close it above the heading. Where the heading is a sample, indent it by two spaces. Then run "
+                f"adopt again. Nothing was changed."
+            )
 
 
 def _look_at(path: str) -> str:
@@ -785,7 +801,9 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
     """
     lines = split_lines(text)
     hidden = hidden_lines(lines)
-    versions = [i for i, l in enumerate(lines) if i not in hidden and VERSION_HEADING.match(l)]
+    # A block that nobody closed must not hide a release, so only "# text" is left out in one.
+    versions = [i for i, l in enumerate(lines) if VERSION_HEADING.match(l)
+                and (i not in hidden or l.startswith("## ") or VERSION_NUMBER.match(l))]
     rel = reg.rel(reg.output_path)
     problems: list[str] = []
 
@@ -1335,7 +1353,8 @@ def cmd_release(args) -> int:
     version = args.version.strip()
     if not version:
         raise RegistryError("--version is empty")
-    released = re.compile(rf"(?:##?\s+(?:\w+\s+)?|###\s+)\W*[vV]?{re.escape(version.lstrip('vV'))}(?![\w.+-])")
+    released = re.compile(rf"(?:##?\s+(?:[\w@/.-]+\s+)?|###\s+)[\W_]*[vV]?{re.escape(version.lstrip('vV'))}"
+                          r"(?!_*[^\W_]|[.+-])")
     hidden = hidden_lines(split_lines(current))
     for number, line in enumerate(split_lines(current), 1):
         if number - 1 not in hidden and released.match(line):
@@ -1672,9 +1691,10 @@ def cmd_adopt(args) -> int:
         # Everything between "## [Unreleased]" and the next version's heading
         # becomes one migration fragment, category by category.
         rel = reg.rel(reg.output_path)
-        start = next((i for i, l in enumerate(lines)
-                      if i not in hidden and re.match(r"##\s+\[?unreleased\b", l, re.I)), None)
+        unreleased = re.compile(r"##\s+\[?unreleased\b", re.I)
+        start = next((i for i, l in enumerate(lines) if i not in hidden and unreleased.match(l)), None)
         if start is None:
+            refuse_hidden(rel, lines, unreleased)
             raise RegistryError(
                 f"{rel}:1 — no '## [Unreleased]' (or '## Unreleased') heading to adopt under.\n"
                 f"  Add the line '## [Unreleased]' above the newest version and run this again. The\n"
@@ -1687,6 +1707,7 @@ def cmd_adopt(args) -> int:
             said.append("normalised the heading to '## [Unreleased]' (Keep a Changelog form)")
         stop = next((i for i in range(start + 1, len(lines))
                      if i not in hidden and VERSION_HEADING.match(lines[i])), len(lines))
+        refuse_hidden(rel, lines[:stop], VERSION_NUMBER, start)
         known = {c.lower() for c in reg.categories}
         if stop < len(lines) and lines[stop].strip("# ").lower() in known:
             raise RegistryError(
@@ -1813,6 +1834,7 @@ def cmd_adopt(args) -> int:
             rf"^#{{2,3}} {re.escape(reg.id_prefix)}-(\S+?)\s*(?::|—|–|-)\s+(.+)$"
         )
         heads = [i for i, l in enumerate(lines) if i not in hidden and pattern.match(l)]
+        refuse_hidden(reg.rel(reg.output_path), lines, pattern, heads[0] if heads else 0)
         if not heads:
             raise RegistryError(
                 f"{reg.rel(reg.output_path)} — no '## {reg.id_prefix}-<id>: <title>' entries to adopt"
@@ -1825,7 +1847,9 @@ def cmd_adopt(args) -> int:
                 f"re-run adopt."
             )
         level = lines[heads[0]].split(" ", 1)[0]
-        names_one = re.compile(rf"#{{1,6}}\s+\W*{re.escape(reg.id_prefix)}-\d", re.I)
+        said.extend(f"note: '{l}' in line {i + 1} is in a code block or comment above the first entry, and stays there"
+                    for i, l in enumerate(lines[:heads[0]]) if pattern.match(l))
+        names_one = re.compile(rf"#{{1,6}}\s+[\W_]*{re.escape(reg.id_prefix)}-\d", re.I)
         unread = [f"  {reg.rel(reg.output_path)}:{i + 1} — {l}" for i, l in enumerate(lines)
                   if names_one.match(l) and i not in heads and i not in hidden]
         if unread:

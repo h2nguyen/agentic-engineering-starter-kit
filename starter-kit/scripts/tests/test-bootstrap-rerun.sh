@@ -1050,6 +1050,12 @@ R="$WORK/sourced-oddjson"; fresh_repo "$R"; printf '[]\n' > "$R/registries.json"
 ! grep -q 'Traceback' "$WORK/sourced-oddjson.log" \
   && ok "a registries.json that is not an object does not make the installer print a traceback" \
   || bad "the installer prints a Python traceback for an odd registries.json"
+R="$WORK/sourced-bom"; fresh_repo "$R"
+printf '\357\273\277{"registries": [{"name": "changelog", "kind": "changelog", "fragments": "news.d", "output": "NEWS.md"}]}\n' > "$R/registries.json"
+"$BOOTSTRAP" --tool claude --target "$R" --source-paths 'src/**' > "$WORK/sourced-bom.log" 2>&1
+frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep -xF '  - "news.d/**"' >/dev/null \
+  && ok "a registries.json that a Windows editor saved is read: the rule is bound to the changelog it declares" \
+  || bad "registries.json with a byte-order mark: $(frontmatter "$R/.claude/rules/versioning-and-changelog.md" | tr '\n' ' ')"
 # A re-run cannot bind a rule that is already there — and used to take the
 # flag without a word, on the one tool where it means something.
 R="$WORK/sourced"
@@ -1789,6 +1795,12 @@ out="$("$BOOTSTRAP" --tool claude --with-meta --target "$X/packages/api" </dev/n
 [[ "$out" == *"packages/api is not the top of its git repository"* ]] && [[ "$out" == *"--target $X --tool claude --with-meta"* ]] \
   && ok "an install into a package says that nothing is checked there, and names the top" \
   || bad "an install into a package of a monorepo does not say that its gates and its workflow never run"
+# At the top the same patterns name other folders: the rules were bound to none.
+X="$WORK/mono-paths"; fresh_repo "$X"; mkdir -p "$X/packages/my api"
+out="$("$BOOTSTRAP" --tool claude --source-paths './src/**, lib/**' --target "$X/packages/my api" </dev/null 2>&1)"
+[[ "$out" == *"--source-paths 'packages/my api/src/**,packages/my api/lib/**'"* ]] \
+  && ok "and the command for the top names the source paths from there" \
+  || bad "the command for the top has source paths that lead nowhere: $(printf '%s\n' "$out" | grep -- '--target' | sed 's/^ *//')"
 X="$WORK/no-git"; mkdir -p "$X"
 out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"
 [[ "$out" != *"not the top of"* ]] && ! grep -q 'not the top of' "$WORK/run1.log" \

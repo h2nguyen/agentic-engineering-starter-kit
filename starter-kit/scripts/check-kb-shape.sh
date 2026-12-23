@@ -33,9 +33,12 @@ _cfg=""
 # repository that copied this gate from a newer kit without the launcher.
 _py="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python.sh"; [ -x "$_py" ] || _py=python3
 if [ -f registries.json ] && "$_py" -c 'pass' >/dev/null 2>&1; then
-  _cfg="$("$_py" - <<'PY' 2>/dev/null
-import json
-cfg = json.load(open("registries.json"))
+  _cfg="$("$_py" - <<'PY'
+import json, sys
+try:
+    cfg = json.load(open("registries.json", encoding="utf-8-sig"))
+except ValueError as exc:
+    sys.exit(f"FAIL: registries.json — not valid JSON: {exc}")
 kb = next((r for r in cfg.get("registries", []) if r.get("kind", "entries") == "entries" and r.get("output")), None)
 adr = next((r for r in cfg.get("registries", []) if r.get("kind") == "documents"), None)
 if kb:

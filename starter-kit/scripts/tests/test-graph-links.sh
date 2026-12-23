@@ -384,6 +384,20 @@ contract_shape_gate_reads_entries() {
     || ok "control: an entry below a code block that is never closed is still checked"
 }
 
+# The other gates read a file with a byte-order mark, and name a slip in it.
+# This one ended with a bare "Error 1" in both cases.
+contract_shape_gate_reads_registries_json() {
+  local repo="$WORK/config" out
+  scaffold "$repo" .claude/rules
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  { printf '\357\273\277'; cat "$repo/registries.json"; } > "$repo/r.new"; mv "$repo/r.new" "$repo/registries.json"
+  out="$(shape_gate "$repo")" && ok "a registries.json with a byte-order mark is read" \
+    || { bad "a byte-order mark in registries.json stopped the shape gate"; show "$out"; }
+  echo ',' >> "$repo/registries.json"
+  out="$(shape_gate "$repo")" && { bad "a registries.json that is not JSON passed"; show "$out"; } \
+    || { case "$out" in *"FAIL: registries.json"*) ok "one that is not JSON fails, and is named" ;; *) bad "the shape gate fails and does not say why: '$out'" ;; esac; }
+}
+
 # Two numbered entries that both landed are cited by one number. Rule, skill and
 # registry gate say: record the pair. The shape gate has to know it as well.
 contract_shape_gate_knows_recorded_pairs() {
@@ -443,6 +457,7 @@ fi
 echo ""
 echo "=== contract: the shape gate reads entries ==="
 contract_shape_gate_reads_entries
+contract_shape_gate_reads_registries_json
 contract_shape_gate_knows_recorded_pairs
 
 echo ""

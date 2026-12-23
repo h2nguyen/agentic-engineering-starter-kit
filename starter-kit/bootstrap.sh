@@ -783,7 +783,7 @@ registry_paths() { # $1 = all | changelog: the fragment directories and artifact
   "$KIT_DIR/scripts/python.sh" -B - "$TARGET/registries.json" "$1" <<'PY' || true
 import json, sys
 try:
-    with open(sys.argv[1], encoding="utf-8") as fh:
+    with open(sys.argv[1], encoding="utf-8-sig") as fh:
         cfg = json.load(fh)
 except (OSError, ValueError):
     sys.exit(0)
@@ -930,12 +930,14 @@ fi
 _prefix="$(git -C "$TARGET" rev-parse --show-prefix 2>/dev/null || true)"
 if [ -n "$_prefix" ]; then
   _top="$(git -C "$TARGET" rev-parse --show-toplevel)"
+  _paths=""  # given for this folder: from the top, each begins with its name
+  for _glob in ${SOURCE_GLOBS[@]+"${SOURCE_GLOBS[@]}"}; do _paths="${_paths:+$_paths,}$_prefix$_glob"; done
   echo ""
   echo "WARNING: ${_prefix%/} is not the top of its git repository. The gates look for"
   echo "  registries.json at the top and skip where there is none, so 'make lint' checks nothing"
   echo "  here, and GitHub reads .github/workflows/ only there. Remove what was installed here and"
   echo "  install at the top:"
-  echo "      $(q "$0") --target $(q "$_top") $(given_options)"
+  echo "      $(q "$0") --target $(q "$_top") $(SOURCE_PATHS="$_paths"; given_options)"
   echo "  or, where this folder is a project of its own, run 'git init' in it first."
 fi
 # What git ignores stays on this machine: the gates pass here and fail in the

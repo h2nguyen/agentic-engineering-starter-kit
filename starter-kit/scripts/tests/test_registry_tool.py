@@ -588,7 +588,7 @@ class TestChangelog(RegistryTestCase):
         self.refuses_to_release("v1.0.0", "is released already")
         whole = self.read("CHANGELOG.md")
         for heading in ("### 1.0.0", "### [1.0.0](https://example.invalid) (2024-01-01)", "## Version 1.0.0",
-                        "## ledger 1.0.0", "## **1.0.0**"):
+                        "## ledger 1.0.0", "## my-ledger 1.0.0", "## @acme/ledger 1.0.0", "## **1.0.0**", "## __1.0.0__"):
             with self.subTest(heading=heading):
                 self.write("CHANGELOG.md", whole.replace("## [1.0.0] — 2026-08-28", heading))
                 self.refuses_to_release("1.0.0", f"'{heading}' is released already")
@@ -733,6 +733,18 @@ class TestChangelog(RegistryTestCase):
                 reg = rt.load_registries(rt.build_parser().parse_args(["check", "--registry", "changelog"]))[0][0]
                 found = rt.changelog_layout_problems(reg, self.read("CHANGELOG.md"))
                 self.assertEqual(bool(found), named, found)
+
+    def test_a_block_nobody_closed_hides_no_release(self):
+        # It ended at the mark that closes the next one. The release between the
+        # two went unseen, and its bullets were "outside the generated region".
+        self.released()
+        self.damage("- Shipped in 1.0.0", "- Shipped in 1.0.0\n\n```bash\nrun\n```\n\n- This too <!-- see 12 -->\n- And this")
+        whole = self.read("CHANGELOG.md")
+        for heading in ("## [1.0.0] — 2026-08-28", "## Nightly", "# 1.0.0", "### 1.0.0"):
+            for opened in ("```\nFormat: one line", "<!-- newest first"):
+                with self.subTest(heading=heading, opened=opened):
+                    self.write("CHANGELOG.md", whole.replace("## [1.0.0] — 2026-08-28", f"{opened}\n\n{heading}"))
+                    self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
 
     def test_release_refuses_a_damaged_changelog(self):
         self.released()
@@ -1827,8 +1839,21 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertTrue(text.endswith("END GENERATED: changelog -->\n\n" + released))
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
 
+    def test_a_block_nobody_closed_is_named_before_a_release_is_moved(self):
+        # It ended where the next one does, and the whole release between the
+        # two went into the fragment of what is unreleased.
+        released = "## [1.0.0]\n\n- Old.\n\n```bash\nrun\n```\n\n- Older. <!-- see 12 -->\n- Oldest.\n"
+        for opened in ("```", "<!--"):
+            with self.subTest(opened):
+                self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n\n{opened}\nnever closed\n\n{released}", 7, "'## [1.0.0]'")
+                self.refused(f"# C\n\n{opened}\nnever closed\n\n## [Unreleased]\n\n- New.\n\n{released}", 3, "'## [Unreleased]'")
+        # Control: a sample, indented as the message says.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- New form:\n\n  ```\n  ## [1.0.0]\n  ```\n\n## [0.9.0]\n\n- Old.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn("- New form:\n\n  ```\n  ## [1.0.0]\n  ```\n", self.read("CHANGELOG.md"))
+
     def test_what_a_comment_hides_stays_hidden(self):
-        hidden = "<!--\n### Added\n- for new features\n-->"
+        hidden = "<!--\n## [0.1.0] - yyyy-mm-dd\n### Added\n- for new features\n-->"
         self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n{hidden}\n\n### Fixed\n\n- One.\n  <!-- by sales -->\n\n"
                                    "## [1.0.0]\n\n- Initial.\n")
         self.assertEqual(self.adopt()[0], 0)
@@ -1902,7 +1927,7 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
         # Filed inside the entry above, ISSUE-002 was gone, and the next entry
         # was given its number.
         for heading in ("## [ISSUE-002] Beta", "## [ISSUE-002](https://example.invalid): Beta", "## **ISSUE-002**: Beta",
-                        "## Issue-002: Beta", "#### ISSUE-002: Beta"):
+                        "## __ISSUE-002__: Beta", "## Issue-002: Beta", "#### ISSUE-002: Beta"):
             with self.subTest(heading):
                 self.write("KB.md", f"# KB\n\n## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n\n{heading}\n\nText.\n")
                 with self.assertRaises(rt.RegistryError) as caught:
@@ -1918,6 +1943,21 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
         self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
         self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), ["001-first.md"])
         self.assertTrue(self.read("KB.md").startswith(sample + "<!-- BEGIN GENERATED: kb"))
+
+    def test_an_entry_behind_a_block_nobody_closed_is_named(self):
+        # It was filed inside the entry above, and its number was given away again.
+        second = "## ISSUE-002: Second\n\n```bash\nrun\n```\n\n**Fix:** d. <!-- see 12 -->\n"
+        for before, line in ((f"# KB\n\n## ISSUE-001: First\n\n```\nnever closed\n\n**Fix:** b.\n\n{second}", 5),
+                             (f"# KB\n\n## ISSUE-001: First\n\n<!--\nnever closed\n\n**Fix:** b.\n\n{second}", 5),
+                             (f"# KB\n\n```\nnever closed\n\n{second}", 3)):
+            with self.subTest(before[:40]):
+                self.write("KB.md", before)
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "kb")
+                self.assertIn(f"KB.md:{line} — ", str(caught.exception))
+                self.assertIn("'## ISSUE-002: Second'", str(caught.exception))
+                self.assertEqual(self.read("KB.md"), before)
+                self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), [])
 
     def test_an_en_dash_separates_like_the_other_dashes(self):
         self.write("KB.md", "# KB\n\n## ISSUE-001 – First\n\n**Symptom:** a.\n\n**Fix:** b.\n")

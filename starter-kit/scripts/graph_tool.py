@@ -101,7 +101,7 @@ COMMENT_LINK = re.compile(r"^\s*(?:#|//)\s*(%s):[ \t]+(.*)$" % _LABEL_ALT)
 # An ordinary link, issue number or address in the text, and what a token
 # still looks like once those are gone.
 INLINE_LINK = re.compile(r"\[[^\[\]]*\]\([^)]{0,2000}\)|(?<!\w)#\d+\b|https?://\S+")
-TOKEN_LIKE = re.compile(r"(?<![A-Z0-9_])[A-Z][A-Z0-9_]*(?::|-\d)")
+TOKEN_LIKE = re.compile(r"(?<![A-Z0-9_])[0-9_]*[A-Z][A-Z0-9_]*(?::|-\d)")
 # A list wrapped after a comma goes on in the next line, if a token opens it.
 GOES_ON = re.compile(r"(?:%s|HUMAN\b)" % TOKEN_LIKE.pattern)
 COMMENT_SIGN = re.compile(r"^\s*(?:#|//)")

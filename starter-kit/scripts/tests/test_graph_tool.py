@@ -194,6 +194,7 @@ class ResolutionTest(GraphTestCase):
 
     def test_an_ordinary_link_beside_a_token_or_in_a_rule_is_still_rejected(self):
         for path, value in (("docs/install.md", "RULE:nowhere, [Configure](configure.md)"),
+                            ("docs/install.md", "[Configure](configure.md) and _RULE:nowhere_"),
                             ("docs/install.md", "rule:testing"),
                             (".claude/rules/testing.md", "[Configure](configure.md)")):
             with self.subTest(path):
