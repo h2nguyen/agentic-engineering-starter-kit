@@ -28,6 +28,7 @@
 # Usage: test-bootstrap-rerun.sh [-v]
 set -uo pipefail
 unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PY="$KIT_DIR/scripts/python.sh"   # Python under whatever name this machine gives it
@@ -916,8 +917,9 @@ flat "$WORK/staged-env.out" | grep 'Leave every \.env file out of that commit.*A
   && ok "also where it is staged already; a staged .env.example is no reason for that sentence" \
   || bad "the warning asks for a commit of a .env that is staged, or warns of a .env.example"
 X="$WORK/staged-env3"; fresh_repo "$X"; mkdir "$X/café"; echo K=1 > "$X/café/.env"; git -C "$X" add -A
-"$BOOTSTRAP" --tool agents --target "$X" 2>&1 | grep '^ *"caf.*/\.env"$' >/dev/null \
-  && ok "and one in a folder that git writes in quotation marks" || bad "a .env in a folder named café is not named"
+"$BOOTSTRAP" --tool agents --target "$X" 2>&1 | sed -n 's|^ *\(caf.*/\.env\)$|\1|p' > "$X/.gitignore"; git -C "$X" rm -rq --cached .; git -C "$X" add -A
+[ -s "$X/.gitignore" ] && [ -z "$(git -C "$X" ls-files -- '*.env')" ] \
+  && ok "and the line for a folder named café, put into .gitignore, keeps the file out" || bad "the line for café/.env ignores nothing: $(cat "$X/.gitignore")"
 grep -qE '^ +cfg/\.env$' "$WORK/staged-env.out" && grep -q 'git rm --cached' "$WORK/staged-env.out" \
   && ! grep -q 'git rm --cached' "$WORK/staged-control.out" \
   && ok "and the step for .gitignore names it, with the command that takes it out again" \

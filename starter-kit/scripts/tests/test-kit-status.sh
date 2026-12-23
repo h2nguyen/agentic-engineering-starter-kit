@@ -314,6 +314,10 @@ git clone -q "$K" "$WORK/Mein Kit" 2>/dev/null
 cmd="$("$WORK/Mein Kit/starter-kit/kit-status.sh" --target "$R8" 2>&1 | sed -n 's/^ *\(.*kit-status\.sh.*--tool agents\)$/\1/p')"
 ( cd "$WORK" && eval "$cmd" 2>&1 ) | q '^=== kit status: .*/two-layouts (agents)' \
   && ok "and runs from a kit whose path has a space in it, pasted in another folder" || bad "the printed command does not run: $cmd"
+git -C "$WORK/Mein Kit" reset -q --hard v9.0.0
+cmd="$("$WORK/Mein Kit/starter-kit/kit-status.sh" --target "$R8" 2>&1 | sed -n 's/^(\(git -C .*\) pull), then run this again\.$/\1/p')"
+[ "$( ( cd "$WORK" && eval "$cmd rev-parse HEAD" ) 2>&1 )" = "$V900" ] \
+  && ok "so does the one that updates such a kit, when it is older than the record" || bad "the printed command does not run: $cmd pull"
 out="$("$STATUS" --target "$R8" --tool agents 2>&1)"
 [ "$(class "$out" "changed here")" = "    docs/agent-rules/working-principles.md" ] && printf '%s\n' "$out" | q '^Not compared: .claude/rules/' \
   && ok "that command lists the older rule and nothing else, and names the first copy" \

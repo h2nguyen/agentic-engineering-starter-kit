@@ -627,7 +627,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
         print("until it is: the changelog below starts from the release the record names.")
     elif older_kit:
         print("Verdict: this kit checkout is OLDER than what the repository records. Update the checkout")
-        print("(git -C %s pull), then run this again." % KIT_ROOT)
+        print("(git -C %s pull), then run this again." % shlex.quote(KIT_ROOT))
     elif (same_kit or (recorded is not None and not classes["ahead"] and base_version == available_version)) \
             and not classes["older"] and not classes["missing"] and not classes["differs"]:
         print("Verdict: up to date — this repository records the kit you are comparing with.")

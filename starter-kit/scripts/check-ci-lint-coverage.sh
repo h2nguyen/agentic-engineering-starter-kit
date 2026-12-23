@@ -29,6 +29,7 @@ set -euo pipefail
 # Python under whatever name this machine gives it; the fallback is for a
 # repository that copied this gate from a newer kit without the launcher.
 PYTHON_RUN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python.sh"; [ -x "$PYTHON_RUN" ] || PYTHON_RUN=python3
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}"
 
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
@@ -40,9 +41,18 @@ fail=0
 ALLOWLIST=".ci-lint-coverage-allowlist"
 WORKFLOW_DIR=".github/workflows"
 
-# Up to 5.0.0 `make lint` had this gate read a file called Makefile and no other. What it
-# finds in another one is told and fails nothing, so that an upgrade turns no lint red.
+# Up to 5.0.0 `make lint` had this gate read a file called Makefile and no other. One whose own
+# lint runs this gate is held to it as before. What it finds in another one is told and fails
+# nothing, so that an upgrade turns no lint red.
 told_only=""; [ -n "${2:-}" ] || [ "$MAKEFILE" = Makefile ] || told_only=1
+lint_runs_this() { [[ "$(make -n "$TARGET" -f "$1" 2>/dev/null)" == *"${SELF##*/}"* ]]; }
+if [ -n "$told_only" ] && lint_runs_this Makefile; then
+  if lint_runs_this "$MAKEFILE"; then
+    as_before="$(MAKEFILE_READ=Makefile bash "$SELF" "$TARGET")" || { printf '%s\n' "$as_before"; exit 1; }
+  else
+    MAKEFILE=Makefile; told_only=""
+  fi
+fi
 finish() { # $1 = exit status
   if [ "$1" -ne 0 ] && [ -n "$told_only" ]; then
     echo "NOTE: this check does not fail for the above, because make reads your $MAKEFILE, which up to 5.0.0 the gate did not."

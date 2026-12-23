@@ -465,6 +465,19 @@ fi
 out="$(named GNUmakefile "$FIVE style" "make -f Makefile lint" "make lint" "ln -s GNUmakefile Makefile")" && [[ "$out" != *NOTE* ]] \
   && ok "where both names are one file, a workflow that runs 'make -f Makefile lint' covers it, as before" \
   || bad "where both names are one file, a workflow that names the other one covers nothing: $(printf '%s\n' "$out" | tail -2)"
+# A Makefile whose own lint runs this gate is held to it as up to 5.0.0, whatever make reads first.
+wrap='mv GNUmakefile Makefile; echo "include Makefile" > GNUmakefile'
+delegate='rm GNUmakefile; printf "lint: style\n\t\$(MAKE) -f registry.mk $FIVE\nstyle:\n\t@true\n" > Makefile'
+held() { # $1 = what the project is, $2 = lint line, $3 = the workflow's command, $4 = the same without the gap, [$5 = what replaces the second Makefile]
+  local out; named GNUmakefile "$2" "$3" "make lint" "${5:-}" >/dev/null \
+    && bad "$1: a gap in the Makefile no longer fails" || ok "$1: a gap in the Makefile fails, as before"
+  out="$(named GNUmakefile "$FIVE" "$4" "make lint" "${5:-}")" && [[ "$out" != *"never runs it"* ]] \
+    && ok "control: $1: without the gap it passes, and says nothing untrue" || bad "control: $1: $(printf '%s\n' "$out" | grep -m1 'FAIL')"
+}
+held "a GNUmakefile that includes the Makefile, and a target no workflow runs" "$FIVE style" "make $FIVE" "make $FIVE" "$wrap"
+held "a GNUmakefile that includes the Makefile, and a gate off the lint line" "${FIVE/kb-shape /}" "make lint" "make lint" "$wrap"
+held "a second makefile beside the kit's, and a gate no workflow runs" "$FIVE" "make ${FIVE/registry-ids /}" "make $FIVE"
+held "a lint recipe that calls make -f registry.mk" "-" "make $FIVE" "make lint" "$delegate"
 named GNUmakefile "$FIVE style" "make $FIVE" "./scripts/check-ci-lint-coverage.sh lint GNUmakefile" >/dev/null \
   && bad "control: a project that names the file itself, as it could before, is no longer held to it" \
   || ok "control: a project that names the file itself is held to it, as before"

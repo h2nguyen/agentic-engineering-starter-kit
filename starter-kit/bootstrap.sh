@@ -542,7 +542,7 @@ HAD_KIT=0
 if [ -e "$TARGET/scripts/registry_tool.py" ]; then HAD_KIT=1; fi
 # Read before the first write: afterwards the user's unfinished work stands
 # among the installed files, and `git add -A` commits both.
-UNFINISHED="$(git -C "$TARGET" status --porcelain 2>/dev/null || true)"
+UNFINISHED="$(git -C "$TARGET" -c core.quotePath=false status --porcelain 2>/dev/null || true)"
 
 # The constitution links its rules as .claude/rules/…; every other layout keeps
 # them under docs/agent-rules/, so the links are rewritten on those tools.
@@ -987,9 +987,9 @@ if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = fal
   fi
 fi
 open_env() { # the .env files that no commit holds and git does not ignore, staged ones too, one per line
-  { git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*'
-    git -C "$TARGET" diff --cached --relative --name-only --diff-filter=A -- '.env' '.env.*' '*/.env' '*/.env.*'
-  } 2>/dev/null | grep -vE '\.env\.(example|sample|template)"?$' || true  # git quotes a name such as café/
+  { git -C "$TARGET" -c core.quotePath=false ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*'
+    git -C "$TARGET" -c core.quotePath=false diff --cached --relative --name-only --diff-filter=A -- '.env' '.env.*' '*/.env' '*/.env.*'
+  } 2>/dev/null | grep -vE '\.env\.(example|sample|template)"?$' || true  # git still quotes a name with a " or a tab in it
 }
 _env="$(open_env | sed 's/^/?? /')"
 if [ -n "$_env" ]; then UNFINISHED="$(printf '%s\n' "$UNFINISHED" | grep -vxF "$_env" || true)"; fi
