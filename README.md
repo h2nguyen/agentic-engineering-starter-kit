@@ -88,6 +88,20 @@ installs runs on `ubuntu-latest`.
    with success. A workflow file is not a run, and `make lint` cannot tell
    the difference. Then make `lint` a required status check on your default
    branch.
+6. Give the agent its first task. Take something small and real: a known bug,
+   or a test that is missing. Start a new session in your project and write:
+
+   ```text
+   <What is wrong or missing, in one or two sentences.>
+   It is done when <what I can see or run>. Do not change <what must stay>.
+   Work on a branch. Show me a test that fails, then the change, then the
+   same test passing. Then run all our tests and `make lint`, and show me
+   the output.
+   ```
+
+   How it goes on from there — plan, second look, pull request, and what to
+   write down — is in the guide,
+   [§ 4.6](AGENTIC-ENGINEERING-GUIDE.md#46-one-task-from-request-to-merge).
 
 Later, once the workspace has real mass, `--with-meta` adds the Level-4
 self-improvement loop. To move an existing install to a newer kit, see

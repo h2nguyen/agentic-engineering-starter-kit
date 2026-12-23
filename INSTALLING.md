@@ -161,7 +161,10 @@ instead: it works without the kit.
       commit what it adds;
     - on Claude Code, which rules are bound to which paths, and that what
       really loads has to be checked in a new session with the
-      `rule-load-check` skill: this session cannot see the rules it installed.
+      `rule-load-check` skill: this session cannot see the rules it installed;
+    - how to go on: the request for a first task, from step 6 of
+      [After installing](README.md#after-installing). Give its text, because the
+      user may have no copy of the kit.
 
 Stop and ask the user, instead of deciding yourself, when: the tool is
 unknown, or the target has more than one; the target already has an agent workspace; a command you were going

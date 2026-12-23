@@ -12,7 +12,7 @@ The guide is **agnostic to the agentic tool**: the concepts apply to any agentic
 
 ## How to use this guide
 
-**New here?** Read [§1.1](#11-definition) to [§1.3](#13-artifact-glossary), then [§4.1](#41-maturity-levels) and [§4.2](#42-greenfield-path-new-project), then [§5.1](#51-the-conversion-flywheel-the-daily-discipline): about 3,000 words. The rest is reference, to be opened when you need it.
+**New here?** Read [§1.1](#11-definition) to [§1.3](#13-artifact-glossary), then [§4.1](#41-maturity-levels) and [§4.2](#42-greenfield-path-new-project), [§4.6](#46-one-task-from-request-to-merge) and [§5.1](#51-the-conversion-flywheel-the-daily-discipline): about 3,500 words. The rest is reference, to be opened when you need it.
 
 | You want to… | Read |
 |---|---|
@@ -20,6 +20,7 @@ The guide is **agnostic to the agentic tool**: the concepts apply to any agentic
 | See what a mature, battle-tested setup looks like | [§2](#2-anatomy-of-a-mature-setup--the-reference-project) |
 | Get file templates and design rules for each artifact type | [§3](#3-the-generic-blueprint) (+ `starter-kit/`) |
 | Bootstrap a new project or retrofit an existing one | [§4](#4-adoption-playbook) |
+| Take one piece of work through the finished setup | [§4.6](#46-one-task-from-request-to-merge) |
 | Keep an existing setup healthy over time | [§5](#5-maintenance--evolution) |
 
 ---
@@ -730,6 +731,8 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 | Enforcement scripts | `scripts/check-*` + lint target | same — plain CI, tool-independent | same | same |
 | Typed links + link gate | `Related:` / `Enforces:` / `Hands off to:` lines, `scripts/graph_tool.py` | same — plain text and plain CI; a token names a file, not a path, so it resolves in every layout | same | same |
 | Feedback to an agent | `Agent-Feedback:` lines, `scripts/feedback_tool.py`, `.agent-feedback-authors` | same — a line in a commit message or comment, read offline | same | same |
+| Plan before code (§4.6) | `/plan` | `/plan` in Codex | Plan Mode | `/plan` in the CLI |
+| A second look at a diff (§4.6) | `/code-review` | `/review` in Codex | `/agent-review` (not on every plan) | `/review` in the CLI |
 
 **One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way. Claude Code reads `AGENTS.md` by itself only while there is no `CLAUDE.md` in the directory it was started in or above it. With both files and without that line it reads `CLAUDE.md` alone, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the line is missing.
 
@@ -919,6 +922,33 @@ The third starting state: the repo **already has** an agentic workspace — a co
 - **Model tiering** — a default model everywhere is fine until cost or review depth becomes measurable.
 - **Graph retrieval and execution** — the link gate and its two queries ship on day 1 because a dangling link is silent (§3.12); loading graph neighbourhoods into context, a stored index, and anything that *executes* a hand-off wait for the signals in §5.6.
 - **Speculative anything** — every artifact must trace to a signal that actually recurred (P6). A skills directory full of guessed workflows is context bloat, not capability.
+
+### 4.6 One task, from request to merge
+
+This is how one piece of work goes through the setup. It needs only what a first install has, on every tool. "You" are the person who asks for the work.
+
+1. **Write the request.** Say what must be true at the end, how to check it, and what must not change. For a bug, paste the error and say how to make it happen. If you have only a rough idea, ask the agent to work on it with the prompt-enhancer skill first.
+2. **Get a plan first** when the work touches several files, or when it can be understood in two ways. The agent reads the code, asks what only you can answer, and lists the files it will change. Correcting a plan is cheaper than correcting code. If you can describe the whole change in one sentence, skip this step.
+3. **Let the agent work on a branch, test first.** It shows a test that fails, makes the change, and shows the same test passing. Then it runs all tests of your project and `make lint`. Ask for the commands and their output. "Done" is not evidence. If the project has no tests yet, a command that shows the difference will do.
+4. **Have a second session check it** (§1.2 P5 says why). Open a new session, give it only the request and the diff, and ask for errors and for parts of the request that are missing. Do not ask for improvements.
+5. **Open the pull request.** One topic. It says why, and how it was checked. What you write down belongs in the same pull request: a changelog entry for what a user will notice, a knowledge-base entry for a bug that was hard to find, a decision record for a choice that later work must follow. CI runs `make lint` again, and a person merges.
+6. **Keep the lesson.** If you corrected the agent, and the correction holds next time as well, put it into the commit message as an `Agent-Feedback:` line. When the same thing happens a second time, §5.1 says what to make of it.
+
+For steps 2 and 4 most tools have a command of their own; the table in §3.10 names them.
+
+**Work that does not fit into one session.** A new session knows what is written in the repository, not what was said in the last one. Before you stop, let the agent write these five lines where the work is tracked: in the ticket, in the pull request, or in a file on the branch that you delete before the merge.
+
+```text
+Goal:     what must be true at the end, and how to check it
+Done:     what works, and the command that shows it
+Decided:  what was chosen and why; what was tried and did not work
+Next:     the one next step
+Careful:  traps, and commands that need something special
+```
+
+The next session starts with this text. It first runs the commands under "Done", because the branch may have changed since.
+
+**Two tasks at the same time** need two checkouts, or one agent overwrites the files of the other. §3.11 says how.
 
 ---
 
