@@ -306,6 +306,21 @@ declined() { # $1 = target-relative path: is it listed, or inside a listed direc
   return 1
 }
 
+# registries.json is written by a Python tool, in the middle of the run. Without
+# Python the run ended there: most of the kit installed, no record of it, and
+# the next run taking the repository for one that already had the kit.
+if [ ! -e "$TARGET/registries.json" ] \
+   && { [ -f "$TARGET/scripts/registry_tool.py" ] || ! declined scripts/registry_tool.py; } \
+   && ! _python="$("$KIT_DIR/scripts/python.sh" --which 2>&1)"; then
+  {
+    printf '%s\n' "${_python%%$'\n'*}"
+    echo "The installer needs Python, and so does every gate it installs. Nothing was written."
+    echo "Install it, or name the interpreter, and run the same command again:"
+    echo "    PYTHON=/path/to/python $0 --target $TARGET --tool $TOOL"
+  } >&2
+  exit 1
+fi
+
 # The weekly digest runs with nobody watching and posts to the issue tracker,
 # so it is installed only when the adopter chooses it: the flag, or yes to this
 # question. Asked at a terminal, on a first install, when the workflow is not

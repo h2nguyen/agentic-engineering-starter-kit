@@ -141,6 +141,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   what is in the kit, what is opt-in and what is deferred, instead of what was
   new when the page was written.
 - The kit's README says where Claude Code has to be started for the workspace-graph hook to run: in the repository's root. A session started in a subfolder does not read the root's `.claude/settings.json`.
+- On a machine without Python 3.9 the installer stops before it writes anything. It used to stop in the middle, with most of the kit installed, and the next run then left out every first-install step and the version record.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
   registry although its entries carry no number. The checklist in

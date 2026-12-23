@@ -1395,6 +1395,26 @@ grep -q '^     - CLAUDE\.md: replace every <placeholder>' "$WORK/boot-claude.out
   && ok "control — a fresh install is told to fill in its constitution, and is given no such search" \
   || bad "control: a fresh install is not told to fill in its constitution, or it is given the search"
 
+echo "=== no Python on the machine: nothing is written ==="
+# The run used to end where registries.json is written, with most of the kit
+# installed and no record. The next run, with Python, then took the repository
+# for one that already had the kit and left out every first-install step.
+X="$WORK/no-python"; fresh_repo "$X"
+out="$(PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [ -z "$(git -C "$X" status --short)" ] \
+  && ok "without a working Python the installer stops before it writes anything" \
+  || bad "without Python: exit $rc, and $(git -C "$X" ls-files -o | wc -l | tr -d ' ') files written"
+[[ "$out" == *"/nonexistent/python"* ]] && [[ "$out" == *"Nothing was written"* ]] \
+  && ok "and says what it looked for and that nothing was written" \
+  || bad "without Python the message does not say that nothing was written"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/no-python.log" 2>&1
+[ -f "$X/.starter-kit-version" ] && grep -q "Fill in what only this project can supply" "$WORK/no-python.log" \
+  && ok "and the next run, with Python, is a first install" \
+  || bad "the run after a failed one is taken for a re-run"
+PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 0 ] && ok "control — a re-run that has no registries.json to write is not stopped" \
+  || bad "control: a re-run on a finished install was stopped (exit $rc)"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1
