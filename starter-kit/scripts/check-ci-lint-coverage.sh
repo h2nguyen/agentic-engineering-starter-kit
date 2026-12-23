@@ -23,7 +23,8 @@
 # says so, and names the command that answers it.
 #
 # Usage: check-ci-lint-coverage.sh [lint-target] [makefile]
-#        default target: lint       default makefile: Makefile
+#        default target: lint       default makefile: Makefile, or the one that make
+#                                   reads in its place: registry.mk names it in MAKEFILE_READ
 set -euo pipefail
 # Python under whatever name this machine gives it; the fallback is for a
 # repository that copied this gate from a newer kit without the launcher.
@@ -32,10 +33,24 @@ PYTHON_RUN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python.sh"; [ -x "$PYT
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
 TARGET="${1:-lint}"
-MAKEFILE="${2:-Makefile}"
+MAKEFILE="${2:-${MAKEFILE_READ:-Makefile}}"
+# One file can have two names: ./Makefile, a link, `makefile` on a disk that ignores case.
+if [ "$MAKEFILE" -ef Makefile ]; then MAKEFILE=Makefile; fi
 fail=0
 ALLOWLIST=".ci-lint-coverage-allowlist"
 WORKFLOW_DIR=".github/workflows"
+
+# Up to 5.0.0 `make lint` had this gate read a file called Makefile and no other. What it
+# finds in another one is told and fails nothing, so that an upgrade turns no lint red.
+told_only=""; [ -n "${2:-}" ] || [ "$MAKEFILE" = Makefile ] || told_only=1
+finish() { # $1 = exit status
+  if [ "$1" -ne 0 ] && [ -n "$told_only" ]; then
+    echo "NOTE: this check does not fail for the above, because make reads your $MAKEFILE, which up to 5.0.0 the gate did not."
+    echo "      The next major version of the kit may fail for it."
+    exit 0
+  fi
+  exit "$1"
+}
 
 if [ ! -f "$MAKEFILE" ]; then
   echo "SKIP: no $MAKEFILE — nothing to cross-check."
@@ -96,8 +111,8 @@ fi
 prereqs="$(awk '{ while (sub(/\\$/, " ") && (getline more) > 0) $0 = $0 more; print }' "$MAKEFILE" \
   | sed -n "s/^${TARGET}:[[:space:]]*//p" | head -1 | sed 's/#.*//' | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
 # Make's own reading: every line of the target added up, variables expanded.
-# `:` is no target, so make prints its database and runs nothing.
-all_prereqs="$(make -f "$MAKEFILE" -pq : 2>/dev/null \
+# The target has a rule of its own: for a name without one, a `%:` rule would run.
+all_prereqs="$(printf '.kit-probe: ;\n' | make -f "$MAKEFILE" -f - -pq .kit-probe 2>/dev/null \
   | sed -n "/=/!s/^${TARGET}::* *//p" | tr ' ' '\n' | sed '/^$/d; /^|$/d' || true)"
 case "$prereqs" in *'$'*) prereqs="${all_prereqs:-$prereqs}" ;; esac
 # The first line as it is written. Up to 5.0.0 this gate took every word on it for
@@ -109,7 +124,7 @@ listed() { # $1 = target; $2 = a list, one per line
 }
 if [ -z "$prereqs" ] && { [ "$fail" -ne 0 ] || [ -z "$all_prereqs" ]; }; then
   [ "$fail" -eq 0 ] && echo "OK: '$TARGET' has no sub-targets to cover."
-  exit "$fail"
+  finish "$fail"
 fi
 
 workflows="$(find "$WORKFLOW_DIR" -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null || true)"
@@ -423,7 +438,7 @@ unread="$(say_unread)"
 if [ -n "$unread" ] && [[ "$ci_report" != *started$'\t'* ]]; then
   echo "SKIP: no push, pull request or merge queue starts a workflow in $WORKFLOW_DIR — nothing to cross-check."
   echo "$unread"
-  exit "$fail"
+  finish "$fail"
 fi
 
 runs_target() { listed "$1" "$ci_targets"; } # $1 = make target name
@@ -442,7 +457,7 @@ if runs_target "$TARGET"; then
     echo "    (Read from the workflow files — not that a run completed. In this repository, 'gh run list --limit 5' shows whether one did.)"
     say_unread
   fi
-  exit "$fail"
+  finish "$fail"
 fi
 
 uncovered=(); hidden=""
@@ -525,7 +540,7 @@ if [ "$fail" -ne 0 ]; then
       printf '%s\n' "$ci_notes" | sed 's/^/  - /'
     fi
   fi
-  exit 1
+  finish 1
 fi
 echo "OK: every '$TARGET' sub-target is invoked by a CI workflow step"
 echo "    (Read from the workflow files — not that a run completed. In this repository, 'gh run list --limit 5' shows whether one did.)"

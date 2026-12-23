@@ -424,6 +424,60 @@ if out="$(installed "check-registry-drift.sh check-registry-ids.sh check-kb-shap
 else
   ok "a 1.x install is held to kb-shape too: every 1.x lint line named it"
 fi
+# Up to 5.0.0 `make lint` had this gate read a file called Makefile and no other. A project
+# whose make reads another one was green, and an upgrade that adds nothing must leave it so.
+KIT="$(cd "$(dirname "$GATE")/.." && pwd)"
+named() { # $1 = the makefile's name, $2 = its lint line, $3 = the workflow's command, [$4 = a command in place of make lint], [$5 = one in place of the second Makefile] → output, status
+  local dir gate; dir="$(mktemp -d "$WORK/case.XXXXXX")"
+  mkdir -p "$dir/.github/workflows" "$dir/scripts"; git -C "$dir" init -q -b main
+  printf '{"registries": []}\n' > "$dir/registries.json"; cp "$KIT/registry.mk" "$dir/registry.mk"
+  cp "$GATE" "$KIT/scripts/python.sh" "$dir/scripts/"
+  for gate in $ALL_GATES; do [ -e "$dir/scripts/$gate" ] || { printf '#!/bin/sh\n' > "$dir/scripts/$gate"; chmod +x "$dir/scripts/$gate"; }; done
+  printf 'include registry.mk\nlint: %s\nstyle:\n\t@true\n' "$2" > "$dir/$1"
+  [ "$1" = Makefile ] || printf 'include registry.mk\nlint: registry-drift registry-ids kb-shape graph-links ci-lint-coverage\n' > "$dir/Makefile"
+  [ -z "${5:-}" ] || ( cd "$dir" && rm Makefile && eval "$5" )
+  printf "${HEADER}      - run: $3\n" > "$dir/.github/workflows/lint.yml"
+  ( cd "$dir" && ${4:-make lint} 2>&1 )
+}
+FIVE="registry-drift registry-ids kb-shape graph-links ci-lint-coverage"
+: > "$WORK/Case"
+for mf in GNUmakefile makefile; do
+  if [ "$mf" = makefile ] && [ -e "$WORK/case" ]; then continue; fi  # on this disk it is the Makefile
+  out="$(named "$mf" "${FIVE/kb-shape /}" "make lint")" && [[ "$out" == *"check-kb-shape.sh is installed but 'lint' never runs it"*"NOTE: "*"$mf"* ]] \
+    && ok "$mf: a gate that lint never runs is named, and fails nothing yet" \
+    || bad "$mf: a gate that lint never runs fails a project that was green, or is not named: $(printf '%s\n' "$out" | tail -2)"
+  out="$(named "$mf" "$FIVE style" "make $FIVE")" && [[ "$out" == *"run in no workflow"*"  style"*"NOTE: "*"$mf"* ]] \
+    && ok "$mf: a target that no workflow runs is named, and fails nothing yet" \
+    || bad "$mf: a target that no workflow runs fails a project that was green, or is not named: $(printf '%s\n' "$out" | tail -2)"
+  out="$(named "$mf" "$FIVE" "make lint")" && [[ "$out" == *"OK: CI invokes"* && "$out" != *NOTE* ]] \
+    && ok "control: $mf: with all of them chained and covered there is nothing to say" || bad "$mf: a complete project gets a note: $out"
+done
+for as in "make lint" "make -f ./Makefile lint"; do
+  named Makefile "$FIVE style" "make $FIVE" "$as" >/dev/null && bad "control: '$as' passes though no workflow runs a target of the Makefile" \
+    || ok "control: '$as' still fails where no workflow runs a target of the Makefile"
+done
+# On a disk that ignores case make calls the Makefile `makefile`. A hard link does the same here.
+if [ ! -e "$WORK/case" ]; then
+  named makefile "$FIVE style" "make $FIVE" "make lint" "ln makefile Makefile" >/dev/null \
+    && bad "control: a Makefile that make knows by a second name is no longer held to its targets" \
+    || ok "control: a Makefile that make knows by a second name is held to its targets"
+fi
+out="$(named GNUmakefile "$FIVE style" "make -f Makefile lint" "make lint" "ln -s GNUmakefile Makefile")" && [[ "$out" != *NOTE* ]] \
+  && ok "where both names are one file, a workflow that runs 'make -f Makefile lint' covers it, as before" \
+  || bad "where both names are one file, a workflow that names the other one covers nothing: $(printf '%s\n' "$out" | tail -2)"
+named GNUmakefile "$FIVE style" "make $FIVE" "./scripts/check-ci-lint-coverage.sh lint GNUmakefile" >/dev/null \
+  && bad "control: a project that names the file itself, as it could before, is no longer held to it" \
+  || ok "control: a project that names the file itself is held to it, as before"
+
+# Make's own reading must run nothing. With -q it still runs a line that holds $(MAKE),
+# and a rule for every name answered for the target that was asked for.
+dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
+printf 'lint: alpha\nalpha:\n\t@true\n%%:\n\t@touch ran-$(notdir $(MAKE))\n' > "$dir/Makefile"
+printf "${HEADER}      - run: make lint\n" > "$dir/.github/workflows/lint.yml"
+( cd "$dir" && "$GATE" >/dev/null 2>&1 ) && [ -z "$(cd "$dir" && ls ran-* 2>/dev/null)" ] \
+  && ok "a Makefile with a rule for every name: reading it runs nothing" \
+  || bad "the gate ran a recipe of the project, or fails, where a rule answers for every name"
+
 # 0.1.0 shipped the knowledge-base check and no registry layer. Without
 # registries.json there is no layer to hold a lint target to.
 dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows" "$dir/scripts"; git -C "$dir" init -q -b main
