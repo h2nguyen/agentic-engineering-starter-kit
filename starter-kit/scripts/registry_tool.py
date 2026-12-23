@@ -1352,7 +1352,7 @@ def cmd_release(args) -> int:
     version = args.version.strip()
     if not version:
         raise RegistryError("--version is empty")
-    released = re.compile(rf"(?!\S+\s+[Uu]nreleased)(?:##?\s+(?:[\w@/.-]+\s+)?|###\s+)[\W_]*[vV]?"
+    released = re.compile(rf"(?!\S+\s+(?i:unreleased))(?:##?\s+(?:[\w@/.-]+\s+)?|###\s+)[\W_]*[vV]?"
                           rf"{re.escape(version.lstrip('vV'))}(?!_*[^\W_]|[.+-])")
     hidden = hidden_lines(split_lines(current))
     for number, line in enumerate(split_lines(current), 1):

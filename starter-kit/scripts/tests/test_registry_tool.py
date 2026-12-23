@@ -597,8 +597,11 @@ class TestChangelog(RegistryTestCase):
         self.write("CHANGELOG.md", whole)
         self.refuses_to_release(" ", "--version is empty")
         # Control: the heading that says which version comes next.
-        self.damage("## [Unreleased]", "## Unreleased - 1.1.0")
-        self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.1.0"), 0)
+        for heading in ("## Unreleased - 1.1.0", "## UNRELEASED - 1.1.0"):
+            with self.subTest(heading=heading):
+                self.fragment("2026-08-29-later.md", [("Fixed", ["Landed after the release"])])
+                self.write("CHANGELOG.md", whole.replace("## [Unreleased]", heading))
+                self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.1.0"), 0)
 
     def test_release_accepts_what_only_looks_like_a_released_version(self):
         # A pre-release's final version, a longer number, and a patch of an

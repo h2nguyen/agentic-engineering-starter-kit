@@ -634,9 +634,11 @@ the file:
 ```
 
 A listed file is not installed; a listed directory covers everything beneath
-it. To leave a skill out, list its directory. The installer reports each as "declined" under "Skipped", and never
-writes to the list. The list is yours and states an intent — it is not a
-record of what is installed: `.starter-kit-version` names the kit, not the files (ADR-0024 in the kit's repository).
+it. To leave a skill out, list its directory. The installer reports each as
+"declined" under "Skipped", and never writes to the list. The list is yours and
+states an intent — it is not a record of what is installed:
+`.starter-kit-version` names the kit, not the files (ADR-0024 in the kit's
+repository).
 
 One file is held back without being listed: `project-annotations.md`, where
 the comments rule it belongs to was already in the repository. That rule may
