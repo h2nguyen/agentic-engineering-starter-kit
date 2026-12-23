@@ -1782,8 +1782,9 @@ def cmd_adopt(args) -> int:
                 f"{rel}:1 — no '## [Unreleased]' (or '## Unreleased') heading to adopt under.\n"
                 f"  Add the line '## [Unreleased]' above the newest version and run this again. The\n"
                 f"  versions below it stay as they are. Or, where a release tool writes this file, leave\n"
-                f"  it to the tool: delete the \"{reg.name}\" registry from {CONFIG_NAME}, and the\n"
-                f"  directory {reg.fragments}/."
+                f"  it to the tool: delete the \"{reg.name}\" registry from {CONFIG_NAME}, the line for\n"
+                f"  {rel} from .gitattributes and the directory {reg.fragments}/, and list {reg.fragments}\n"
+                f"  in .starter-kit-declined."
             )
         if re.fullmatch(r"##\s+\[?unreleased\]?\s*", lines[start], re.I) and lines[start].strip() != "## [Unreleased]":
             lines[start] = "## [Unreleased]"

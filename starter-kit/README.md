@@ -436,7 +436,9 @@ with the kit's, whichever version you started from.
    diff -u .github/workflows/agent-feedback.yml "$KIT"/starter-kit/ci/agent-feedback.yml.template
    ```
    (In `.gitattributes`, take the five lines that end in `eol=lf`: without them
-   no gate starts in a checkout made with `core.autocrlf=true`.
+   no gate starts in a checkout made with `core.autocrlf=true`. Take the slash in
+   front of `/CHANGELOG.md` too, if other folders have a `CHANGELOG.md`: without it
+   `merge=union` holds for those as well, and no gate reads them.
    The Makefile only if the kit installed it: up to 5.0.0 its `make test` ran
    the kit's own suites and passed, whatever your project's tests said.
    `agent-feedback.yml` only if you chose the weekly digest.
@@ -664,7 +666,7 @@ say which file is missing.
 | `CHANGELOG.md is out of date with changelog.d/` | A fragment was added or changed and the file was not regenerated, or somebody typed into the generated part | `make registry-generate`, and commit the result with the fragment. If the message says `BEFORE YOU REGENERATE`, first move the lines it names into a fragment: regenerating deletes them |
 | `This branch has conflicts that must be resolved`, for `CHANGELOG.md` (GitHub), and git here reports none | GitHub decides without `merge=union`: of two pull requests that each add an entry, the second one conflicts there | On the branch: `git fetch origin && git merge origin/main`, `make registry-generate`, commit, push. The section "The hosting platform decides without `merge=union`" in `docs/rule-reference/shared-registries.md` has the setting that ends it |
 | `still contains the template placeholder` | A fragment created by `registry_tool.py new` was not filled in | Fill in the fields, or delete the fragment |
-| `no '## [Unreleased]' … heading to adopt under` | The changelog has no section for what is not released yet, often because a release tool writes the file | Add the line `## [Unreleased]` above the newest version and run `adopt` again. Or leave the file to the tool: delete the `changelog` registry from `registries.json` and the directory `changelog.d/`, list `changelog.d` in `.starter-kit-declined`, and say in the constitution where changelog entries come from |
+| `no '## [Unreleased]' … heading to adopt under` | The changelog has no section for what is not released yet, often because a release tool writes the file | Add the line `## [Unreleased]` above the newest version and run `adopt` again. Or leave the file to the tool: delete the `changelog` registry from `registries.json`, the line for `CHANGELOG.md` from `.gitattributes` and the directory `changelog.d/`, list `changelog.d` in `.starter-kit-declined`, and say in the constitution where changelog entries come from |
 | `… is named by date, and this registry numbers its records` | A fragment was named `YYYY-MM-DD-<slug>.md` where `registries.json` declares `"id_scheme": "numeric"`. At width 4 it would be read as record number `<year>` | Rename it to the numbered form the message shows; `registry_tool.py new --registry <name> --title "…"` allocates the number. If the records really are date-named and the declaration is wrong — an install made before this was fixed — set `"id_scheme": "slug"` for that registry |
 | `duplicate identifier … claimed by 2 fragments` | Two branches took the same number | Rename the fragment that has not been merged yet. Never renumber one that has |
 | `python3: command not found`, `Python was not found`, or `no Python 3.9 or newer found` | Python has another name on this machine, or is older than 3.9. From the installer: nothing was written | Nothing the kit runs or tells you to type names `python3`. A rule, skill or README installed from an older kit still may: run that command as `./scripts/python.sh scripts/…`, and take the newer file (upgrade steps 2 and 3). `./scripts/python.sh --which` prints the interpreter it found; `PYTHON=/path/to/python` names one |

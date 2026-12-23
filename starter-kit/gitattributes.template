@@ -53,8 +53,13 @@
 # Never hand-edited, so a union merge here cannot lose authored content: the
 # fragments are the source, and regenerating restores the file exactly.
 # `linguist-generated` collapses them in review so nobody reviews the assembly.
+#
+# The slash in front keeps this to the one file: without it git takes every
+# CHANGELOG.md, also one that no registry declares and no gate reads, and mixes
+# the sections of two releases there. A changelog in another folder that
+# registries.json declares gets a line of its own.
 # ---------------------------------------------------------------------------
-CHANGELOG.md                        merge=union linguist-generated=true
+/CHANGELOG.md                       merge=union linguist-generated=true
 docs/DEBUGGING-KNOWLEDGE-BASE.md    merge=union linguist-generated=true
 
 # ---------------------------------------------------------------------------

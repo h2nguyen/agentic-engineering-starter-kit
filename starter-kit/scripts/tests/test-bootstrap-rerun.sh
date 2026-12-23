@@ -59,8 +59,13 @@ changed="$(git -C "$R" status --short)"
 [ -z "$changed" ] && ok "second run modified or added nothing" || bad "second run changed the tree: $(echo "$changed" | tr '\n' ' ')"
 markers="$(grep -c '>>> starter-kit registries >>>' "$R/.gitattributes")"
 [ "$markers" -eq 1 ] && ok ".gitattributes carries the registry block marker exactly once" || bad "marker present $markers times"
-attrs="$(grep -c '^CHANGELOG.md .*merge=union' "$R/.gitattributes")"
+attrs="$(grep -c '^/CHANGELOG.md .*merge=union' "$R/.gitattributes")"
 [ "$attrs" -eq 1 ] && ok "and the CHANGELOG.md merge attribute exactly once" || bad "CHANGELOG.md attribute present $attrs times"
+# The changelog of a package, which no registry declares, was merged like that too: a
+# conflict between two releases became one section that mixes them, and no gate reads it.
+[ "$(git -C "$R" check-attr merge -- CHANGELOG.md web/CHANGELOG.md | sed 's/.* //' | tr '\n' ' ')" = "union unspecified " ] \
+  && ok "and it is for that file only, not for a CHANGELOG.md in another folder" \
+  || bad "the merge setting is wrong: $(git -C "$R" check-attr merge -- CHANGELOG.md web/CHANGELOG.md | tr '\n' ' ')"
 [ "$( cd "$R" && make -n 2>/dev/null )" = "$( cd "$R" && make -n lint 2>/dev/null )" ] \
   && ok "a bare 'make' runs lint, the first target of the installed Makefile" \
   || bad "a bare 'make' does not run lint but: $( cd "$R" && make -n 2>&1 | sed -n '1p' )"
@@ -2074,6 +2079,7 @@ printf 'build:\n  script: [make]\n' > "$X/.gitlab-ci.yml"; printf 'name: ours\no
 echo "=== a changelog the project keeps out of the layout ==="
 X="$WORK/own-changelog"; fresh_repo "$X"; printf '# Changelog\n\n## [1.2.3](https://example.invalid/c) (2026-01-02)\n\n### Bug Fixes\n\n* retry\n' > "$X/CHANGELOG.md"
 "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/own1.log" 2>&1
+told="$( cd "$X" && ./scripts/python.sh scripts/registry_tool.py adopt --registry changelog 2>&1 )"
 "$PY" - "$X/registries.json" <<'PYT'
 import json, sys
 cfg = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -2081,12 +2087,18 @@ cfg["registries"] = [r for r in cfg["registries"] if r["name"] != "changelog"]
 json.dump(cfg, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
 PYT
 rm -rf "$X/changelog.d"; echo "changelog.d  # the release tool writes CHANGELOG.md" > "$X/.starter-kit-declined"
+# Without the drift gate behind it, the union merge mixes two releases without a word.
+sed -i.bak '/^\/CHANGELOG\.md /d' "$X/.gitattributes" && rm "$X/.gitattributes.bak"
 ( cd "$X" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage ) >/dev/null 2>&1; rc=$?
 "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/own2.log" 2>&1
 grep -q 'adopt --registry changelog' "$WORK/own1.log" && ! grep -q 'adopt --registry changelog' "$WORK/own2.log" \
   && [ "$rc" -eq 0 ] && [ -z "$(ls -A "$X/changelog.d" 2>/dev/null)" ] \
+  && [ "$(git -C "$X" check-attr merge -- CHANGELOG.md | sed 's/.* //')" = unspecified ] \
   && ok "with the changelog registry deleted the gates pass, and a re-run does not ask to adopt the file" \
   || bad "a project without the changelog registry: gates exit $rc, and a re-run brings it back or asks to adopt the file"
+[[ "$(printf '%s' "$told" | tr -s ' \n' '  ')" == *"the line for CHANGELOG.md from .gitattributes"*"list changelog.d in .starter-kit-declined"* ]] \
+  && ok "and adopt names all that has to go: the registry, the merge setting and the folder" \
+  || bad "adopt leaves out a part of what has to go: $told"
 
 echo "=== a project without a knowledge base ==="
 X="$WORK/no-kb"; fresh_repo "$X"; printf 'docs/DEBUGGING-KNOWLEDGE-BASE.md\ndocs/DEBUGGING-KNOWLEDGE-BASE.d/\n' > "$X/.starter-kit-declined"
