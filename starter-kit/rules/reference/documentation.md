@@ -17,6 +17,7 @@ Agent-Feedback: SKILL:registry-entry — typed the date by hand; the tool derive
 - One point per line, `Agent-Feedback:` at the start of the line, then the
   artifact's typed-link token, then what went wrong **and why**. The why is
   what lets the next change be a principle instead of one more special case.
+  Wrapped like the rest of a commit message, a point ends with its paragraph.
 - When a person corrects your output and the correction would hold next time,
   offer to put the line in the commit message of the fix. Write what they
   said, not your reading of it, and let them change it.

@@ -262,6 +262,25 @@ class LineSplitting(FeedbackTestCase):
         self.assertEqual(self.body_targets("a\r\nAgent-Feedback: RULE:testing — crlf\r\n"),
                          [("RULE:testing", "crlf")])
 
+    def test_a_point_wrapped_in_a_commit_message_keeps_its_why(self):
+        # Commit messages are wrapped at 72 columns; the report held the first
+        # line, and the reason was on the second.
+        body = ("fix: derive the date\n\nAgent-Feedback: SKILL:registry-entry — typed the date by hand;\n"
+                "the tool derives it, so a typed date drifts\nfrom the filename\n\nAnother paragraph.\n")
+        self.assertEqual(self.body_targets(body), [
+            ("SKILL:registry-entry", "typed the date by hand; the tool derives it, so a typed date drifts from the filename")])
+
+    def test_what_starts_something_else_is_not_part_of_the_point(self):
+        for below in ("Co-authored-by: X <x@example.com>", "> a stranger's words", "- a list item", "1. a list item",
+                      "    indented code", "```\nfenced\n```", "# a heading", "<!-- a comment -->", ""):
+            with self.subTest(below=below):
+                body = "Agent-Feedback: RULE:testing — the point\n" + below + "\nafter it"
+                self.assertEqual(self.body_targets(body), [("RULE:testing", "the point")])
+
+    def test_two_points_in_one_paragraph_stay_two(self):
+        self.assertEqual(self.body_targets("Agent-Feedback: RULE:testing — one\nAgent-Feedback: RULE:testing — two\nof two"),
+                         [("RULE:testing", "one"), ("RULE:testing", "two of two")])
+
     def test_a_fence_closes_only_on_a_matching_fence(self):
         longer = "````\n```\nAgent-Feedback: RULE:testing — inside the outer fence\n```\n````"
         self.assertEqual(self.body_targets(longer), [])

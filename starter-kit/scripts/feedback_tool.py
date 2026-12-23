@@ -81,6 +81,10 @@ KEY_LINE = re.compile(r"^Agent-Feedback:(.*)$", re.IGNORECASE)
 FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 SEPARATOR = re.compile(r"^(?:—|–|--|-|:)\s*")
+# What a renderer shows as the same line: the rest of the paragraph a commit
+# message was wrapped in. A list item, a heading, a comment or a trailer
+# (`Co-authored-by: …`) starts something else; so does an indented line.
+GOES_ON = re.compile(r"^(?![-*+] |\d+[.)] |#{1,6} |<!--|[A-Za-z][A-Za-z0-9-]*: )\S")
 # What an excluded entry may still show of its author: an email or a login,
 # no longer than either can be — an identifier, never a sentence.
 IDENTITY = re.compile(r"^(?:[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}|[A-Za-z0-9][A-Za-z0-9-]{0,38})$")
@@ -107,22 +111,29 @@ def _lines(body: str):
 def feedback_lines(body: str):
     """(target, text) for every Agent-Feedback line in a message or comment."""
     fence = None  # (character, length) of the open fence, as CommonMark closes it
+    points: list[list[str]] = []
+    open_point: list[str] | None = None
     for line in _lines(body):
         if fence is not None:
             close = FENCE_CLOSE.match(line)
             if close and close.group(1)[0] == fence[0] and len(close.group(1)) >= fence[1]:
                 fence = None
             continue
+        hit = KEY_LINE.match(line)
+        if hit:
+            open_point = [hit.group(1)]
+            points.append(open_point)
+            continue
         opened = FENCE_OPEN.match(line)
         if opened and not (opened.group(1)[0] == "`" and "`" in opened.group(2)):
             fence = (opened.group(1)[0], len(opened.group(1)))
-            continue
-        if line.lstrip().startswith(">"):
-            continue
-        hit = KEY_LINE.match(line)
-        if not hit:
-            continue
-        parts = hit.group(1).split(None, 1)
+            open_point = None
+        elif line.startswith(">") or not GOES_ON.match(line):
+            open_point = None
+        elif open_point is not None:
+            open_point.append(line.strip())
+    for point in points:
+        parts = " ".join(point).split(None, 1)
         target = parts[0].strip("`").rstrip(",;:.").strip("`") if parts else ""
         rest = parts[1] if len(parts) > 1 else ""
         text = SEPARATOR.sub("", rest.strip()).strip()
