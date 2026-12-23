@@ -6,4 +6,4 @@
 
 ## Fixed
 
-- `--with-coach-schedule` brings the coach's file, `.claude/agents/agent-coach.md`, on Claude Code. Without `--with-meta` it was missing, and the job skipped the coach's proposals whatever secret you had set. On the other tools the job posts the digest alone, and the installer and the documents now say so.
+- `--with-coach-schedule` brings the coach's file, `.claude/agents/agent-coach.md`, on Claude Code. Without `--with-meta` it was missing, and the job skipped the coach's proposals whatever secret you had set. On the other tools the job posts the digest alone, and the installer and the documents now say so. The workflow's header says when the coach's action refuses a scheduled run: after a bot committed the file.

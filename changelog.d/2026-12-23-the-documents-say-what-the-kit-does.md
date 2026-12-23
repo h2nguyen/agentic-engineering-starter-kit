@@ -9,6 +9,9 @@
 - The changelog template links Keep a Changelog 2.0.0. The six categories and the
   file format are the same as in 1.1.0. Your own `CHANGELOG.md` stays as it is.
 
+- The guide's directory tree (§ 3.1) names everything an install brings, and
+  marks what comes later.
+
 ## Fixed
 
 - Both opt-in weekly workflows use the network, not only the check for a newer

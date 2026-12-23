@@ -199,32 +199,39 @@ Everything in this section is project-agnostic. Templates are inline (so this gu
 
 ### 3.1 Directory layout
 
-Shown in Claude Code's conventions; §3.10 maps every path to other tools, and the starter kit's `bootstrap.sh` performs that mapping for you.
+Shown in Claude Code's conventions; §3.10 maps every path to other tools, and the starter kit's `bootstrap.sh` performs that mapping for you. What is marked *later* is not part of the install: add it when a signal asks for it (§4.1).
 
 ```
 your-repo/
 ├── CLAUDE.md                        # constitution (always loaded)
-├── .mcp.json                        # optional: MCP server declarations
 ├── .claude/
 │   ├── settings.json                # hooks, deny rules
+│   ├── .gitignore                   # keeps second checkouts and personal settings out of a commit
 │   ├── rules/                       # self-contained domain rule files
-│   │   ├── working-principles.md    #   process values (universal — see starter kit)
-│   │   ├── testing.md               #   your test conventions + known traps
-│   │   └── <domain>.md              #   one file per domain that accumulates rules
+│   │   ├── working-principles.md    #   how to work; one of the five universal rules
+│   │   ├── project-annotations.md   #   your half of the comments-and-annotations rule
+│   │   └── <domain>.md              #   later: testing, security, … with your known traps
 │   ├── skills/
 │   │   └── <skill-name>/
 │   │       ├── SKILL.md             #   workflow + trigger description
 │   │       ├── references/          #   optional deep-dive docs (loaded on demand)
 │   │       └── scripts/             #   optional executable helpers
-│   ├── agents/
-│   │   └── <agent-name>.md          # specialist subagent definitions
 │   ├── hooks/
-│   │   ├── session-start.sh         # optional environment bootstrap
-│   │   └── workspace-graph.py       # hands the typed links to the agent (§3.12)
-│   └── workspace-changelog/         # audit history of this configuration, one file per run
+│   │   ├── workspace-graph.py       # hands the typed links to the agent (§3.12)
+│   │   └── session-start.sh         # later: sets up the environment (§3.7)
+│   ├── agents/
+│   │   └── <agent-name>.md          # later: specialist subagents (§3.5)
+│   └── workspace-changelog/         # later: audit history of this configuration, one file per run
+├── .mcp.json                        # later: MCP servers (§4.5)
+├── Makefile                         # `make lint` runs every gate
+├── registry.mk                      # the targets of the kit's gates
+├── .github/workflows/lint.yml       # runs `make lint` for every pull request
 ├── registries.json                  # declares the shared append-only registries (§3.11)
-├── .agent-feedback-authors          # whose Agent-Feedback lines count (§5.1) — ships naming nobody
 ├── .gitattributes                   # merge behaviour for those registries (§3.11)
+├── .agent-feedback-authors          # whose Agent-Feedback lines count (§5.1) — ships naming nobody
+├── .ci-lint-coverage-allowlist      # exceptions to two gates, each with its reason
+├── .registry-id-duplicate-allowlist
+├── .starter-kit-version             # which kit this is, for the next upgrade
 ├── CHANGELOG.md                     # generated from changelog.d/
 ├── changelog.d/                     # one file per change
 │   └── <date>-<slug>.md             #   categories are `## ` headings inside
@@ -232,12 +239,15 @@ your-repo/
 │   ├── agent-templates/             # rule, check-script, skill and reviewer templates — copied, never loaded
 │   ├── rule-reference/              # the rules at length, worked examples, gotchas — read on demand
 │   ├── DEBUGGING-KNOWLEDGE-BASE.md  # generated from the fragment directory
-│   └── DEBUGGING-KNOWLEDGE-BASE.d/  # one file per entry — the authored source
+│   ├── DEBUGGING-KNOWLEDGE-BASE.d/  # one file per entry — the authored source
+│   └── adr/                         # one file per decision — the first record creates it
 └── scripts/
+    ├── python.sh                    # finds Python under the name your machine gives it
     ├── registry_tool.py             # fragment generator + identifier gate
     ├── graph_tool.py                # typed-link gate + impact and coverage queries (§3.12)
     ├── feedback_tool.py             # Agent-Feedback lines, grouped by the artifact they name (§5.1)
-    └── check-<convention>.sh        # CI-wired enforcement checks
+    ├── check-*.sh                   # the kit's gates; your own check-<convention>.sh joins them
+    └── tests/                       # the tests of these tools: `make registry-test`
 ```
 
 ### 3.2 The constitution
