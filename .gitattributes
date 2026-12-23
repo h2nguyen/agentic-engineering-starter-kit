@@ -18,3 +18,6 @@ changelog.d/**        merge=text
 # Decision records are already one file per decision. The file cannot conflict;
 # only the allocated number can, which is what check-registry-ids.sh is for.
 docs/adr/**           merge=text
+
+# With CRLF, which core.autocrlf=true writes, bash starts none of these.
+*.sh                  text eol=lf

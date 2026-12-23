@@ -64,6 +64,15 @@ docs/DEBUGGING-KNOWLEDGE-BASE.md    merge=union linguist-generated=true
 # ---------------------------------------------------------------------------
 changelog.d/**                      merge=text
 docs/DEBUGGING-KNOWLEDGE-BASE.d/**  merge=text
+
+# ---------------------------------------------------------------------------
+# The gates keep LF in every checkout. With CRLF, which core.autocrlf=true
+# writes, bash starts none of them: the interpreter's name then ends in a
+# carriage return. Your other files follow your own setting.
+# ---------------------------------------------------------------------------
+scripts/python.sh                   text eol=lf
+scripts/check-*.sh                  text eol=lf
+scripts/tests/test-*.sh             text eol=lf
 # <<< starter-kit registries <<<
 
 # ---------------------------------------------------------------------------

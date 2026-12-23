@@ -1465,6 +1465,17 @@ git -C "$X" add -A; git -C "$X" commit -q -m kit; rm -rf "$X-clone"; git clone -
 ! grep -q 'chmod=+x' "$WORK/run1.log" && ok "control — nothing is said where git records it" \
   || bad "control: the chmod step is printed where git records the bit"
 
+echo "=== a checkout with CRLF line endings ==="
+R2="$WORK/crlf"; fresh_repo "$R2"; printf 'one\ntwo\n' > "$R2/notes.txt"
+"$BOOTSTRAP" --tool claude --target "$R2" </dev/null >/dev/null 2>&1
+git -C "$R2" add -A; git -C "$R2" commit -q -m kit; git clone -q -c core.autocrlf=true "$R2" "$R2-clone" 2>/dev/null
+out="$( cd "$R2-clone" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage 2>&1 )"; rc=$?
+[ "$rc" -eq 0 ] && ok "the gates run in a clone made with core.autocrlf=true" \
+  || bad "a clone made with core.autocrlf=true: $(printf '%s\n' "$out" | head -1)"
+grep -q $'\r' "$R2-clone/notes.txt" \
+  && ok "control — it is a CRLF checkout, and the project's own files are left to git's setting" \
+  || bad "control: the clone has no CRLF file, so this measures nothing"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1
