@@ -23,10 +23,11 @@
 #      written by step 1, is refused by step 7's command while kit files are
 #      still the older kit's, and is written by it once the steps are done.
 #
-# The commands for steps 1 and 2, and the command of step 3 that creates
-# project-annotations.md, are read out of the README, not retyped here, so
-# the test runs what a reader would paste. If that section stops containing
-# them, the test fails rather than quietly running its own idea of the steps.
+# The commands for steps 1 and 2, and those of step 3 that create
+# project-annotations.md and copy the reference files, are read out of the
+# README, not retyped here, so the test runs what a reader would paste. If that
+# section stops containing them, the test fails rather than quietly running its
+# own idea of the steps.
 #
 # Two older installs. One is built here to the shape 1.x left behind, so the
 # suite needs nothing but the kit. The other is the real thing — kit 1.1.0's
@@ -35,6 +36,7 @@
 #
 # Usage: test-upgrade.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 KIT_ROOT="$(cd "$KIT_DIR/.." && pwd)"   # what the README calls $KIT
@@ -218,7 +220,7 @@ json.dump(data, open(settings, "w", encoding="utf-8"), indent=2)
 data = json.load(open(registries, encoding="utf-8"))
 for registry in data["registries"]:
     if registry["name"] == "adr":
-        registry["id_scheme"] = "numeric"   # MADR numbering, chosen before the first record
+        registry["id_scheme"] = "numeric"   # numbered records, chosen before the first one
 json.dump(data, open(registries, "w", encoding="utf-8"), indent=2)
 PYEOF
   mkdir -p "$R/tests"
@@ -322,21 +324,20 @@ upgrade() { # $1 = scenario name, $2 = dir: an older install, customized and com
   [ "$(ls "$R/scripts/tests" | grep -v __pycache__)" = "$(ls "$FRESH/scripts/tests")" ] \
     && ok "$name: scripts/tests/ holds exactly the suites a fresh install has — none of the kit's installer suites" \
     || bad "$name: scripts/tests/ differs from a fresh install: $(diff <(ls "$FRESH/scripts/tests") <(ls "$R/scripts/tests" | grep -v __pycache__) | grep '^[<>]' | tr '\n' ' ')"
-  # The second half of step 2, on Claude Code: the kit's skills, hook, coach
-  # and audit command. The README lists the ones that differ and leaves the
+  # The second half of step 2, on Claude Code: the kit's skills, hook and
+  # coach. The README lists the ones that differ and leaves the
   # copying to the reader, file by file; this is that reader, for every file
   # no commit of the adopter's changed. It was not run here until the version
   # record refused an upgrade that had skipped it.
   STEP2LIST="$(block_with 'diff -rq "$KIT"/starter-kit/skills')"
   case "$STEP2LIST" in *'hooks/workspace-graph.py'*'agents/agent-coach.md'*) ;;
-    *) bad "$name: the README's step 2 no longer lists the hook, skills, coach and command to compare" ;; esac
+    *) bad "$name: the README's step 2 no longer lists the hook, skills and coach to compare" ;; esac
   for f in $( cd "$R" && find .claude/skills .claude/hooks/workspace-graph.py .claude/agents/agent-coach.md \
-                .claude/commands/ai-engineering-workspace-audit.md -type f 2>/dev/null ); do
+                -type f 2>/dev/null ); do
     case "$f" in
       .claude/skills/*) src="$KIT_DIR/skills/${f#.claude/skills/}" ;;
       .claude/hooks/*)  src="$KIT_DIR/hooks/${f#.claude/hooks/}" ;;
-      .claude/agents/*) src="$KIT_DIR/agents/${f#.claude/agents/}" ;;
-      *)                src="$KIT_DIR/commands/${f#.claude/commands/}" ;;
+      *)                src="$KIT_DIR/agents/${f#.claude/agents/}" ;;
     esac
     [ -f "$src" ] || continue
     cmp -s "$src" "$R/$f" && continue
@@ -345,7 +346,7 @@ upgrade() { # $1 = scenario name, $2 = dir: an older install, customized and com
   out="$( cd "$R" && KIT="$KIT_ROOT" bash -c "$STEP2LIST" 2>/dev/null | grep -c '^Files' )"
   [ "$out" -eq 0 ] \
     && ok "$name: step 2, second half — every skill and the hook the adopter did not change is the newer kit's" \
-    || bad "$name: $out of the kit's skills, hook, coach or command still differ after step 2"
+    || bad "$name: $out of the kit's skills, hook or coach still differ after step 2"
   cmp -s "$R/scripts/check-payments.sh" <(git -C "$R" show "$pre:scripts/check-payments.sh") \
     && ok "$name: the adopter's own check script in scripts/ was not touched by the copy" \
     || bad "$name: step 2 changed scripts/check-payments.sh"
@@ -405,7 +406,7 @@ upgrade() { # $1 = scenario name, $2 = dir: an older install, customized and com
   rm -f "$R/Makefile.bak"
 
   # Step 6 — lint reports what the README says to expect, and only that.
-  ( cd "$R" && make lint > "$WORK/$name-step6.log" 2>&1 ); rc=$?
+  ( cd "$R" && make registry-generate && make lint ) > "$WORK/$name-step6.log" 2>&1; rc=$?
   [ "$rc" -ne 0 ] && grep -q "check-payments.sh:2 — Enforces link 'payments' is not a typed link" "$WORK/$name-step6.log" \
     && ok "$name: step 6 — lint names the old-form '# Enforces:' header, with file and line" \
     || bad "$name: lint did not report the old-form Enforces header (exit $rc)"
@@ -489,23 +490,103 @@ else
   skip "tag $OLD_TAG is not in this checkout (an export, or a shallow clone): the real older install is not exercised here"
 fi
 
+echo "=== upgrading a real kit 5.0.0 install for an AGENTS.md tool ==="
+# From the kit after 5.0.0 on, these tools get the skills too. A team's own
+# skill in the same place was never read by the link gate, and a line in it
+# that only looks like a typed link must not fail a lint that passed.
+OLD_TAG=v5.0.0
+if git -C "$KIT_ROOT" rev-parse -q --verify "refs/tags/$OLD_TAG^{commit}" >/dev/null 2>&1; then
+  mkdir -p "$WORK/kit-$OLD_TAG"
+  git -C "$KIT_ROOT" archive "$OLD_TAG" starter-kit | tar -x -C "$WORK/kit-$OLD_TAG"
+  R="$WORK/real-agents"; fresh_repo "$R"
+  "$WORK/kit-$OLD_TAG/starter-kit/bootstrap.sh" --tool agents --target "$R" >/dev/null 2>&1
+  mkdir -p "$R/.agents/skills/deploy"
+  printf '# Deploy\n\n**Related:** the release checklist in the wiki\n' > "$R/.agents/skills/deploy/SKILL.md"
+  git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "install kit 5.0.0, with a skill of our own"
+  ( cd "$R" && ./scripts/check-graph-links.sh >/dev/null 2>&1 ) \
+    && ok "control — with $OLD_TAG that repository passes the link gate" \
+    || bad "control: the $OLD_TAG install does not pass its own link gate"
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" && KIT="$KIT_ROOT" bash -e -c "$STEP2" ) > "$WORK/agents-up.log" 2>&1 < /dev/null; rc=$?
+  [ "$rc" -eq 0 ] && [ -f "$R/.agents/skills/registry-entry/SKILL.md" ] && [ -z "$(git -C "$R" diff --name-only -- .agents registries.json AGENTS.md)" ] \
+    && ok "steps 1 and 2 add the kit's skills to .agents/skills/ and leave the team's own, registries.json and AGENTS.md alone" \
+    || bad "steps 1 and 2 on an agents install: exit $rc, or no .agents/skills/registry-entry/SKILL.md, or a file of the team's changed"
+  ( cd "$R" && ./scripts/check-graph-links.sh > "$WORK/agents-links.log" 2>&1 ) \
+    && ok "and the link gate passes as before: the team's skill is not judged without being asked for" \
+    || bad "the upgraded link gate fails on a skill it never read before: $(head -1 "$WORK/agents-links.log")"
+  declared="$(awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on && /"graph": *{"nodes"/ {print; exit}' "$README" | sed 's/^ *//')"
+  "$PY" -B - "$R/registries.json" "{${declared%,}}" <<'PYEOF' 2>/dev/null
+import json, sys
+path, block = sys.argv[1:3]
+data = json.load(open(path, encoding="utf-8"))
+data.update(json.loads(block))
+json.dump(data, open(path, "w", encoding="utf-8"), indent=2)
+PYEOF
+  found="$( cd "$R" && ./scripts/python.sh -B scripts/graph_tool.py impact SKILL:registry-entry 2>&1 )"
+  [[ "$found" == *".agents/skills/registry-entry/SKILL.md"* ]] \
+    && ok "the line the README gives for registries.json makes the graph read them" \
+    || bad "with the README's registries.json line the graph still does not find SKILL:registry-entry: '$declared'"
+
+  # To the last step. The reference files are the kit's too, and step 7 holds the
+  # reader to them, so a step has to say what to do with the ones that differ.
+  rm -rf "$R/docs/agent-templates"
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" < /dev/null
+    KIT="$KIT_ROOT" bash -e -c "$STEP3APPLY $("$KIT_DIR/upgrade-rules.sh" 2>/dev/null | awk '$1 == "differs" {print $2}' | tr '\n' ' ')" ) > "$WORK/agents-3.log" 2>&1
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP7" ) > "$WORK/agents-7.log" 2>&1; rc=$?
+  [ "$rc" -ne 0 ] && grep -q '^  *docs/rule-reference/' "$WORK/agents-7.log" \
+    && ok "control — with the older kit's reference files step 7 refuses, and names them" \
+    || bad "control: step 7 exits $rc with the reference files of $OLD_TAG: $(head -2 "$WORK/agents-7.log" | tr '\n' ' ')"
+  STEP3REF="$(block_with 'rules/reference/<file>.md')"
+  _older="$(sed -n 's|^  *docs/rule-reference/\([^ ]*\)\.md.*|\1|p' "$WORK/agents-7.log")"
+  STEP3REF="$(for _file in $_older; do printf '%s\n' "${STEP3REF//<file>/$_file}"; done)"
+  printf '# Deploy\n' > "$R/.agents/skills/deploy/SKILL.md"   # the gate reads it now, so its prose link goes
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "${STEP3REF:-false}" && make registry-generate && make lint && KIT="$KIT_ROOT" bash -e -c "$STEP7" ) > "$WORK/agents-7.log" 2>&1; rc=$?
+  [ "$rc" -eq 0 ] && grep -q "^version: $released\$" "$R/.starter-kit-version" \
+    && ok "with step 3's command for them the steps end in a green lint and the record of this kit" \
+    || { bad "the steps, followed to the end on a $OLD_TAG install, exit $rc: ${STEP3REF:-step 3 has no command for the reference files}"
+         grep -m 4 -E 'FAIL|Error|Not recorded' "$WORK/agents-7.log" | cut -c1-150 | sed 's/^/         /'; }
+else
+  skip "tag $OLD_TAG is not in this checkout (an export, or a shallow clone): the AGENTS.md upgrade is not exercised here"
+fi
+
 echo "=== step 1 where the repository carries two tools' files ==="
-# The installer no longer picks a tool when it finds two. An upgrade is a
-# re-run, so step 1 has to say what to do about that.
+# The installer does not pick a tool when it finds the files of two. The
+# record a first install wrote says which one the kit was installed for, so
+# step 1 runs as written; an install without a record has to be told.
 R="$WORK/two-tools"; fresh_repo "$R"
 "$BOOTSTRAP" --tool claude --target "$R" >/dev/null 2>&1
 echo "# For the other agents" > "$R/AGENTS.md"
 git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "installed for Claude Code, with an AGENTS.md of our own"
 ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" ) > "$WORK/two.log" 2>&1 < /dev/null; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$(git -C "$R" status --porcelain)" ] && grep -q '=== bootstrap: claude ' "$WORK/two.log" \
+  && ok "step 1 as written runs for the recorded tool and changes nothing" \
+  || bad "step 1 on a two-tool repository did not run for the recorded tool (exit $rc): $(sed -n '1p' "$WORK/two.log")"
+git -C "$R" rm -q .starter-kit-version; git -C "$R" commit -q -m "an install from before the record"
+( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" ) > "$WORK/two.log" 2>&1 < /dev/null; rc=$?
 [ "$rc" -ne 0 ] && [ -z "$(git -C "$R" status --porcelain)" ] && grep -q -- '--tool' "$WORK/two.log" \
-  && ok "step 1 as written stops, writes nothing, and says to name the tool" \
-  || bad "step 1 on a two-tool repository did not stop cleanly (exit $rc)"
-awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -q -- '--tool' \
+  && ok "with no record, step 1 as written stops, writes nothing, and says to name the tool" \
+  || bad "step 1 on an unrecorded two-tool repository did not stop cleanly (exit $rc)"
+awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -- '--tool' >/dev/null \
   && ok "and the README's step 1 says so too" || bad "the README's upgrade steps never mention --tool"
 ( cd "$R" && "$BOOTSTRAP" --tool claude --target . ) > "$WORK/two-told.log" 2>&1 < /dev/null; rc=$?
 [ "$rc" -eq 0 ] && [ "$(cat "$R/AGENTS.md")" = "# For the other agents" ] \
   && ok "with the tool named, step 1 runs and leaves the other tool's file alone" \
   || bad "step 1 with --tool failed on a two-tool repository (exit $rc)"
+
+echo "=== step 3 from a kit that was cloned on Windows ==="
+# core.autocrlf=true gives the kit's rules CRLF. Compared byte for byte with a
+# project's, every rule differed, also right after it had been replaced.
+K2="$WORK/crlf-kit"; cp -R "$KIT_DIR" "$K2"
+for f in "$K2"/rules/*.md; do awk '{ printf "%s\r\n", $0 }' "$f" > "$f.crlf" && mv "$f.crlf" "$f"; done
+R="$WORK/crlf-kit-project"; fresh_repo "$R"; "$BOOTSTRAP" --tool claude --target "$R" >/dev/null 2>&1 < /dev/null
+out="$( cd "$R" && "$K2/upgrade-rules.sh" 2>&1 )"
+[[ "$out" == *"same "* ]] && [[ "$out" != *"differs"* ]] && ok "the rules of this kit are the same, whatever the line endings" \
+  || bad "from a CRLF checkout of the kit, upgrade-rules.sh lists as different: $(printf '%s\n' "$out" | grep -c differs) rules"
+echo "One more line." >> "$R/.claude/rules/documentation.md"
+( cd "$R" && "$K2/upgrade-rules.sh" --apply documentation ) >/dev/null 2>&1
+[ -z "$(git -C "$R" status --short 2>/dev/null | grep -v '^??')" ] && ! grep -q $'\r' "$R/.claude/rules/documentation.md" \
+  && ! grep -q 'One more line' "$R/.claude/rules/documentation.md" \
+  && ok "and --apply writes the rule with the line endings the project's other rules have" \
+  || bad "--apply from a CRLF checkout of the kit leaves the rule with $(grep -c $'\r' "$R/.claude/rules/documentation.md") CRLF lines"
 
 echo "=== step 3 on rules that carry a paths: header ==="
 # On Claude Code the installer writes a `paths:` header onto some rules, and
@@ -593,7 +674,7 @@ case "$step3" in
   *'`docs/agent-rules/` takes the place of `.claude/rules/`'*) ok "and the README's step 3 says which directory its commands mean on the other tools" ;;
   *) bad "the README's step 3 hard-codes .claude/rules/ without saying what the other tools use" ;;
 esac
-awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -q 'upgrade-rules.sh' \
+awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep 'upgrade-rules.sh' >/dev/null \
   && ok "the README's step 3 uses it" || bad "the README's upgrade steps never mention upgrade-rules.sh"
 
 echo ""; echo "=== $pass passed, $fail failed ==="

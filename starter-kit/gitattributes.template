@@ -36,6 +36,10 @@
 # closer per entry, stable per-category anchors) and the drift check makes it
 # loud; it cannot make it impossible.
 #
+# It works where git merges on a machine. A hosting platform decides by itself
+# whether a pull request can be merged, and GitHub does so without this setting:
+# docs/rule-reference/shared-registries.md says what to do there.
+#
 # If you remove the drift check from CI, remove these entries too.
 #
 # The two marker lines below are what bootstrap.sh looks for on a re-run: when
@@ -49,8 +53,13 @@
 # Never hand-edited, so a union merge here cannot lose authored content: the
 # fragments are the source, and regenerating restores the file exactly.
 # `linguist-generated` collapses them in review so nobody reviews the assembly.
+#
+# The slash in front keeps this to the one file: without it git takes every
+# CHANGELOG.md, also one that no registry declares and no gate reads, and mixes
+# the sections of two releases there. A changelog in another folder that
+# registries.json declares gets a line of its own.
 # ---------------------------------------------------------------------------
-CHANGELOG.md                        merge=union linguist-generated=true
+/CHANGELOG.md                       merge=union linguist-generated=true
 docs/DEBUGGING-KNOWLEDGE-BASE.md    merge=union linguist-generated=true
 
 # ---------------------------------------------------------------------------
@@ -64,6 +73,17 @@ docs/DEBUGGING-KNOWLEDGE-BASE.md    merge=union linguist-generated=true
 # ---------------------------------------------------------------------------
 changelog.d/**                      merge=text
 docs/DEBUGGING-KNOWLEDGE-BASE.d/**  merge=text
+
+# ---------------------------------------------------------------------------
+# The gates keep LF in every checkout. With CRLF, which core.autocrlf=true
+# writes, bash starts none of them: the interpreter's name then ends in a
+# carriage return. Your other files follow your own setting.
+# ---------------------------------------------------------------------------
+scripts/python.sh                   text eol=lf
+scripts/check-*.sh                  text eol=lf
+scripts/tests/test-*.sh             text eol=lf
+docs/agent-templates/*.sh.template  text eol=lf
+.claude/hooks/*.sh                  text eol=lf
 # <<< starter-kit registries <<<
 
 # ---------------------------------------------------------------------------

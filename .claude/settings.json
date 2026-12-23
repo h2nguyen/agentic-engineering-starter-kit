@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/starter-kit/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/starter-kit/hooks/workspace-graph.py post-edit --tool starter-kit/scripts/graph_tool.py",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/starter-kit/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/starter-kit/hooks/workspace-graph.py post-edit --tool starter-kit/scripts/graph_tool.py || true",
             "timeout": 20
           }
         ]
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/starter-kit/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/starter-kit/hooks/workspace-graph.py stop --tool starter-kit/scripts/graph_tool.py",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/starter-kit/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/starter-kit/hooks/workspace-graph.py stop --tool starter-kit/scripts/graph_tool.py || true",
             "timeout": 30
           }
         ]

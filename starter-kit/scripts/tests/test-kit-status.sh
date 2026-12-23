@@ -22,6 +22,7 @@
 #
 # Usage: test-kit-status.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 KIT_ROOT="$(cd "$KIT_DIR/.." && pwd)"
@@ -64,6 +65,8 @@ cat > "$K/CHANGELOG.md" <<'MD'
 
 - The first release of the test kit.
 MD
+mkdir -p "$K/starter-kit/skills/semver/references"
+echo "Gone in 9.1.0." > "$K/starter-kit/skills/semver/references/gone.md"
 commit_all "$K" "release 9.0.0"; git -C "$K" tag v9.0.0
 V900="$(git -C "$K" rev-parse HEAD)"
 # 9.1.0 changes a rule, a script and a skill, and says so in its changelog.
@@ -71,6 +74,7 @@ printf '\nA sentence release 9.1.0 added.\n' >> "$K/starter-kit/rules/working-pr
 printf '\n# release 9.1.0\n' >> "$K/starter-kit/scripts/check-registry-ids.sh"
 printf '\n# release 9.1.0\n' >> "$K/starter-kit/scripts/graph_tool.py"
 printf '\nA line release 9.1.0 added.\n' >> "$K/starter-kit/skills/semver/SKILL.md"
+rm "$K/starter-kit/skills/semver/references/gone.md"
 cat > "$K/CHANGELOG.md" <<'MD'
 # Changelog
 
@@ -144,6 +148,9 @@ done
 [ "$(printf '%s\n' "$older" | grep -c '^    ')" -eq 4 ] \
   && ok "it lists the four files release 9.1.0 changed as the older kit's, and no other" \
   || bad "the older-kit list has $(printf '%s\n' "$older" | grep -c '^    ') entries, not 4"
+[ "$(class "$out" "retired" | tr -d ' ')" = .claude/skills/semver/references/gone.md ] \
+  && ok "a file the newer kit no longer ships is listed as retired, and is no older kit's file to replace" \
+  || bad "the file release 9.1.0 dropped is not the one 'retired' lists: $(class "$out" "retired" | tr '\n' ' ')"
 # A rule the installer gave a paths: header is the kit's text all the same.
 head -1 "$R/.claude/rules/shared-registries.md" | q '^---$' && ! printf '%s\n' "$out" | q 'shared-registries' \
   && ok "a rule with a paths: header is compared by the text under it, and is not reported" \
@@ -196,6 +203,7 @@ out="$("$STATUS" --target "$R2" 2>&1)"
 printf '%s\n' "$out" | q -i 'does not hold' && printf '%s\n' "$out" | q '9\.0\.0' \
   && ok "a record edited to name 9.1.0 over 9.0.0's files does not hold, and the report names the release they match" \
   || bad "a false record is not reported: $(printf '%s\n' "$out" | grep -i 'record' | head -3 | tr '\n' '|' | cut -c1-200)"
+claimed="$out"
 
 echo "=== an install without a record ==="
 R3="$WORK/unrecorded"; fresh_repo "$R3"
@@ -218,6 +226,12 @@ printf '%s\n' "$out" | q 'A sentence in the working principles' \
   && ok "--record refuses to call it the available kit while its files match an older release" \
   || bad "--record on an unrecorded older install exited $rc, or wrote a record"
 "$STATUS" --target "$R3" --record --as v9.0.0 > "$WORK/unrecorded-as.log" 2>&1; rc=$?
+# Whoever pastes a printed command stands somewhere else, often in the kit: without the
+# project's folder in it, it reports on that place, or records there.
+pasted="$(printf '%s\n' "$claimed" "$out" "$(cat "$WORK/unrecorded-record.log")" | grep 'kit-status\.sh .*--record')"
+[ "$(printf '%s\n' "$pasted" | grep -c .)" -eq 4 ] && ! printf '%s\n' "$pasted" | q -v -- '--target [^ ]*/\(claimed\|unrecorded\) --record' \
+  && ok "every --record command it prints names the project it was asked about" \
+  || bad "a printed command names no project: $(printf '%s\n' "$pasted" | grep -v -- '--target' | head -1)"
 [ "$rc" -eq 0 ] && [ "$(field "$R3" version)" = 9.0.0 ] && [ "$(field "$R3" commit)" = "$V900" ] && [ "$(field "$R3" tool)" = copilot ] \
   && ok "--record --as v9.0.0 writes the record of the release it has, with the tool it found" \
   || { bad "--record --as v9.0.0 exited $rc:"; tail -3 "$WORK/unrecorded-as.log" | sed 's/^/         /'; }
@@ -271,6 +285,81 @@ mkdir -p "$R7/.claude/rules"; printf '# Documentation, our way\n' > "$R7/.claude
   && sed -n '/kit files that were already here/,/^  [0-9]/p' "$WORK/brownfield.log" | q '^ *\.claude/rules/documentation\.md$' \
   && ok "the record is written, and the run names the kit file it kept as yours and that kit-status lists it" \
   || bad "a first install beside the project's own rule does not say what the record covers"
+
+echo "=== the kit installed for two tools ==="
+# The record names one tool, and the report compares that tool's files. The
+# second copy of the rules stayed at the old release, and the verdict beside
+# it was "up to date".
+R8="$WORK/two-layouts"; fresh_repo "$R8"
+"$K/starter-kit/bootstrap.sh" --tool claude --target "$R8" >/dev/null 2>&1 < /dev/null
+out="$("$STATUS" --target "$R8" 2>&1)"
+! printf '%s\n' "$out" | q 'Not compared' \
+  && ok "control — installed for one tool, the report names nothing it did not compare" \
+  || bad "control: a single install is told about a second copy of the rules"
+"$K/starter-kit/bootstrap.sh" --tool agents --target "$R8" >/dev/null 2>&1 < /dev/null
+cp "$K0/starter-kit/rules/working-principles.md" "$R8/docs/agent-rules/working-principles.md"
+out="$("$STATUS" --target "$R8" 2>&1)"
+printf '%s\n' "$out" | q '^Not compared: docs/agent-rules/' && printf '%s\n' "$out" | q -- '--tool agents' \
+  && ok "with a second copy of the rules for another tool, the report names it and the command that compares it" \
+  || bad "a second, older copy of the rules goes unsaid: $(printf '%s\n' "$out" | grep '^Verdict')"
+hint="$("$STATUS" --target "$R8" --record 2>&1)"
+printf '%s\n' "$hint" | q '^Not compared: docs/agent-rules/' \
+  && ok "and so does --record" || bad "--record says nothing of the second copy"
+cmd="$(printf '%s\n' "$hint" | sed -n 's/^ *\([^ ]*kit-status\.sh .*--tool agents.*\)$/\1/p')"
+( cd "$R8" && eval "$cmd" ) >/dev/null 2>&1
+[ -n "$cmd" ] && q '^tool: claude$' "$R8/.starter-kit-version" \
+  && ok "whose command leaves the recorded tool as it is" \
+  || bad "after the command --record prints ('$cmd') the record says: $(grep '^tool:' "$R8/.starter-kit-version")"
+git clone -q "$K" "$WORK/Mein Kit" 2>/dev/null
+cmd="$("$WORK/Mein Kit/starter-kit/kit-status.sh" --target "$R8" 2>&1 | sed -n 's/^ *\(.*kit-status\.sh.*--tool agents\)$/\1/p')"
+( cd "$WORK" && eval "$cmd" 2>&1 ) | q '^=== kit status: .*/two-layouts (agents)' \
+  && ok "and runs from a kit whose path has a space in it, pasted in another folder" || bad "the printed command does not run: $cmd"
+git -C "$WORK/Mein Kit" reset -q --hard v9.0.0
+cmd="$("$WORK/Mein Kit/starter-kit/kit-status.sh" --target "$R8" 2>&1 | sed -n 's/^(\(git -C .*\) pull), then run this again\.$/\1/p')"
+[ "$( ( cd "$WORK" && eval "$cmd rev-parse HEAD" ) 2>&1 )" = "$V900" ] \
+  && ok "so does the one that updates such a kit, when it is older than the record" || bad "the printed command does not run: $cmd pull"
+out="$("$STATUS" --target "$R8" --tool agents 2>&1)"
+[ "$(class "$out" "changed here")" = "    docs/agent-rules/working-principles.md" ] && printf '%s\n' "$out" | q '^Not compared: .claude/rules/' \
+  && ok "that command lists the older rule and nothing else, and names the first copy" \
+  || bad "--tool agents lists: $(class "$out" "changed here" | tr '\n' ' ')"
+rm -rf "$R8/docs/agent-rules"; ln -s ../.claude/rules "$R8/docs/agent-rules"
+out="$("$STATUS" --target "$R8" 2>&1)"
+! printf '%s\n' "$out" | q 'Not compared' \
+  && ok "control — a docs/agent-rules/ that is a link to the same files is not a second copy" \
+  || bad "control: a linked rules directory is called a second copy"
+
+echo "=== a kit cloned with --depth 1, as INSTALLING.md says ==="
+# Most installs are made between two releases. A shallow clone does not have that commit
+# later on, and `fetch --tags` brings only what the tags reach.
+L="$WORK/later"; git clone -q "$K" "$L" 2>/dev/null; git -C "$L" config user.email t@example.invalid; git -C "$L" config user.name t
+printf '\nAfter 9.1.0.\n' >> "$L/starter-kit/skills/semver/SKILL.md"; commit_all "$L" "between two releases"
+R10="$WORK/from-shallow"; fresh_repo "$R10"; "$L/starter-kit/bootstrap.sh" --tool claude --target "$R10" >/dev/null 2>&1 < /dev/null
+printf '\nLater still.\n' >> "$L/starter-kit/skills/semver/SKILL.md"; commit_all "$L" "and one more"
+git clone -q --depth 1 "file://$L" "$WORK/shallow" 2>/dev/null
+advised() { "$1/starter-kit/kit-status.sh" --target "$R10" 2>&1 | sed -n "s/^Fetch the kit's history (\(git -C .*\)), or compare.*/\1/p"; }
+cmd="$(advised "$WORK/shallow")"; eval "${cmd:-false}" >/dev/null 2>&1
+[ -n "$cmd" ] && ! "$WORK/shallow/starter-kit/kit-status.sh" --target "$R10" 2>&1 | q 'cannot be checked here' \
+  && ok "the command the report names brings the recorded commit" \
+  || bad "after the command the report names ('$cmd') the record still cannot be checked"
+git clone -q "file://$K" "$WORK/whole" 2>/dev/null; cmd="$(advised "$WORK/whole")"
+[ -n "$cmd" ] && [[ "$cmd" != *--unshallow* ]] && eval "$cmd" >/dev/null 2>&1 \
+  && ok "control — in a full clone it is a plain fetch, where git calls --unshallow an error" \
+  || bad "control: in a full clone the report names '$cmd'"
+
+echo "=== the coach's file without the Level-4 layer ==="
+# --with-coach-schedule brings it on Claude Code, and nothing else of that
+# layer. Read as a sign of the layer, it made the report call two skills missing.
+R9="$WORK/coach-only"; fresh_repo "$R9"
+"$K/starter-kit/bootstrap.sh" --tool claude --with-coach-schedule --target "$R9" >/dev/null 2>&1 < /dev/null
+out="$("$STATUS" --target "$R9" 2>&1)"
+[ -f "$R9/.claude/agents/agent-coach.md" ] && [ -z "$(class "$out" missing)" ] && printf '%s\n' "$out" | q '^Verdict: up to date' \
+  && ok "an install with the weekly digest is complete without the Level-4 skills" \
+  || bad "with the weekly digest alone, the report calls missing: $(class "$out" missing | tr '\n' ' ')"
+printf 'changed\n' >> "$R9/.claude/agents/agent-coach.md"
+out="$("$STATUS" --target "$R9" 2>&1)"
+[ "$(class "$out" "changed here")" = "    .claude/agents/agent-coach.md" ] \
+  && ok "and the coach's file is compared like every file of the kit" \
+  || bad "a changed coach file is reported as: $(class "$out" "changed here" | tr '\n' ' ')"
 
 echo "=== every file the installer ships is classified ==="
 for tool in claude agents; do

@@ -15,6 +15,7 @@
 # Usage: test-parallel-merge.sh          # all scenarios
 #        test-parallel-merge.sh -v       # keep the scratch repos and show diffs
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 
 VERBOSE=0
 [ "${1:-}" = "-v" ] && VERBOSE=1
@@ -57,6 +58,11 @@ git_init() { # $1 = repo dir
   git -C "$1" config user.email "test@example.invalid"
   git -C "$1" config user.name  "registry-acceptance-test"
   git -C "$1" config commit.gpgsign false
+  # Not the developer's own settings: diff3 and zdiff3 merge the entries whole,
+  # CRLF hides the anchors from the edits below, and a hook can refuse a commit.
+  git -C "$1" config merge.conflictStyle merge
+  git -C "$1" config core.autocrlf false
+  git -C "$1" config core.hooksPath .git/hooks
 }
 
 commit_all() { # $1 = repo, $2 = message
@@ -262,7 +268,7 @@ EOF
 <!-- END GENERATED: changelog -->
 EOF
 
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "seed: registry scaffolding"
 }
 
@@ -284,7 +290,7 @@ add_on_branch() { # $1 = repo, $2 = branch, $3... = registry_tool args
   while IFS= read -r frag; do
     sed_i 's/^- <what an operator.*/- Recorded by the acceptance test./' "$frag"
   done < <(find "$repo/changelog.d" -maxdepth 1 -name '*.md' ! -name 'README*')
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "registry: entry from $branch"
 }
 
@@ -308,7 +314,7 @@ contract_kb() { # $1 = id_scheme
   fi
 
   # Regenerating after the merge must pick up both entries and stay clean.
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   local entries; entries="$(grep -c '^## ISSUE-' "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md" || echo 0)"
   if [ "$entries" -eq 2 ]; then
     ok "[$scheme] both entries survive the merge (no silent loss)"
@@ -363,12 +369,12 @@ contract_no_round_trip_after_merge() {
       --title "Zulu entry sorts last" --date 2026-08-29
   sed_i 's/^\*\*Symptom:\*\* .*/**Symptom:** Stale config is served for thirty seconds after a deploy./; s/^\*\*Fix:\*\* .*/**Fix:** Warm the cache after the config has loaded, not before./' \
       "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-08-29-zulu-entry-sorts-last.md"
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "a: real body"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "a: real body"
   add_on_branch "$repo" branch-b new --registry debugging-kb \
       --title "Alpha entry sorts first" --date 2026-08-29
   sed_i 's/^\*\*Symptom:\*\* .*/**Symptom:** A request hangs instead of failing fast on timeout./; s/^\*\*Fix:\*\* .*/**Fix:** Propagate the timeout error out of the retry loop./' \
       "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-08-29-alpha-entry-sorts-first.md"
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "b: real body"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "b: real body"
   add_on_branch "$repo" branch-c new --registry changelog --category added \
       --title "Zulu change" --date 2026-08-29
   cat > "$repo/changelog.d/2026-08-29-zulu-change.md" <<'EOF'
@@ -382,7 +388,7 @@ contract_no_round_trip_after_merge() {
 
 - The zulu leak.
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "c: two categories"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "c: two categories"
   add_on_branch "$repo" branch-d new --registry changelog --category added \
       --title "Alpha change" --date 2026-08-29
   cat > "$repo/changelog.d/2026-08-29-alpha-change.md" <<'EOF'
@@ -396,7 +402,7 @@ EOF
 
 - The alpha leak.
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "d: two categories"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "d: two categories"
 
   git -C "$repo" checkout -q branch-a
   for b in branch-b branch-c branch-d; do
@@ -448,7 +454,7 @@ contract_union_boundary_is_loud() {
 
 **Fix:** Identical boilerplate line two.
 EOF
-    ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "$b"
+    ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "$b"
   done
   git -C "$repo" checkout -q branch-a
   [ "$(merge_result "$repo" branch-b)" = "clean" ] || { bad "[union-boundary] unexpected conflict"; return; }
@@ -484,7 +490,7 @@ contract_changelog() {
     return
   fi
 
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   local bullets; bullets="$(grep -c '^- ' "$repo/CHANGELOG.md" || echo 0)"
   if [ "$bullets" -eq 2 ]; then
     ok "[changelog] both bullets survive the merge (no silent loss)"
@@ -514,7 +520,7 @@ contract_one_fragment_many_categories() {
 
 - Retry loop no longer swallows the timeout error.
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "changelog: one fragment, two categories"
 
   local added fixed files
@@ -555,7 +561,7 @@ contract_append_vs_release() {
     return
   fi
 
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   # The appended bullet must land in Unreleased, and the released section must
   # keep its own bullet. Losing either is the silent-loss failure mode.
   local unreleased released
@@ -579,7 +585,7 @@ contract_append_vs_release_populated() { # $1 = category the parallel branch add
   local category="$1" repo="$WORK/fragment-release-populated-$1"
   scaffold_fragment_repo "$repo" slug
   printf '# Base\n\n## Fixed\n\n- Base fix, already on main.\n' > "$repo/changelog.d/2026-08-20-base.md"
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "changelog: a pending bullet on main"
 
   add_on_branch "$repo" branch-append new --registry changelog --category "$category" \
@@ -608,6 +614,53 @@ contract_append_vs_release_populated() { # $1 = category the parallel branch add
     fi
   else
     ok "[release/$category] a bullet merged into the released section fails the drift check"
+  fi
+}
+
+contract_triage_keeps_released_sections() { # $1 = merge | rebase | into-main | release-branch
+  # Without union merge — another file name, a .gitattributes that lacks the
+  # line — a changelog conflicts, and the conflict-triage skill says what to
+  # type. The generator rebuilds its own region only: started from the side
+  # that predates a release, the release is gone and every gate is green.
+  local how="$1" repo="$WORK/triage-$1" skill="$KIT_DIR/skills/registry-conflict-triage/SKILL.md"
+  [ -f "$skill" ] || return 0   # an installed project keeps its skills elsewhere, and may edit them
+  scaffold_fragment_repo "$repo" slug
+  grep -v '^CHANGELOG.md' "$repo/.gitattributes" > "$repo/.gitattributes.new"; mv "$repo/.gitattributes.new" "$repo/.gitattributes"
+  printf 'registry-generate:\n\t@"%s" scripts/registry_tool.py generate\n' "$PY" > "$repo/Makefile"
+  commit_all "$repo" "no union merge for the changelog"
+  bullet() { mkdir -p "$repo/changelog.d"; printf '# %s\n\n## Added\n\n- %s\n' "$1" "$1" > "$repo/changelog.d/2026-08-2$2.md"
+             ( cd "$repo" && make -s registry-generate >/dev/null 2>&1 ); commit_all "$repo" "$1"; }
+  release() { ( cd "$repo" && "$PY" scripts/registry_tool.py release --registry changelog --version 1.0.0 --date 2026-08-28 >/dev/null )
+              commit_all "$repo" "release 1.0.0"; }
+  if [ "$how" = release-branch ]; then
+    bullet "First" 1-first; git -C "$repo" branch other
+  else
+    git -C "$repo" branch other; bullet "First" 1-first; release
+  fi
+  bullet "On the default branch" 2-main
+  git -C "$repo" checkout -q other
+  bullet "On the branch" 3-branch
+  [ "$how" != release-branch ] || release
+  case "$how" in
+    merge)  git -C "$repo" merge -q --no-edit main ;;
+    rebase) git -C "$repo" rebase -q main ;;
+    *)      git -C "$repo" checkout -q main; git -C "$repo" merge -q --no-edit other ;;
+  esac >/dev/null 2>&1
+  git -C "$repo" diff --name-only --diff-filter=U | grep -x CHANGELOG.md >/dev/null \
+    || { bad "[triage/$how] the changelog did not conflict — the test no longer measures anything"; return; }
+
+  # The commands as the skill prints them, with the side its comments choose.
+  local block side=--ours
+  block="$(awk '/^## Phase 2/{p=1} p && /^```$/{exit} f{print} p && /^```bash$/{f=1}' "$skill")"
+  [ "$( cd "$repo" && git show :3:CHANGELOG.md | grep -c '^## \[' )" -gt "$( cd "$repo" && git show :2:CHANGELOG.md | grep -c '^## \[' )" ] && side=--theirs
+  ( cd "$repo" && printf '%s\n' "$block" | sed "s/^git checkout --ours CHANGELOG.md  *#.*/git checkout $side CHANGELOG.md/" | bash ) >/dev/null 2>&1
+
+  if grep -q '^## \[1\.0\.0\]' "$repo/CHANGELOG.md" && ! grep -q '^<<<<<<<' "$repo/CHANGELOG.md" \
+     && ( cd "$repo" && "$PY" scripts/registry_tool.py generate --check >/dev/null 2>&1 ); then
+    ok "[triage/$how] the skill's commands leave the released section and a drift-free region"
+  else
+    bad "[triage/$how] following the conflict-triage skill lost the [1.0.0] section"
+    [ "$VERBOSE" -eq 1 ] && cat "$repo/CHANGELOG.md"
   fi
 }
 
@@ -678,6 +731,93 @@ contract_gate_catches_duplicates() {
   fi
 }
 
+# A hosting platform decides by itself whether a pull request can be merged, and
+# GitHub does so without merge=union. info/attributes outranks .gitattributes, in
+# every git there is, so this is what such a platform sees.
+platform_result() { # $1 = repo, $2 = branch to merge into the one checked out
+  local result
+  echo '* merge=text' > "$1/.git/info/attributes"
+  result="$(merge_result "$1" "$2")"
+  rm -f "$1/.git/info/attributes"
+  echo "$result"
+}
+
+pull_request() { # $1 = repo, $2 = branch, $3 = what its changelog entry says
+  git -C "$1" checkout -q main
+  git -C "$1" checkout -q -b "$2"
+  mkdir -p "$1/changelog.d"   # git keeps no empty directory
+  printf '# %s\n\n## Added\n\n- %s.\n' "$3" "$3" > "$1/changelog.d/2026-08-29-$2.md"
+  ( cd "$1" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  commit_all "$1" "changelog: $3"
+}
+
+contract_platform_without_union() {
+  local repo="$WORK/platform" result
+  scaffold_fragment_repo "$repo" slug
+  pull_request "$repo" branch-a "First branch adds an endpoint"
+  pull_request "$repo" branch-b "Second branch adds a setting"
+  git -C "$repo" checkout -q main
+  [ "$(platform_result "$repo" branch-a)" = clean ] || bad "[platform] the first pull request does not merge"
+  if [ "$(platform_result "$repo" branch-b)" = conflict ]; then
+    ok "control: without merge=union the second pull request conflicts in the assembled file"
+  else
+    bad "control: the second pull request merges without merge=union — the test no longer measures anything"
+  fi
+
+  # What the triage skill tells the branch to do.
+  git -C "$repo" checkout -q branch-b
+  result="$(merge_result "$repo" main)"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  git -C "$repo" add -A; git -C "$repo" commit -q --allow-empty -m "merge main"
+  git -C "$repo" checkout -q main
+  if [ "$result" = clean ] && [ "$(platform_result "$repo" branch-b)" = clean ]; then
+    ok "[platform] merging the default branch into the branch first resolves it"
+  else
+    bad "[platform] the documented remedy does not resolve the conflict"
+  fi
+  [ "$(grep -c '^- .* branch adds' "$repo/CHANGELOG.md")" = 2 ] \
+    && ( cd "$repo" && "$PY" scripts/registry_tool.py generate --check >/dev/null 2>&1 ) \
+    && ok "[platform] both entries arrive, and nothing has drifted" \
+    || bad "[platform] an entry is missing after the remedy, or the file has drifted"
+}
+
+contract_changelog_assembled_at_release() {
+  local repo="$WORK/at-release" out
+  scaffold_fragment_repo "$repo" slug
+  git -C "$repo" checkout -q main
+  sed_i 's/"output": "CHANGELOG.md",/"output": "CHANGELOG.md", "assemble": "at-release",/' "$repo/registries.json"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  commit_all "$repo" "the changelog is assembled at the release"
+
+  pull_request "$repo" branch-a "First branch adds an endpoint"
+  pull_request "$repo" branch-b "Second branch adds a setting"
+  if [ -z "$(git -C "$repo" diff --name-only main branch-b -- CHANGELOG.md)" ]; then
+    ok "[at release] a pull request carries its fragment and leaves CHANGELOG.md alone"
+  else
+    bad "[at release] a pull request still changes CHANGELOG.md"
+  fi
+  git -C "$repo" checkout -q main
+  if [ "$(platform_result "$repo" branch-a)" = clean ] && [ "$(platform_result "$repo" branch-b)" = clean ]; then
+    ok "[at release] two pull requests merge without merge=union"
+  else
+    bad "[at release] two pull requests conflict without merge=union"
+  fi
+  if out="$( cd "$repo" && "$PY" scripts/registry_tool.py generate --check 2>&1 )"; then
+    ok "[at release] entries that wait for the release are not drift"
+  else
+    bad "[at release] entries that wait for the release fail the drift check"; printf '%s\n' "$out" | head -20
+  fi
+
+  ( cd "$repo" && "$PY" scripts/registry_tool.py release --registry changelog --version 1.0.0 >/dev/null 2>&1 )
+  if [ "$(sed -n '/^## \[1.0.0\]/,$p' "$repo/CHANGELOG.md" | grep -c '^- .* branch adds')" = 2 ] \
+     && [ -z "$(find "$repo/changelog.d" -name '*.md' ! -name 'README*')" ] \
+     && ( cd "$repo" && "$PY" scripts/registry_tool.py generate --check >/dev/null 2>&1 ); then
+    ok "[at release] the release assembles both entries and consumes the fragments"
+  else
+    bad "[at release] the release did not assemble both entries"; sed -n 1,40p "$repo/CHANGELOG.md"
+  fi
+}
+
 echo "=== control: the shape this pattern replaces (these MUST reproduce the defect) ==="
 control_kb
 control_kb_union
@@ -697,9 +837,12 @@ else
   contract_append_vs_release
   contract_append_vs_release_populated fixed
   contract_append_vs_release_populated security
+  for how in merge rebase into-main release-branch; do contract_triage_keeps_released_sections "$how"; done
   contract_adr_numbers slug
   contract_adr_numbers numeric
   contract_gate_catches_duplicates
+  contract_platform_without_union
+  contract_changelog_assembled_at_release
 fi
 
 echo ""

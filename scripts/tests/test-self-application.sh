@@ -10,6 +10,7 @@
 #
 # Usage: test-self-application.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 GATE="$ROOT/scripts/check-self-application.sh"

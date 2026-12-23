@@ -15,11 +15,11 @@ one is in this project.
 
 | Pointer | In this project |
 |---|---|
-| `<DECISION-RECORD-ID>` | <fill in: the identifier shape that make registry-list prints for decision records, or where this project records decisions> |
-| `<KB-ENTRY-ID>` | <fill in: the identifier shape that make registry-list prints for the debugging knowledge base> |
+| `<DECISION-RECORD-ID>` | the identifier of a decision record, in the shape that `make registry-list` prints under `adr`. With no `adr` there, the constitution says where decisions are recorded |
+| `<KB-ENTRY-ID>` | the identifier of a knowledge-base entry, in the shape that `make registry-list` prints under `debugging-kb` |
 | `<TICKET-ID>` | <fill in: the shape of a tracker reference, such as an issue number> |
-| `<tool-or-gate>` | <fill in: the gate that reads this project's markers, or make lint while only the kit's gates do> |
-| `<EVAL-RECORD-ID>` | <fill in: where evaluation evidence for prompts is recorded, or the word none> |
+| `<tool-or-gate>` | `make lint`, or the gate that the table below names for a marker |
+| `<EVAL-RECORD-ID>` | none: this project records no evaluations of prompts |
 
 ## Protected shapes of this project
 

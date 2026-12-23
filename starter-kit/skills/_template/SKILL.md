@@ -4,7 +4,12 @@ description: >
   <What this skill does, in one sentence.> Use this skill whenever the user
   <invokes /<skill-name>, asks to <verb phrase>, mentions <trigger keywords>>
   — even if they don't name the skill. Do NOT use for <out-of-scope cases>.
+  <1,024 characters at most: past that, GitHub Copilot loads nothing of it.>
 ---
+
+<Save this file as `.claude/skills/<skill-name>/SKILL.md` for Claude Code, and
+as `.agents/skills/<skill-name>/SKILL.md` for Codex, Cursor and GitHub Copilot.
+Delete this paragraph.>
 
 # <Skill Title>
 

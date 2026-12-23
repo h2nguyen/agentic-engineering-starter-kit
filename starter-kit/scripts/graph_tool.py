@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Workspace graph tool — typed links in, resolved edges out.
 
 Every artifact an agentic workspace keeps is a node: a rule, a skill, an agent,
@@ -46,7 +51,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 # Importing a sibling module would write scripts/__pycache__/ into the
-# adopting repository, which gets no .gitignore from the kit — untracked files
+# adopting repository, whose .gitignore the kit does not edit — untracked files
 # that ride into the next `git add -A`.
 sys.dont_write_bytecode = True
 try:
@@ -66,6 +71,8 @@ LABELS = ("Related", "Enforces", "Hands off to")
 # AGENTS.md one; a glob that matches nothing costs nothing. A repository that
 # keeps a kind somewhere else declares it under "graph": {"nodes": {...}} in
 # registries.json — that entry replaces the default for that kind only.
+# .agents/skills/ is declared there, by `registry_tool.py init`: a default
+# would start judging files of a repository that passes today.
 # DOC is deliberately last: it is the catch-all, and a file a more specific
 # kind has claimed is not also a document.
 DEFAULT_NODES = {
@@ -91,11 +98,25 @@ PATH_TOKEN = re.compile(r"^([A-Z][A-Z0-9_]*):([A-Za-z0-9._/-]+)$")
 _LABEL_ALT = "|".join(re.escape(label) for label in LABELS)
 MARKDOWN_LINK = re.compile(r"^\*\*(%s):\*\*[ \t]*(.*)$" % _LABEL_ALT)
 COMMENT_LINK = re.compile(r"^\s*(?:#|//)\s*(%s):[ \t]+(.*)$" % _LABEL_ALT)
+# An ordinary link, issue number or address in the text, and what a token
+# still looks like once those are gone.
+INLINE_LINK = re.compile(r"\[[^\[\]]*\]\([^)]{0,2000}\)|(?<!\w)#\d+\b|https?://\S+")
+TOKEN_LIKE = re.compile(r"(?<![A-Z0-9_])[0-9_]*[A-Z][A-Z0-9_]*(?::|-\d)")
+# A list wrapped after a comma goes on in the next line, if a token opens it.
+GOES_ON = re.compile(r"(?:%s|HUMAN\b)" % TOKEN_LIKE.pattern)
+COMMENT_SIGN = re.compile(r"^\s*(?:#|//)")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # " — why", " -- why", or a dash that ends the line because the sentence
 # continues on the next comment line.
 TRAILING_NOTE = re.compile(r"\s(?:—|–|--|-)(?:\s.*)?$")
 SECTION_POINTER = re.compile(r"\s+§.*$")
+# Characters of a token a message quotes; an identifier the kit derives has
+# fewer. What a file says can reach an agent through the hook, so it is cut.
+TOKEN_SHOWN = 120
+
+
+def quoted(token: str) -> str:
+    return repr(token if len(token) <= TOKEN_SHOWN else token[:TOKEN_SHOWN] + "…")
 
 
 class GraphError(Exception):
@@ -168,7 +189,7 @@ def _is_scaffolding(rel: str) -> bool:
     neither a node nor a source of links.
     """
     parts = rel.split("/")
-    if any(part.startswith("_") for part in parts):
+    if any(part.startswith("_") or part == "node_modules" for part in parts):
         return True
     name = parts[-1]
     return name.startswith(".") or name.endswith((".template", ".pyc", ".bak", ".sedtmp"))
@@ -249,6 +270,7 @@ class Graph:
         self.generated: set[str] = set()
         self.edges: list[Edge] = []
         self.problems: list[Problem] = []
+        self.wrapped: set[tuple[str, int]] = set()  # (path, line) of a list's further lines
         self.globs = self._node_globs()
         self._collect_entries()
         self._collect_files()
@@ -337,12 +359,18 @@ class Graph:
                     lines = fh.read().splitlines()
             except (OSError, UnicodeDecodeError):
                 continue
-            if node.path.lower().endswith(MARKDOWN_EXTENSIONS):
-                found = self._markdown_links(node, lines)
-            else:
-                found = self._header_links(lines)
+            markdown = node.path.lower().endswith(MARKDOWN_EXTENSIONS)
+            found = self._markdown_links(node, lines) if markdown else self._header_links(lines)
             for line_no, label, value in found:
                 self._read_link(node, line_no, label, value)
+                for number in range(line_no + 1, len(lines) + 1):
+                    below = lines[number - 1]
+                    below = (below if markdown else COMMENT_SIGN.sub("", below)).strip()
+                    if not value.rstrip().endswith(",") or not GOES_ON.match(below):
+                        break
+                    value = below
+                    self.wrapped.add((node.path, number))
+                    self._read_link(node, number, label, value)
 
     def _markdown_links(self, source: Node, lines: list[str]):
         """Link lines outside fenced code — an example is not a citation."""
@@ -391,6 +419,12 @@ class Graph:
     def _read_link(self, source: Node, line_no: int, label: str, value: str) -> None:
         raw = value
         value = value.strip()
+        if label == "Related" and (source.kind == "DOC" or source.is_entry):
+            # Many documents and decision records carry a "Related:" list of
+            # ordinary links. It is the project's own, unless a token is on it.
+            rest, links = INLINE_LINK.subn("", value)
+            if links and not TOKEN_LIKE.search(rest):
+                return
         if label != "Related":
             # "Enforces" points into a rule and "Hands off to" carries a
             # condition, so both may say where and why. "Related" stays the
@@ -409,7 +443,7 @@ class Graph:
 
         if "<" in token or ">" in token:
             return reject(
-                f"{label} link {token!r} is an unfilled placeholder.",
+                f"{label} link {quoted(token)} is an unfilled placeholder.",
                 "Name the artifact, or delete the line if there is none.",
             )
         if token == HUMAN:
@@ -440,7 +474,7 @@ class Graph:
             kinds = ", ".join(f"{k}:<name>" for k in self.globs)
             ids = ", ".join(f"{p}-…" for p in sorted(self.entry_ids)) or "none declared"
             lines = [
-                f"{label} link {token!r} is not a typed link this repository knows.",
+                f"{label} link {quoted(token)} is not a typed link this repository knows.",
                 f"Artifact links: {kinds}. Registry identifiers: {ids}."
                 + (f" Hand-offs may also name {HUMAN}." if label == "Hands off to" else ""),
             ]
@@ -455,6 +489,11 @@ class Graph:
                 for node in self.nodes:
                     if not node.is_entry and node.path in raw:
                         lines.append(f"This line mentions {node.path} — that is {node.token}.")
+            if label == "Related" and source.kind in self.globs:
+                lines.append(
+                    f"Not one of the kit's lines? Word it another way, or name the files to read "
+                    f'under "graph": {{"nodes": {{"{source.kind}": ["<glob>"]}}}} in registries.json.'
+                )
             return reject(*lines)
 
         if label == "Hands off to" and (kind in NOT_A_HANDOFF_TARGET or targets[0].is_entry):
@@ -484,7 +523,7 @@ class Graph:
     def _missing_file(self, label: str, token: str, kind: str, name: str) -> list[str]:
         known = sorted({n.name for n in self.nodes if n.kind == kind and not n.is_entry})
         looked = self._looked_in(kind)
-        lines = [f"{label} link {token!r} resolves to nothing."]
+        lines = [f"{label} link {quoted(token)} resolves to nothing."]
         if not known:
             lines.append(f"This repository has no {kind} artifacts (looked in {looked}).")
             lines.append(
@@ -492,7 +531,7 @@ class Graph:
                 f'"graph": {{"nodes": {{"{kind}": ["<glob>"]}}}}'
             )
             return lines
-        lines.append(f"No {kind} named {name!r} in {looked}.")
+        lines.append(f"No {kind} named {quoted(name)} in {looked}.")
         close = difflib.get_close_matches(name, known, n=2, cutoff=0.5)
         if close:
             lines.append("Did you mean " + " or ".join(f"{kind}:{c}" for c in close) + "?")
@@ -502,7 +541,7 @@ class Graph:
 
     def _missing_entry(self, label: str, token: str, kind: str) -> list[str]:
         known = sorted(self.entry_ids[kind])
-        lines = [f"{label} link {token!r} resolves to nothing: no {kind} entry has that identifier."]
+        lines = [f"{label} link {quoted(token)} resolves to nothing: no {kind} entry has that identifier."]
         close = difflib.get_close_matches(token, known, n=2, cutoff=0.6)
         if close:
             lines.append("Did you mean " + " or ".join(close) + "?")
@@ -614,8 +653,10 @@ def cmd_check(graph: Graph, args) -> int:
             )
             continue
         head, *rest = problem.lines
-        failures.append(f"FAIL: {problem.path}:{problem.line} — {head}")
-        failures.extend(f"      {line}" for line in rest)
+        wrapped = (problem.path, problem.line) in graph.wrapped
+        said = notes if wrapped else failures
+        said.append(f"{'NOTE' if wrapped else 'FAIL'}: {problem.path}:{problem.line} — {head}")
+        said.extend(f"      {line}" for line in rest)
     for key, number in sorted(allowed.items(), key=lambda item: item[1]):
         if key not in used:
             failures.append(

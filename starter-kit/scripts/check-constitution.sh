@@ -16,8 +16,11 @@
 #   2. no `<placeholder like this>` is left outside code.
 # And a third, where .starter-kit-version records a tool other than Claude
 # Code: every rule under docs/agent-rules/ is linked from the constitution.
-# On those tools a rule is read because the constitution links it, and a
-# constitution the project already had links none of the kit's rules.
+# Those tools load no file from there: an agent opens a rule because the
+# constitution links it, and one the project already had links none of them.
+# One more thing is said and is not a failure: where CLAUDE.md, at the root or in
+# .claude/, does not import the root's AGENTS.md, Claude Code reads the first and
+# not the second.
 #
 # What counts as a placeholder is deliberately narrow, because a constitution
 # is full of angle brackets that are meant to stay. Only `<…>` that opens with
@@ -40,7 +43,8 @@
 # Usage: check-constitution.sh [file...]
 #        default: CLAUDE.md, AGENTS.md and .github/copilot-instructions.md,
 #        and project-annotations.md in .claude/rules/ or docs/agent-rules/ —
-#        whichever exist
+#        whichever exist; and .claude/CLAUDE.md, where an install recorded for
+#        Claude Code has no CLAUDE.md at the root
 set -euo pipefail
 # Python under whatever name this machine gives it; the fallback is for a
 # repository that copied this check from a newer kit without the launcher.
@@ -60,6 +64,8 @@ PROJECT_FILES = (".claude/rules/project-annotations.md", "docs/agent-rules/proje
 def recorded_entry():
     entries = {"claude": "CLAUDE.md", "agents": "AGENTS.md", "cursor": "AGENTS.md",
                "copilot": ".github/copilot-instructions.md"}
+    if not os.path.isfile("CLAUDE.md") and os.path.isfile(".claude/CLAUDE.md"):
+        entries["claude"] = ".claude/CLAUDE.md"  # Claude Code reads either place
     try:
         with open(".starter-kit-version", encoding="utf-8") as record:
             for line in record:
@@ -72,7 +78,8 @@ def recorded_entry():
 
 active = recorded_entry() if not sys.argv[1:] else None
 files = sys.argv[1:] or [f for f in CONSTITUTIONS + PROJECT_FILES if os.path.isfile(f)]
-if active and active not in files:
+# Claude Code reads AGENTS.md where there is no CLAUDE.md, so that file will do.
+if active and active not in files and not (active == "CLAUDE.md" and "AGENTS.md" in files):
     files.append(active)
 if not files:
     print("SKIP: no constitution found (CLAUDE.md, AGENTS.md, .github/copilot-instructions.md).")
@@ -159,13 +166,34 @@ if active in ("AGENTS.md", ".github/copilot-instructions.md") and os.path.isdir(
         if name.endswith(".md") and not name.startswith("_") and os.path.normpath(rule) not in linked:
             problems.append("%s — %s does not link this rule" % (rule, active))
 
+
+def unread_agents_file():
+    """The project's CLAUDE.md files, and the import that is missing from them all:
+    one of them keeps Claude Code from reading the AGENTS.md at the root."""
+    claude = [f for f in ("CLAUDE.md", ".claude/CLAUDE.md") if os.path.isfile(f)]
+    if sys.argv[1:] or not claude or not os.path.isfile("AGENTS.md"):
+        return None
+    for name in claude:
+        if os.path.samefile(name, "AGENTS.md"):
+            return None
+        with open(name, encoding="utf-8", errors="replace") as fh:
+            imports = re.findall(r"(?:^|\s)@([^\s@]*AGENTS\.md)\b", prose(fh.read()))
+        if any(os.path.normpath(os.path.join(os.path.dirname(name), i)) == "AGENTS.md" for i in imports):
+            return None
+    return claude[0], "@AGENTS.md" if claude[0] == "CLAUDE.md" else "@../AGENTS.md"
+
+
+unread = unread_agents_file()
+if unread:
+    print("NOTE: Claude Code does not read AGENTS.md here: beside a CLAUDE.md it reads only that one.")
+    print("  If %s should bring it in, put this line into it, on its own:  %s" % unread)
 if problems:
     for problem in problems:
         print("FAIL: " + problem)
     print("")
     print("%d problem(s) in %s." % (len(problems), ", ".join(files)))
     print("  A dead link: write the file, point the link at the one that exists, or delete")
-    print("  the line — the template's example rules are examples, not files you were given.")
+    print("  the line.")
     print("  A placeholder: replace it with what this project has, or delete the row.")
     print("  Angle brackets that are meant to stay go in `backticks` or a fenced block.")
     print("  An unlinked rule: link it from the constitution, the way the kit's template")

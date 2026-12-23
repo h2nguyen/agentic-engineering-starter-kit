@@ -41,6 +41,7 @@ test:
 	$(KIT)/scripts/tests/test-graph-hooks.sh
 	$(KIT)/scripts/python.sh -B -m unittest discover -b -s scripts/tests -p 'test_*.py'
 	scripts/tests/test-eval-run.sh
+	scripts/tests/test-rule-budget.sh
 	scripts/tests/test-self-application.sh
 
 ## registry-generate — rebuild CHANGELOG.md from changelog.d/.
@@ -99,7 +100,8 @@ guide-templates:
 	scripts/check-guide-templates.sh
 
 ## rule-budget — every rule file the kit ships stays under the line ceiling
-## for an always-loaded file; worked examples live in rules/reference/.
+## for an always-loaded file, and all of them together under another; the long
+## form and worked examples live in rules/reference/.
 rule-budget:
 	scripts/check-rule-budget.sh
 

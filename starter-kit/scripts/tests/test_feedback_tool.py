@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Unit tests for feedback_tool.py.
 
 Stdlib unittest, so they run wherever the kit's Python does:
@@ -52,6 +57,7 @@ class FeedbackTestCase(unittest.TestCase):
         os.chdir(self.root)
         self.git("init", "-q", "-b", "main")
         self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.hooksPath", ".git/hooks")  # not the developer's own hooks
         self.write("registries.json", json.dumps(CONFIG))
         self.write(".claude/skills/registry-entry/SKILL.md", "# Registry entry\n")
         self.write(".claude/rules/testing.md", "# Testing\n")
@@ -176,6 +182,19 @@ class CollectFromGit(FeedbackTestCase):
         texts = [i["text"] for i in self.targets(report)["RULE:testing"]["items"]]
         self.assertEqual(texts, ["new point"])
 
+    def test_a_shallow_clone_says_that_older_commits_were_not_read(self):
+        self.commit("fix: one\n\nAgent-Feedback: SKILL:registry-entry — typed the date by hand", TRUSTED)
+        self.commit("chore: later", TRUSTED)
+        _, report, _, err = self.run_tool()
+        self.assertEqual(list(self.targets(report)), ["SKILL:registry-entry"])
+        self.assertNotIn("shallow", err)
+        clone = os.path.join(self.root, "clone")
+        self.git("clone", "-q", "--depth", "1", "file://" + self.root, clone)
+        os.chdir(clone)
+        _, report, _, err = self.run_tool()
+        self.assertEqual(self.targets(report), {})
+        self.assertIn("shallow clone", err)
+
     def test_a_line_not_at_the_start_of_a_line_is_prose(self):
         self.commit("a\n\nWe could write Agent-Feedback: RULE:testing — here, but this is prose", TRUSTED)
         _, report, _, _ = self.run_tool()
@@ -240,6 +259,33 @@ class LineSplitting(FeedbackTestCase):
             self.assertEqual(self.body_targets(body), [], repr(sep))
         self.assertEqual(self.body_targets("a\r\nAgent-Feedback: RULE:testing — crlf\r\n"),
                          [("RULE:testing", "crlf")])
+
+    def test_a_point_wrapped_in_a_commit_message_keeps_its_why(self):
+        # Commit messages are wrapped at 72 columns; the report held the first
+        # line, and the reason was on the second.
+        body = ("fix: derive the date\n\nAgent-Feedback: SKILL:registry-entry — typed the date by hand;\n"
+                "the tool derives it, so a typed date drifts\nfrom the filename\n\nAnother paragraph.\n")
+        self.assertEqual(self.body_targets(body), [
+            ("SKILL:registry-entry", "typed the date by hand; the tool derives it, so a typed date drifts from the filename")])
+
+    def test_what_starts_something_else_is_not_part_of_the_point(self):
+        for below in ("Co-authored-by: X <x@example.com>", "> a stranger's words", "- a list item", "1. a list item",
+                      "    indented code", "```\nfenced\n```", "# a heading", "<!-- a comment -->", "",
+                      "(cherry picked from commit 4f1c2d3e4f1c2d3e4f1c2d3e4f1c2d3e4f1c2d3e)", "Fixes #123",
+                      "closes: acme/app#12, closes #13", "BREAKING CHANGE: the api is gone", "| a | b |\n|---|---|"):
+            with self.subTest(below=below):
+                body = "Agent-Feedback: RULE:testing — the point\n" + below + "\nafter it"
+                self.assertEqual(self.body_targets(body), [("RULE:testing", "the point")])
+
+    def test_a_reason_that_only_begins_like_one_goes_on(self):
+        for below in ("fix #12 did not hold", "closes the file twice", "breaking change: it is not one"):
+            with self.subTest(below=below):
+                self.assertEqual(self.body_targets("Agent-Feedback: RULE:testing — the first\n" + below),
+                                 [("RULE:testing", "the first " + below)])
+
+    def test_two_points_in_one_paragraph_stay_two(self):
+        self.assertEqual(self.body_targets("Agent-Feedback: RULE:testing — one\nAgent-Feedback: RULE:testing — two\nof two"),
+                         [("RULE:testing", "one"), ("RULE:testing", "two of two")])
 
     def test_a_fence_closes_only_on_a_matching_fence(self):
         longer = "````\n```\nAgent-Feedback: RULE:testing — inside the outer fence\n```\n````"

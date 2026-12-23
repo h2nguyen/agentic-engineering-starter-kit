@@ -2,7 +2,7 @@
 # Enforces: RULE:<domain> § <section> — <rule name>
 # Escape: commit-message marker [<marker>] anywhere on the branch.
 #
-# Design rules (guide § 3.8):
+# Design rules:
 #   - Name the rule in the header as a typed link — RULE:<its file name without
 #     .md>. The link gate fails if that rule is ever renamed or deleted, and
 #     `make graph-impact NODE=RULE:<domain>` finds this script from the rule.
@@ -14,8 +14,9 @@ set -euo pipefail
 violations=$(grep -rn "<forbidden-pattern>" <path-scope> || true)
 
 if [ -n "$violations" ]; then
-  # honor the sanctioned-exception marker if this repo defines one
-  if git log origin/main..HEAD --format=%B 2>/dev/null | grep -q "\[<marker>\]"; then
+  # honor the sanctioned-exception marker if this repo defines one; not with
+  # grep -q, which stops git in mid-write, and pipefail reads that as "no marker"
+  if git log origin/main..HEAD --format=%B 2>/dev/null | grep "\[<marker>\]" >/dev/null; then
     echo "WARN: <rule> violated but [<marker>] present — allowing."
     exit 0
   fi

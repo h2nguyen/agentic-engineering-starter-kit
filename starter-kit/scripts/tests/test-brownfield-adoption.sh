@@ -16,6 +16,7 @@
 #
 # Usage: test-brownfield-adoption.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PY="$KIT_DIR/scripts/python.sh"   # Python under whatever name this machine gives it
@@ -123,9 +124,15 @@ echo "=== brownfield: existing workspace + populated registries ==="
 # This repository had a constitution and no kit. It is a first install, and
 # its reader needs the first-install steps — not to be told that the kit was
 # already here and that the way forward is the upgrade procedure.
-! grep -q 'Upgrading an existing install' "$WORK/bootstrap.log" && grep -q "Fill in the constitution" "$WORK/bootstrap.log" \
+! grep -q 'Upgrading an existing install' "$WORK/bootstrap.log" && grep -q "Fill in what only this project can supply" "$WORK/bootstrap.log" \
   && ok "a first install into a repository with its own constitution gets the first-install steps" \
   || bad "a first install into a repository with its own constitution is treated as a re-run of the kit"
+# That constitution is the project's. It has no placeholder of the kit's to
+# replace, and nobody may change it unasked.
+grep -q 'CLAUDE.md was already here and was left untouched' "$WORK/bootstrap.log" \
+  && ! grep -q 'CLAUDE.md: replace every <placeholder>' "$WORK/bootstrap.log" \
+  && ok "and is not told to fill in placeholders the kit did not write" \
+  || bad "the steps ask to fill in the placeholders of a constitution the project already had"
 
 # The hint that matters here: these two files are hand-maintained, were kept,
 # and are exactly what `adopt` is for. (A re-run on generated files must NOT
@@ -133,6 +140,35 @@ echo "=== brownfield: existing workspace + populated registries ==="
 grep -q 'adopt --registry changelog' "$WORK/bootstrap.log" && grep -q 'adopt --registry debugging-kb' "$WORK/bootstrap.log" \
   && ok "bootstrap points the hand-maintained changelog and knowledge base at adopt" \
   || bad "bootstrap kept a hand-maintained registry and did not say how to adopt it"
+
+# The steps are followed from top to bottom, so they have to work in that
+# order. `make constitution` stood above the lines that define it, and an
+# agent that ran the list met "No rule to make target".
+follow() { # $1 = repository, $2 = the installer's output → the first command that failed, or nothing
+  local line ran=0
+  while IFS= read -r line; do
+    line="${line#         }"
+    case "$line" in
+      include\ *|lint:*) printf '%s\n' "$line" >> "$1/Makefile" ;;
+      ./scripts/*|make\ *)
+        # What only a person can supply, supplied before the step that checks it.
+        [ "$line" != "make constitution" ] || sed_i 's/<fill in[^>]*>/none/g' "$1/.claude/rules/project-annotations.md"
+        ran=$((ran + 1))
+        ( cd "$1" && bash -c "$line" ) > "$WORK/follow.out" 2>&1 \
+          || { echo "'$line' failed: $(grep -v '^  ok' "$WORK/follow.out" | tail -1)"; return; } ;;
+    esac
+  done < <(sed -n '/^Next steps:/,/gh run list/p' "$2" | grep '^         [^ ]')
+  [ "$ran" -ge 3 ] || echo "only $ran of the printed commands stand on a line of their own"
+}
+F="$WORK/followed"; cp -R "$R" "$F"
+followed="$(follow "$F" "$WORK/bootstrap.log")"
+[ -z "$followed" ] && ok "every command the installer printed works, run from the first step to the last" \
+  || bad "following the printed steps in order: $followed"
+_dry="$( cd "$F" && make -n lint 2>/dev/null || true )"
+case "$_dry" in
+  *fmt\ ok*check-registry-drift.sh*|*check-registry-drift.sh*fmt\ ok*) ok "and 'make lint' then runs the kit's gates beside the project's own" ;;
+  *) bad "after the printed steps 'make lint' does not run both the kit's gates and the project's" ;;
+esac
 
 # 1. Nothing pre-existing was modified (only additions; .gitattributes appended).
 modified="$(git -C "$R" status --short | grep -E '^ M|^M ' | grep -v '.gitattributes' || true)"
@@ -157,13 +193,14 @@ cfg="$("$PY" -c "import json;c=json.load(open('$R/registries.json'));a=[r for r 
 # 3. Adoption is lossless and identifier-preserving.
 ( cd "$R" && "$PY" scripts/registry_tool.py adopt --registry changelog --date 2026-09-03 >/dev/null 2>&1 ) || bad "adopt changelog failed"
 ( cd "$R" && "$PY" scripts/registry_tool.py adopt --registry debugging-kb >/dev/null 2>&1 ) || bad "adopt knowledge base failed"
-for text in "Ledger export endpoint (#41)." "Retry no longer swallows timeouts (#39)." "Multi-tenant accounts."; do
-  grep -qF "$text" "$R/CHANGELOG.md" || bad "changelog lost: $text"
+lost=""
+for text in "Ledger export endpoint (#41)." "Retry no longer swallows timeouts (#39)."; do
+  cat "$R"/changelog.d/2026-09-03-*.md | grep -F "$text" >/dev/null || lost="$lost $text"
 done
-grep -qF "Multi-tenant accounts." "$R/CHANGELOG.md" && grep -qF "(#41)" "$R/CHANGELOG.md" \
-  && ok "every changelog bullet survives adoption; released section untouched"
-awk '/## \[1\.2\.0\]/{f=1} f' "$R/CHANGELOG.md" | grep -q 'Multi-tenant' && ok "released [1.2.0] section still holds its own bullet" || bad "released section damaged"
-ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep -q '^001-' && ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep -q '^002-' \
+grep -qF "Multi-tenant accounts." "$R/CHANGELOG.md" || lost="$lost Multi-tenant accounts."
+[ -z "$lost" ] && ok "every changelog bullet survives adoption: the unreleased ones wait in changelog.d/" || bad "changelog lost:$lost"
+awk '/## \[1\.2\.0\]/{f=1} f' "$R/CHANGELOG.md" | grep 'Multi-tenant' >/dev/null && ok "released [1.2.0] section still holds its own bullet" || bad "released section damaged"
+ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep '^001-' >/dev/null && ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep '^002-' >/dev/null \
   && ok "both KB entries became fragments, numbered as before (### heading and ' - ' separator accepted)" \
   || bad "KB fragments missing: $(ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/")"
 grep -q '^## ISSUE-001: Cache warms before config' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" \
@@ -178,6 +215,12 @@ grep -q 'ADR-0002' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" && ok "the KB's citatio
   && ok "and the link gate resolves it — ADR-0002 to the adr-tools record, RULE:testing to the existing rule" \
   || { bad "the link gate rejected citations that existed before adoption:"; ( cd "$R" && ./scripts/check-graph-links.sh 2>&1 | grep -E '^FAIL' | head -5 | sed 's/^/         /' ); }
 grep -q 'Search here before debugging.' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" && ok "KB header prose preserved above the generated region" || bad "KB header lost"
+
+# A repository with a Makefile and no other workflow gets one that runs
+# 'make lint' and nothing else, so its tests are in CI only if lint has them.
+tr -s ' \n' '  ' < "$WORK/bootstrap.log" | grep "your tests.* put their targets on the new line too" >/dev/null \
+  && ok "the lines to add say that the project's test target belongs on them" \
+  || bad "the lines to add do not say that CI runs the project's tests only through 'make lint'"
 
 # 4. A green lint that checks nothing is detected; the documented edit fixes it.
 if ( cd "$R" && ./scripts/check-ci-lint-coverage.sh >/dev/null 2>&1 ); then
@@ -202,6 +245,22 @@ case "$_dry" in
   *) bad "lint still does not run the gates" ;;
 esac
 
+# Make runs the first target it reads when it is started without a name. A
+# project whose bare `make` starts its development server must still get that
+# after the include line, at whatever place in its Makefile the line stands.
+default_goal() { # $1 = Makefile content, as a printf format; prints what a bare `make` would run
+  printf "$1" > "$R/default-goal.mk"
+  ( cd "$R" && make -n -f default-goal.mk 2>&1 | sed -n '1p' ); rm -f "$R/default-goal.mk"; }
+own='.PHONY: dev lint\ndev:\n\t@echo dev server\nlint:\n\t@echo lint\n'
+for place in "first:include registry.mk\n$own" "last:${own}include registry.mk\n" \
+             "first, own goal set after it:include registry.mk\n.DEFAULT_GOAL := lint\n$own" \
+             "first, own goal set before it:.DEFAULT_GOAL := lint\ninclude registry.mk\n$own"; do
+  case "$place" in *'.DEFAULT_GOAL'*) want='echo lint' ;; *) want='echo dev server' ;; esac
+  got="$(default_goal "${place#*:}")"
+  [ "$got" = "$want" ] && ok "a bare 'make' still runs the project's own default target (registry.mk included ${place%%:*})" \
+    || bad "registry.mk included ${place%%:*}: a bare 'make' now runs '$got' instead of '$want'"
+done
+
 # An upgrade is a re-run into a repository whose own Makefile predates a gate.
 # The installer used to look for the drift gate alone and call the lint target
 # verified, so the reader of a re-run was told all was chained when one gate
@@ -211,6 +270,9 @@ printf 'include registry.mk\n.PHONY: lint fmt test\nlint: registry-drift registr
 grep -q "does not reach: graph-links$" "$WORK/rerun-unchained.log" \
   && ok "a re-run names the one gate the repository's own lint target does not reach" \
   || bad "a re-run does not say that lint misses graph-links"
+grep -q '^         lint: graph-links$' "$WORK/rerun-unchained.log" && ! grep -q 'include registry.mk' "$WORK/rerun-unchained.log" \
+  && ok "and prints the one line that is missing, not the include the Makefile has" \
+  || bad "a re-run on a Makefile that includes registry.mk prints the include line again"
 git -C "$R" checkout -q -- Makefile
 "$BOOTSTRAP" --tool claude --target "$R" > "$WORK/rerun-chained.log" 2>&1
 grep -q "already reaches every gate" "$WORK/rerun-chained.log" && ! grep -q 'include registry.mk' "$WORK/rerun-chained.log" \
@@ -227,6 +289,10 @@ git -C "$R" checkout -q -b feat-a
 git -C "$R" checkout -q main; git -C "$R" checkout -q -b feat-b
 ( cd "$R" && "$PY" scripts/registry_tool.py new --registry changelog --title "Feature B" --date 2026-09-04 >/dev/null 2>&1
   sed_i 's/^- <what an operator.*/- Feature B shipped./' changelog.d/2026-09-04-feature-b.md
+  # Both change the assembled knowledge base; the allocator would hand out 003 again.
+  "$PY" scripts/registry_tool.py new --registry debugging-kb --title "Feature B bug" >/dev/null 2>&1
+  mv docs/DEBUGGING-KNOWLEDGE-BASE.d/003-feature-b-bug.md docs/DEBUGGING-KNOWLEDGE-BASE.d/004-feature-b-bug.md
+  sed_i 's/<fill in>/Specific to feature B./g' docs/DEBUGGING-KNOWLEDGE-BASE.d/004-feature-b-bug.md
   make registry-generate >/dev/null 2>&1 ); git -C "$R" add -A; git -C "$R" commit -q -m "feat b"
 git -C "$R" checkout -q feat-a
 if git -C "$R" merge --no-edit -q feat-b >/dev/null 2>&1; then
@@ -252,7 +318,7 @@ cfg="$("$PY" -c "import json;c=json.load(open('$D/registries.json'));a=[r for r 
 ( cd "$D" && ./scripts/check-registry-ids.sh >/dev/null 2>&1 ) \
   && ok "the identifier gate passes on them: three records in one year are three identifiers" \
   || bad "the identifier gate rejects date-named records: $( cd "$D" && ./scripts/check-registry-ids.sh 2>&1 | head -1 )"
-( cd "$D" && "$PY" scripts/registry_tool.py list 2>/dev/null ) | grep -q 'ADR-YYYY-MM-DD' \
+( cd "$D" && "$PY" scripts/registry_tool.py list 2>/dev/null ) | grep 'ADR-YYYY-MM-DD' >/dev/null \
   && ok "and are cited by date and slug, not by year" || bad "the declared identifier shape is not ADR-YYYY-MM-DD-<slug>"
 new="$( cd "$D" && "$PY" scripts/registry_tool.py new --registry adr --title "Fourth decision" --date 2026-09-04 2>/dev/null | tail -1 )"
 [ "$new" = "docs/adr/2026-09-04-fourth-decision.md" ] && ok "a new record follows the convention that was there" \
@@ -263,6 +329,41 @@ new="$( cd "$D" && "$PY" scripts/registry_tool.py new --registry adr --title "Fo
 out="$( cd "$D" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "a numbered registry accepted date-named records" || {
   case "$out" in *"named by date"*) ok "in a registry that numbers its records, a date-named file is refused, and the message says why" ;;
     *) bad "date-named records failed the numbered registry without saying why: $(printf '%s' "$out" | head -1)" ;; esac; }
+
+# 7. MADR's own layout: numbered names, YAML front matter above the title, its
+# templates and an index beside the records. The installer declared the kit's
+# default for such a folder, and the first lint failed on every file in it.
+M="$(dirname "$R")/madr"; mkdir -p "$M/docs/decisions"; git -C "$M" init -q -b main
+git -C "$M" config user.email t@example.invalid; git -C "$M" config user.name t; git -C "$M" config commit.gpgsign false
+for name in 0000-use-markdown-any-decision-records 0001-use-postgres 0002-serve-the-API-over-HTTP2 adr-template; do
+  printf -- '---\nstatus: accepted\ndate: 2025-03-01\n---\n\n# %s\n\n## Context and Problem Statement\n\nWhy.\n\n## Considered Options\n\n* One\n\n## Decision Outcome\n\nWe will.\n\n### Consequences\n\n* Good, because.\n' \
+    "$name" > "$M/docs/decisions/$name.md"
+done
+printf '# Decisions\n\n* [ADR-0001](0001-use-postgres.md)\n' > "$M/docs/decisions/index.md"
+git -C "$M" add -A; git -C "$M" commit -q -m "decisions the MADR way"
+"$BOOTSTRAP" --tool agents --target "$M" > "$M.install.log" 2>&1 || bad "bootstrap into a repository with MADR records failed"
+if ( cd "$M" && make registry-drift registry-ids graph-links > "$M.gates.log" 2>&1 ); then
+  ok "a folder of MADR records, its template and index beside them, passes the gates as it is"
+else
+  bad "the gates reject MADR records: $(grep -m2 '^FAIL' "$M.gates.log" | tr '\n' ' ')"
+fi
+[ -z "$(git -C "$M" status --short docs/decisions)" ] && ok "and no file in that folder was touched" || bad "the installer changed files in docs/decisions/"
+new="$( cd "$M" && "$PY" scripts/registry_tool.py new --registry adr --title "Third decision" 2>/dev/null | tail -1 )"
+[ "$new" = "docs/decisions/0003-third-decision.md" ] && ok "a new record takes the next number, in the folder that was there" \
+  || bad "a new record was created as '$new'"
+# The control: a number that two records claim still fails.
+rm -f "$M/docs/decisions/0003-third-decision.md"; cp "$M/docs/decisions/0001-use-postgres.md" "$M/docs/decisions/0001-use-MySQL.md"
+out="$( cd "$M" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "two MADR records with one number pass the identifier gate" || {
+  case "$out" in *"duplicate identifier ADR-0001"*"Rename the fragment"*) ok "two MADR records with one number are still reported, with what to rename" ;;
+    *) bad "the identifier gate failed without naming the duplicate: $(printf '%s' "$out" | head -1)" ;; esac; }
+# A template that nobody filled in is the first failure most people meet. The gate ended
+# every failure with the advice for that duplicate, and its author renamed the file.
+rm -f "$M/docs/decisions/0001-use-MySQL.md"
+( cd "$M" && "$PY" scripts/registry_tool.py new --registry changelog --title "Export" ) >/dev/null 2>&1
+out="$( cd "$M" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "a fragment that nobody filled in passes the identifier gate" || {
+  case "$out" in *"Rename the fragment"*) bad "a fragment that nobody filled in is to be renamed: $(printf '%s' "$out" | head -1)" ;;
+    *"template placeholder"*) ok "and a fragment that nobody filled in is to be filled in, not renamed" ;;
+    *) bad "the gate does not name the open template: $(printf '%s' "$out" | head -1)" ;; esac; }
 
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repo kept in $R"

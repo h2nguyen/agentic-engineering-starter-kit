@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Unit tests for graph_tool.py.
 
-Stdlib unittest, so they run anywhere python3 does:
+Stdlib unittest, so they run wherever the kit's Python does:
 
-    python3 -m unittest discover -s starter-kit/scripts/tests -p 'test_*.py'
+    ./scripts/python.sh -m unittest discover -s scripts/tests -p 'test_*.py'
 
 The acceptance test (test-graph-links.sh) proves the contract end to end
 through the gate script; these pin the parsing and resolution rules it rests on.
@@ -16,6 +21,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -168,6 +174,52 @@ class ResolutionTest(GraphTestCase):
         self.save_config()
         self.assertEqual(self.run_tool("check")[0], 0)
 
+    def test_a_documents_own_list_of_ordinary_links_is_left_alone(self):
+        # How many documentation sets end a page. The first `make lint` after
+        # an install was red on every such page, and asked to rewrite it.
+        self.write("docs/install.md", "# Install\n\n**Related:** [Configure](configure.md), [Upgrade, in short](upgrade.md)\n")
+        self.write("docs/adr-list.md", "# List\n\n**Related:** see [ADR-0012](adr/0012.md).\n")
+        self.write("docs/issues.md", "# Issues\n\n**Related:** #123, https://example.invalid/browse/OPS-7\n")
+        self.assertEqual(self.run_tool("check")[0], 0)
+
+    def test_so_is_that_of_a_decision_record(self):
+        # Records are often older than the kit, and cite each other by link.
+        name = "docs/adr/adr-0002-retry-policy.md"
+        self.write(name, "# Retry\n\n**Related:** [record 1](adr-0001-first.md), #12\n")
+        self.assertEqual(self.run_tool("check")[0], 0)
+        self.write(name, "# Retry\n\n**Related:** [record 1](adr-0001-first.md), RULE:nowhere\n")
+        self.assertEqual(self.run_tool("check")[0], 1)
+
+    def test_an_ordinary_link_beside_a_token_or_in_a_rule_is_still_rejected(self):
+        for path, value in (("docs/install.md", "RULE:nowhere, [Configure](configure.md)"),
+                            ("docs/install.md", "[Configure](configure.md) and _RULE:nowhere_"),
+                            ("docs/install.md", "rule:testing"),
+                            (".claude/rules/testing.md", "[Configure](configure.md)")):
+            with self.subTest(path):
+                self.write(path, f"# T\n\n**Related:** {value}\n")
+                self.assertEqual(self.run_tool("check")[0], 1)
+                os.remove(os.path.join(self.root, path))
+
+    def test_no_line_and_no_list_is_too_long_to_read(self):
+        # Quadratic, each of these took between ten seconds and some minutes.
+        for text in ("**Related:** [a](b) " + "A" * 100_000, "**Related:** " + "[" * 200_000,
+                     "**Related:** " + "[a](" * 40_000, "**Related:** [a](b)\n" * 100_000):
+            with self.subTest(text[:30]):
+                self.write("docs/long.md", "# L\n\n" + text + "\n")
+                started = time.monotonic()
+                self.run_tool("check")
+                self.assertLess(time.monotonic() - started, 5)
+
+    def test_installed_packages_are_not_the_projects_documents(self):
+        self.write("docs/node_modules/dep/README.md", "# Dep\n\n**Related:** RULE:theirs\n")
+        self.assertEqual(self.run_tool("check")[0], 0)
+
+    def test_the_message_says_where_a_kind_is_narrowed(self):
+        self.write("scripts/deploy.sh", "#!/bin/sh\n# Related: docs/deploy.md\n")
+        code, _, err = self.run_tool("check")
+        self.assertEqual(code, 1)
+        self.assertIn('"SCRIPT": ["<glob>"]', err)
+
     def test_an_unknown_kind_is_not_a_link(self):
         self.write(".claude/rules/testing.md", "# Testing Rules\n\n**Related:** TICKET:1234\n")
         code, _, err = self.run_tool("check")
@@ -297,6 +349,25 @@ class LinkLineTest(GraphTestCase):
         code, _, err = self.run_tool("check")
         self.assertEqual(code, 1)
         self.assertIn("'RULE:security — because'", err)
+
+    def test_a_list_wrapped_after_a_comma_is_read_to_its_end(self):
+        # Everything below the first line was dropped: the gate was green over a
+        # dangling token, and `impact` did not list the file.
+        self.write(".claude/rules/other.md", "# T\n\n**Related:** RULE:other,\nRULE:testing,\nDOC:gone\nProse, after the list.\n")
+        self.write("scripts/check-x.sh", "#!/bin/sh\n# Related: RULE:other,\n#   RULE:testing\n")
+        code, _, err = self.run_tool("check")
+        self.assertEqual(code, 0)  # it passed before; a failure waits for the next major version
+        self.assertIn("NOTE: .claude/rules/other.md:5 — Related link 'DOC:gone'", err)
+        self.assertNotIn("Prose", err)
+        _, out, _ = self.run_tool("impact", "RULE:testing")
+        self.assertIn(".claude/rules/other.md:4", out)
+        self.assertIn("scripts/check-x.sh:3", out)
+
+    def test_a_trailing_comma_before_anything_else_reads_nothing_more(self):
+        for below in ("\nRULE:retired is prose here", "and the notes of the operations team", "- RULE:retired in a list"):
+            with self.subTest(below=below):
+                self.write(".claude/rules/other.md", "# T\n\n**Related:** RULE:testing,\n" + below + "\n")
+                self.assertEqual(self.run_tool("check")[::2], (0, ""))
 
     def test_an_empty_link_line_is_nothing(self):
         self.write(".claude/rules/testing.md", "# Testing Rules\n\n**Related:**\n")

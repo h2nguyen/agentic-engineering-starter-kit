@@ -1,6 +1,8 @@
 # <Domain> Rules
 
-<One or two sentences: what this file governs and when an agent should load it.>
+<One or two sentences: what this file governs and when an agent should load it. On
+Claude Code, a rule about particular files opens with a `paths:` header that binds
+it to them, as `shared-registries.md` does; without one every session pays for it.>
 
 **Related:** <ISSUE-… or ADR-… this rule came from — delete the line if there is none>
 

@@ -11,8 +11,8 @@
 # says "template" and names a kit file —
 #     **Template** (starter kit: `rules/_rule-template.md`)
 #     **`settings.json` template** (starter kit: `settings.json.template`)
-# A lead-in that says something else, such as `**Minimal hook** (starter kit:
-# …)`, marks an illustration: the gate lists it and never compares it.
+# A lead-in that says something else, such as `**Example** (starter kit: …)`,
+# marks an illustration: the gate lists it and never compares it.
 #
 # Usage: check-guide-templates.sh [guide] [kit-dir]
 set -euo pipefail

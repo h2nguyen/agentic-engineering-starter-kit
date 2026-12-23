@@ -1,0 +1,4 @@
+# Not for a commit: the git worktrees Claude Code makes here for parallel
+# sessions, and one person's settings.
+/worktrees/
+/settings.local.json

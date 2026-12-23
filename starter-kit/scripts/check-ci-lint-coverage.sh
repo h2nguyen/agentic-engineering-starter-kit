@@ -23,19 +23,44 @@
 # says so, and names the command that answers it.
 #
 # Usage: check-ci-lint-coverage.sh [lint-target] [makefile]
-#        default target: lint       default makefile: Makefile
+#        default target: lint       default makefile: Makefile, or the one that make
+#                                   reads in its place: registry.mk names it in MAKEFILE_READ
 set -euo pipefail
 # Python under whatever name this machine gives it; the fallback is for a
 # repository that copied this gate from a newer kit without the launcher.
 PYTHON_RUN="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python.sh"; [ -x "$PYTHON_RUN" ] || PYTHON_RUN=python3
+SELF="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/${BASH_SOURCE[0]##*/}"
 
 cd "$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 
 TARGET="${1:-lint}"
-MAKEFILE="${2:-Makefile}"
+MAKEFILE="${2:-${MAKEFILE_READ:-Makefile}}"
+# One file can have two names: ./Makefile, a link, `makefile` on a disk that ignores case.
+if [ "$MAKEFILE" -ef Makefile ]; then MAKEFILE=Makefile; fi
 fail=0
 ALLOWLIST=".ci-lint-coverage-allowlist"
 WORKFLOW_DIR=".github/workflows"
+
+# Up to 5.0.0 `make lint` had this gate read a file called Makefile and no other. One whose own
+# lint runs this gate is held to it as before. What it finds in another one is told and fails
+# nothing, so that an upgrade turns no lint red.
+told_only=""; [ -n "${2:-}" ] || [ "$MAKEFILE" = Makefile ] || told_only=1
+lint_runs_this() { [[ "$(make -n "$TARGET" -f "$1" 2>/dev/null)" == *"${SELF##*/}"* ]]; }
+if [ -n "$told_only" ] && lint_runs_this Makefile; then
+  if lint_runs_this "$MAKEFILE"; then
+    as_before="$(MAKEFILE_READ=Makefile bash "$SELF" "$TARGET")" || { printf '%s\n' "$as_before"; exit 1; }
+  else
+    MAKEFILE=Makefile; told_only=""
+  fi
+fi
+finish() { # $1 = exit status
+  if [ "$1" -ne 0 ] && [ -n "$told_only" ]; then
+    echo "NOTE: this check does not fail for the above, because make reads your $MAKEFILE, which up to 5.0.0 the gate did not."
+    echo "      The next major version of the kit may fail for it."
+    exit 0
+  fi
+  exit "$1"
+}
 
 if [ ! -f "$MAKEFILE" ]; then
   echo "SKIP: no $MAKEFILE — nothing to cross-check."
@@ -43,8 +68,18 @@ if [ ! -f "$MAKEFILE" ]; then
 fi
 if [ ! -d "$WORKFLOW_DIR" ]; then
   echo "SKIP: no $WORKFLOW_DIR — nothing to cross-check."
+  echo "    (This gate reads GitHub's workflows only. On another platform, look yourself that a job runs 'make $TARGET'.)"
   exit 0
 fi
+# A workflow GitHub never sees must not be taken for the project's CI.
+say_unread() {
+  local f
+  for f in .gitlab-ci.yml bitbucket-pipelines.yml azure-pipelines.yml Jenkinsfile .circleci/config.yml; do
+    if [ -e "$f" ]; then
+      echo "NOTE: $f was not read. If the project's CI runs there, look yourself that a job runs 'make $TARGET'."
+    fi
+  done
+}
 
 # The kit's own gates must actually be reached by the umbrella target. On a
 # brownfield repository the installer cannot edit an existing Makefile, so the
@@ -82,10 +117,24 @@ if [ -f registries.json ] && [ -f scripts/check-registry-drift.sh ]; then
 fi
 
 # Prerequisites of the umbrella target, e.g. "lint: a b c" -> a b c
-prereqs="$(sed -n "s/^${TARGET}:[[:space:]]*//p" "$MAKEFILE" | head -1 | tr ' ' '\n' | sed '/^$/d' || true)"
-if [ -z "$prereqs" ]; then
+# A line ending in a backslash goes on, and what follows a # is help text.
+prereqs="$(awk '{ while (sub(/\\$/, " ") && (getline more) > 0) $0 = $0 more; print }' "$MAKEFILE" \
+  | sed -n "s/^${TARGET}:[[:space:]]*//p" | head -1 | sed 's/#.*//' | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
+# Make's own reading: every line of the target added up, variables expanded.
+# The target has a rule of its own: for a name without one, a `%:` rule would run.
+all_prereqs="$(printf '.kit-probe: ;\n' | make -f "$MAKEFILE" -f - -pq .kit-probe 2>/dev/null \
+  | sed -n "/=/!s/^${TARGET}::* *//p" | tr ' ' '\n' | sed '/^$/d; /^|$/d' || true)"
+case "$prereqs" in *'$'*) prereqs="${all_prereqs:-$prereqs}" ;; esac
+# The first line as it is written. Up to 5.0.0 this gate took every word on it for
+# a target, a variable or a backslash too, and an allowlist entry was the way past.
+written="$(sed -n "s/^${TARGET}:[[:space:]]*//p" "$MAKEFILE" | head -1 | sed 's/#.*//' | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
+listed() { # $1 = target; $2 = a list, one per line
+  case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
+  return 1
+}
+if [ -z "$prereqs" ] && { [ "$fail" -ne 0 ] || [ -z "$all_prereqs" ]; }; then
   [ "$fail" -eq 0 ] && echo "OK: '$TARGET' has no sub-targets to cover."
-  exit "$fail"
+  finish "$fail"
 fi
 
 workflows="$(find "$WORKFLOW_DIR" -type f \( -name '*.yml' -o -name '*.yaml' \) 2>/dev/null || true)"
@@ -313,7 +362,7 @@ def run_targets(script):
 
 def triggers(workflow):
     on = workflow.get("on", workflow.get("true"))
-    return {on} if isinstance(on, str) else set(on or [])
+    return {on} if isinstance(on, str) else {name for name in on or [] if isinstance(name, str)}
 
 
 def working_directory(scope):
@@ -366,6 +415,9 @@ for path in sorted(set(workflows) - set(reached)):
         notes.append("%s is a reusable workflow that no push, pull-request or merge-queue workflow calls — "
                      "its steps are not counted." % path)
 
+# A file that cannot be read may be one that a change starts.
+if any(os.path.normpath(p) not in workflows or triggers(workflows[os.path.normpath(p)]) & AUTOMATIC for p in files):
+    print("started\t")
 covered = set()
 for path in reached:
     workflow = workflows[path]
@@ -390,10 +442,21 @@ ci_report="$(list_ci_targets)"
 ci_targets="$(printf '%s\n' "$ci_report" | sed -n 's/^target[[:space:]]//p')"
 ci_notes="$(printf '%s\n' "$ci_report" | sed -n 's/^note[[:space:]]//p')"
 
-runs_target() { # $1 = make target name
-  case $'\n'"$ci_targets"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
-  return 1
-}
+# GitHub may hold the code while another platform runs the CI. Its workflows are
+# then the ones no change starts, such as the kit's two weekly ones.
+unread="$(say_unread)"
+if [ -n "$unread" ] && [[ "$ci_report" != *started$'\t'* ]]; then
+  echo "SKIP: no push, pull request or merge queue starts a workflow in $WORKFLOW_DIR — nothing to cross-check."
+  echo "$unread"
+  finish "$fail"
+fi
+
+runs_target() { listed "$1" "$ci_targets"; } # $1 = make target name
+exempt=""; hiding=""
+[ ! -f "$ALLOWLIST" ] || exempt="$(sed 's/#.*//; s/[[:space:]]*$//' "$ALLOWLIST")"
+while read -r entry; do
+  if [ -n "$entry" ] && listed "$entry" "$written" && ! listed "$entry" "$prereqs"; then hiding="$hiding $entry"; fi
+done <<< "$exempt"
 
 # The simple, total case: CI runs the aggregate, so nothing can fall out of it.
 # Coverage of lint by CI says nothing about coverage of the registry gates BY
@@ -402,22 +465,39 @@ if runs_target "$TARGET"; then
   if [ "$fail" -eq 0 ]; then
     echo "OK: CI invokes 'make $TARGET' directly — every sub-target is covered by construction."
     echo "    (Read from the workflow files — not that a run completed. In this repository, 'gh run list --limit 5' shows whether one did.)"
+    say_unread
   fi
-  exit "$fail"
+  finish "$fail"
 fi
 
-uncovered=()
+uncovered=(); hidden=""
 for target in $prereqs; do
   if runs_target "$target"; then
     continue
   fi
-  if [ -f "$ALLOWLIST" ] && grep -qxF "$target" <(sed 's/#.*//; s/[[:space:]]*$//' "$ALLOWLIST"); then
+  if listed "$target" "$exempt"; then
     echo "note: '$target' is allowlisted as intentionally not run in CI."
     continue
   fi
+  if [ -n "$hiding" ] && ! listed "$target" "$written"; then hidden="$hidden $target"; continue; fi
   uncovered+=("$target")
   fail=1
 done
+further=""
+for target in $all_prereqs; do
+  listed "$target" "$prereqs" || runs_target "$target" || listed "$target" "$exempt" || further="$further $target"
+done
+if [ -n "$hidden" ]; then
+  echo "NOTE: $ALLOWLIST exempts$hiding, and no workflow runs what stands behind it:$hidden"
+fi
+if [ -n "$further" ]; then
+  echo "NOTE: no workflow runs these targets of a further '$TARGET:' line:$further"
+  echo "      Have CI run 'make $TARGET'. This gate fails only for the targets of the first line."
+fi
+if [ -z "$prereqs" ]; then
+  echo "OK: the first '$TARGET:' line has no sub-targets to cover."
+  exit 0
+fi
 
 # Stale allowlist entries are drift in their own right: they claim an exemption
 # for a target that no longer exists, and they make the list look larger than
@@ -425,7 +505,7 @@ done
 if [ -f "$ALLOWLIST" ]; then
   while read -r entry; do
     [ -z "$entry" ] && continue
-    if ! printf '%s\n' $prereqs | grep -qxF "$entry"; then
+    if ! listed "$entry" "$prereqs" && ! listed "$entry" "$all_prereqs" && [[ "$hiding " != *" $entry "* ]]; then
       echo "FAIL: $ALLOWLIST names '$entry', which is not a sub-target of '$TARGET' — remove the stale line."
       fail=1
     fi
@@ -433,6 +513,10 @@ if [ -f "$ALLOWLIST" ]; then
 
   # Shrink-only: the allowlist records debt being paid down, never taken on.
   base="$(git merge-base HEAD origin/HEAD 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || true)"
+  if [ -z "$base" ] && [ -n "$(printf '%s' "$exempt" | tr -d '[:space:]')" ]; then
+    echo "NOTE: $ALLOWLIST was not compared with the default branch: this checkout has no origin/HEAD and no origin/main."
+    echo "      A new entry goes unnoticed here."
+  fi
   # Only compare when the allowlist already existed at the merge base. A branch
   # that INTRODUCES the file is not growing it — treating that as growth made it
   # impossible to add the file at all on a brownfield adoption.
@@ -466,7 +550,8 @@ if [ "$fail" -ne 0 ]; then
       printf '%s\n' "$ci_notes" | sed 's/^/  - /'
     fi
   fi
-  exit 1
+  finish 1
 fi
 echo "OK: every '$TARGET' sub-target is invoked by a CI workflow step"
 echo "    (Read from the workflow files — not that a run completed. In this repository, 'gh run list --limit 5' shows whether one did.)"
+say_unread

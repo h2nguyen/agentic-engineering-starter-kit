@@ -17,6 +17,10 @@
 # name this machine gives it (python3, python, py -3). To choose one yourself:
 #     make lint PYTHON=/path/to/python
 
+# `make` without a target runs the first target it reads. This line and the last
+# one keep that place for your Makefile, wherever in it you include this file.
+_REGISTRY_MK_GOAL := $(.DEFAULT_GOAL)
+
 .PHONY: registry-generate registry-list registry-drift registry-ids kb-shape \
         graph-links graph-impact graph-coverage ci-lint-coverage constitution \
         agent-feedback kit-status registry-test
@@ -64,7 +68,7 @@ graph-coverage:
 ## (whether a run completed is not something a local check can see), and the
 ## registry and link gates are actually reached by lint.
 ci-lint-coverage:
-	./scripts/check-ci-lint-coverage.sh
+	MAKEFILE_READ="$(firstword $(MAKEFILE_LIST))" ./scripts/check-ci-lint-coverage.sh
 
 ## constitution — the constitution links only to files that exist, and neither
 ## it nor project-annotations.md (the project's half of the comments rule) has
@@ -100,10 +104,11 @@ kit-status:
 	  echo "A checkout of the kit says which release its files match: make kit-status KIT=<path>"; \
 	fi
 
-## registry-test — the registry layer's own suites. -B: the kit installs no
-## .gitignore, so its tools must not leave a __pycache__ in your repository.
+## registry-test — the kit's own suites: run them after an install, an upgrade
+## or a change to one of the kit's scripts. -B: the kit does not edit
+## your .gitignore, so its tools must not leave a __pycache__ in your repository.
 ## -b: the suites exercise the gates' failure paths, and a passing run must
-## not print their FAIL lines into a green `make lint`.
+## not print their FAIL lines.
 registry-test:
 	./scripts/python.sh -B -m unittest discover -b -s scripts/tests -p 'test_*.py'
 	./scripts/tests/test-ci-lint-coverage.sh
@@ -111,3 +116,5 @@ registry-test:
 	./scripts/tests/test-parallel-merge.sh
 	./scripts/tests/test-graph-links.sh
 	./scripts/tests/test-python-launcher.sh
+
+.DEFAULT_GOAL := $(_REGISTRY_MK_GOAL)

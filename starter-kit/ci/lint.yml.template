@@ -1,7 +1,8 @@
-# Installed as .github/workflows/lint.yml where there was no such file; with a
-# workflow of your own, fold these steps into that one instead. Adapt the
-# runner, the checkout action version and the language setup to the project;
-# the load-bearing part is the last step.
+# Installed as .github/workflows/lint.yml where there was no such file. If a
+# workflow of your own has a job called `lint` too, rename one of the two, or
+# move these steps into yours, delete this file and list it in
+# .starter-kit-declined. Adapt the runner, the checkout action version and the
+# language setup to the project; the load-bearing part is the last step.
 #
 # It invokes the AGGREGATE target. That is deliberate and it is the entire
 # design: a workflow that lists sub-targets individually starts correct and
@@ -13,8 +14,8 @@
 # If per-path job gating forces enumeration later, keep
 # check-ci-lint-coverage.sh in the lint target: it is what notices the drift.
 #
-# This file is not a run. It triggers on a pull request and on a push to
-# main, so once the first pull request is open, look at its run: the job below
+# This file is not a run. It triggers on a pull request and on a push to main
+# or master, so once the first pull request is open, look at its run: the job below
 # must have completed with every step run. No run at all (Actions disabled),
 # or one that ends within seconds before any step (a billing stop), leaves
 # pull requests unchecked and reports nothing. Then make this job a required
@@ -28,7 +29,11 @@ name: lint
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, master]
+
+# This job runs the code of the pull request, so its token may only read.
+permissions:
+  contents: read
 
 jobs:
   lint:
@@ -43,6 +48,11 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: '3.x'
+
+      # 'make lint' runs this project's own tests, and a CI run starts without
+      # what they need. Install it here, with your project's own command:
+      #   - run: npm ci
+      #   - run: pip install -r requirements.txt
 
       - name: Run every check
         run: make lint

@@ -1,7 +1,8 @@
 # Debugging Knowledge Base
 
 Search here BEFORE investigating any bug. Add an entry AFTER resolving any
-non-obvious bug (>30 min to diagnose).
+non-obvious bug: the first explanation was wrong, the cause was not where the
+symptom was, or the first fix did not hold.
 
 **This file is generated.** Entries live one-per-file in
 `docs/DEBUGGING-KNOWLEDGE-BASE.d/`; `make registry-generate` assembles them

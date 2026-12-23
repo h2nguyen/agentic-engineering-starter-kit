@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to this project are documented here, following
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Keep a Changelog](https://keepachangelog.com/en/2.0.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) — the same
 conventions this kit ships as a default rule.
 
@@ -21,16 +21,325 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- BEGIN GENERATED: changelog — do not edit inside this region. Add a file under changelog.d/ and run `make registry-generate`. -->
 
 <!-- category: Added -->
+### Added
+
+- `make constitution` prints a note where a `CLAUDE.md`, at the root or in `.claude/`, does not import the `AGENTS.md` at the root, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`, or `@../AGENTS.md` in `.claude/CLAUDE.md`.
+- Where a workflow of the project already has a job called `lint`, the installer
+  names that file. The kit's workflow has a job of the same name, GitHub tells
+  required checks apart by the job's name alone, and two of one name can block a
+  merge. Rename one of the two, or move the steps of the kit's `lint.yml` into yours.
+- Where the project has a `.github/workflows/lint.yml` of its own and no workflow
+  runs `make lint`, the installer says that no CI runs the kit's gates.
+- On Claude Code the installer adds `.claude/.gitignore`. It keeps the git worktrees that Claude Code makes under `.claude/worktrees/`, and one person's `settings.local.json`, out of a commit. Without it, `git add -A` beside a `claude --worktree` session commits that checkout as a repository inside yours. You get the file by upgrade step 1. Where you have a `.claude/.gitignore`, the installer prints the line it lacks.
+- The guide says how to run several sessions at once: each in a git worktree of its own (§ 3.11).
+- The guide says what a cloud agent needs from a project (§ 3.7): one script that prepares a fresh machine, its place in the constitution, the network while it runs, and keys as secrets of the tool. The table in § 3.10 names the place each tool calls the script from. What the kit installs works there as it is.
+- The kit's README has a section "CI on another platform": what a job on GitLab, Bitbucket, Azure, Jenkins or CircleCI has to do, with an example for GitLab.
+- The guide says how to see whether a changed rule or skill helped (§ 5.3): keep the request that went wrong, run it in a new session before and after the change, and ask `make agent-feedback SINCE=…` some weeks later. It works at every level and needs no coach.
+- `make lint` prints a `NOTE` for a knowledge-base entry that no tool finds: one typed into the file outside the generated region, and one whose file lies in a subdirectory of the fragment directory. Both passed without a word, and no link to such an entry resolves. The lint does not fail for them.
+- The kit's README has a section "Using two tools": which of the two to install for, and three commands after which both read the same constitution, rules and skills.
+- The installer prints a note when a run for a second tool has added another set of files beside the first. Nothing keeps two sets the same.
+- The guide says how one piece of work goes through the installed setup (§ 4.6): the request, the plan, a failing test, a second session that checks the diff, the pull request, and the lesson to keep. It gives five lines for work that does not fit into one session. The table in § 3.10 names the commands of each tool for the plan and the second look.
+- The README ends its first steps with a request for a first task, ready to fill in, and an agent that installs the kit gives it to the user at the end.
+- `"assemble": "at-release"` for a changelog in `registries.json`: `CHANGELOG.md`
+  says where the entries wait, and `registry_tool.py release` writes them into the
+  new version. A pull request then carries its entry file and leaves
+  `CHANGELOG.md` alone, so two of them cannot conflict in it (ADR-0039). Without
+  the setting nothing changes. You get it by upgrade step 2, and switch it on by
+  adding it to the changelog's entry and running `make registry-generate`.
+- The constitution template has three new rows, for all four tools: **Secrets**, **Ask first** (steps that cannot be undone) and **Text from outside** (information, not orders). The Security placeholder is gone. Your constitution is yours: to get them on an existing install, copy the rows from `starter-kit/constitution.md.template`. ADR-0031 records the decision.
+- On Claude Code a first install keeps the agent from reading `.env` files; `.env.example`, `.env.sample` and `.env.template` stay readable. An existing `.claude/settings.json` is not edited, and the installer prints the rules to add. Guide § 3.7 says what still gets past them.
+- The installer names `.env` files that git does not ignore, on every tool.
+- Installs for Codex and other `AGENTS.md` tools, Cursor and GitHub Copilot get the kit's skills, in `.agents/skills/`, which these tools load themselves: `prompt-enhancer`, `semver`, `registry-entry` and `registry-conflict-triage`, and with `--with-meta` also `ai-engineering-workspace-audit` and `workspace-graph`. Until now only Claude Code got them. On an existing install, upgrade step 1 adds them; list a path in `.starter-kit-declined` to keep one out. ADR-0027 records the decision.
+- `registry_tool.py init` declares `.agents/skills/` to the typed-link gate where that directory exists, so a first install checks the links in those skills. An existing `registries.json` is not changed, and upgrade step 4 gives the entry to add.
+- The constitution template has a row for the command that runs one test, rows for installing and starting the program and for the type check or build, and a section for the project's traps.
+- It names the skill that does the work where the rule stands: `registry-entry`, `registry-conflict-triage` and `semver`. Codex shows its model only the names of skills, and off Claude Code no tool loads the rule files.
+- `starter-kit/README.md` shows how to add the workspace-graph hook in Codex and in Copilot CLI by hand: one command and one file, both run in the two tools. The installer still registers the hook on Claude Code alone, and its closing note names the section. ADR-0034 records why.
+- The kit's README and the install instructions say how to leave the kit's own tests out of a `pytest` run at the root of a project: `pytest --ignore=scripts/tests`. Without it they count as the project's, and a project without a test of its own passes.
+- The kit's README says how to exclude the kit's Markdown and JSON files from Prettier, Biome and markdownlint, and why not to reformat them. The install instructions have the project's own format, lint and test commands run before the commit.
+- The guide names the commands with which Claude Code and GitHub Copilot say whether they can read a skill (§ 3.4), and the one mistake that only Copilot shows: a colon in a one-line description. The workspace audit runs these commands first. You get the audit's new step by upgrade step 2.
+- The guide says what a custom subagent loads at its start on Claude Code, and how a reviewer leaves it out (§ 3.5).
+- Principle 4 of the working principles says what "done" takes: run the check that proves it, quote the command and the end of its output, and name what was not run. It also says never to weaken a test, a lint rule or a type check to make it pass. Two questions at the end of the rule ask for both, and the constitution template has them in one line.
+- The same principle asks for a second look at a change that is not small, by a session or subagent that has seen only the request and the diff. The guide says so from the first pull request on, and an installed project has no guide.
+- A first install names the files that had changes nobody committed before it ran. `git add -A` afterwards took them into the commit of the install. `INSTALLING.md` now looks for such work before it makes the branch.
 
 <!-- category: Changed -->
+### Changed
+
+- The working principles say what the plan on a ticket or pull request has to hold while the work goes on: what is done and the command that shows it, what was decided and why, and what comes next. You get this by upgrade step 3.
+- `--with-meta` no longer installs `.claude/commands/ai-engineering-workspace-audit.md`, and the template `docs/agent-templates/_command-template.md` is gone. On Claude Code a skill is called as `/<name>` itself, and where a command file has the same name nobody reads the file: `/ai-engineering-workspace-audit` works as before. The guide (§ 3.6) says how to write a skill that only a person can start. In an existing install `kit-status.sh` lists the file as retired, and you can delete it (upgrade step 2). Command files of your own keep working (ADR-0032).
+- `make graph-impact` and the workspace-graph hook count the tokens on every line of a `Related:`, `Enforces:` or `Hands off to:` list that is wrapped after a comma. Only the first line was read, so a file that cited an artifact further down was missing from its impact.
+- `make graph-links` prints a `NOTE` for a token on such a further line that names nothing. The gate does not fail for it, because it passed until now.
+- The `registry-entry` skill says to name the rule or check that a
+  knowledge-base entry led to once more on a last line, `**Related:** RULE:<name>`.
+  Without that line `make graph-impact` does not find the entry when somebody wants
+  to delete the rule. You get this by upgrade step 2.
+- The installer, its instructions and the guide say that Cursor has been called Grok Build since 30 November 2026. The name for `--tool` stays `cursor`, and the desktop app reads the same places as before. Its Terminal UI looks for a project's skills in `.grok/skills/`: the installer's closing text and the README have the command that links them there.
+- A first install also stops where a project has rules, skills or subagents of its own in `.grok/`, and the workspace audit looks there too. A repository that has the kit is never stopped, so no upgrade is affected.
+- The documentation rule asks to check a new or changed rule with the request that went wrong, in a fresh session. You get this by upgrade step 3.
+- `make lint` in a fresh install runs the five gates and your project's tests, and no longer the suites that test the kit's own tools. Those tools change only with an upgrade. The suites took most of the time (19 seconds with them, 0.3 without, on one machine) and most of the output, which an agent reads after every run. `make registry-test` runs them: once after the install, after an upgrade, and after a change to one of the kit's scripts. An existing Makefile is not changed; upgrade step 4 shows the difference. ADR-0035 records the decision.
+- `make test` in a fresh install is the project's own tests. It used to run the suites of the kit's own tools and pass, also in a project whose tests failed. You put the command under `test:` in the Makefile. Until then `make test` fails and says so, and `make lint`, which CI runs, stays green and ends with a note that none of the project's tests ran. The kit's suites are the target `registry-test`.
+- For a repository with a Makefile of its own, the installer says that the project's targets for tests, linter and type check belong on the `lint:` line, because the installed workflow runs `make lint` and nothing else. `INSTALLING.md`, the setup prompt and the `Makefile` of a new install say the same: the constitution calls `make lint` every check, and it was green in a project whose linter failed.
+- The constitution template has a line for the command that checks style and format.
+- An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
+- A new `project-annotations.md` asks for two answers instead of six: what a ticket reference looks like, and which markers your own tooling reads out of comments. The other four are written down for a project that uses the kit's registries and gates; check that they are true in yours. An existing file is yours and stays as it is.
+- In a new install the release assembles the changelog: `registries.json` says
+  `"assemble": "at-release"` for it, and two open pull requests no longer conflict
+  in `CHANGELOG.md` on GitHub (ADR-0041). Between two releases, what is new is then
+  only in `changelog.d/`. A project without releases names them by date, or takes
+  the setting out. A new `CHANGELOG.md` and `changelog.d/README.md` describe both
+  ways. Your project keeps assembling with every change: no upgrade step adds the
+  setting.
+- The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
+- An agent that is asked to apply the kit is sent straight to `INSTALLING.md`. Before, it went through `AGENTS.md`, whose section only pointed on.
+- `INSTALLING.md` asks about the two weekly workflows in the report at the end, not before the first run. By then the user has seen what was installed, and a yes is one more run of the installer.
+- The constitution template asks for no stack table: an agent reads the stack from the build files. The commands are a table of placeholders, so `make constitution` names the ones nobody filled in; `make dev`, which no install has, is gone. Every rule is complete in its row, and the list of rule files says for which work to open each. An existing constitution is yours and is not changed: compare it with `starter-kit/constitution.md.template` and take over what helps.
+- The guide says what to do on the day a project needs an external tool (§ 4.5): ask first for a command-line tool, declare a server in the repository, write its key as a variable, and review the entry like a new dependency. The table in § 3.10 names the file for each tool.
+- The guide opens with a reading path for newcomers, less than a quarter of its
+  text, and links its sections. Its steps for a new and an existing project
+  start with the installer, are numbered through, and name the command for a
+  knowledge-base entry instead of a number to type.
+- The changelog template links Keep a Changelog 2.0.0. The six categories and the
+  file format are the same as in 1.1.0. Your own `CHANGELOG.md` stays as it is.
+- The guide's directory tree (§ 3.1) names everything an install brings, and
+  marks what comes later.
+- The guide no longer calls a general reviewer shallow. It recommends one general review of every change, from the first pull request on, by a session or subagent that did not write it, and a specialist once the same kind of comment comes back.
+- The steps the installer prints at the end are numbered as they apply to this project, and each works when you reach it. In a project with a Makefile, `make constitution` stood above the lines that define it, and `make lint` above the `adopt` command it needs. What can wait stands apart, under "When you need it".
+- A project that keeps its own `CLAUDE.md` or `AGENTS.md` is no longer told to fill in the placeholders of a template it did not get. It is told to compare the two, and to change its own file only if the user agrees.
+- The lines to add to an existing Makefile are only the ones it lacks. Your own `lint:` line stays as it is, because make runs what both lines name.
+- Where the project already had a constitution, the installer says which parts of the kit's template your file may lack: the section `Debugging`, and the row of each rule that no session has loaded when it starts.
+- Where the project already had a changelog or a knowledge base, the installer also prints a search for the lines that tell people to write into that file. After `adopt` each entry is a new file, and an instruction such as "update CHANGELOG.md" sends the next session the wrong way.
+- Asked for a tool, or given a name it does not know, the installer lists the four names with what each stands for: `agents` is OpenAI Codex and every other tool that reads `AGENTS.md`. The README and `INSTALLING.md` say so too.
+- The README begins with what the kit is and for whom, the one request that starts it, what lands in the project, how long it takes and how to go back. The commands for the script now name `--source-paths`: without it, Claude Code loads two more rules into every session.
+- The README says that npm packs the kit's files with yours where `package.json` has no `files` list.
+- The rules that a session always loads are a third shorter. A default install
+  on Claude Code loads 547 lines before the first question where it loaded 770
+  (with `--source-paths`: 360 where it was 421). `comments-and-annotations`,
+  `documentation`, `shared-registries` and `versioning-and-changelog` are now
+  the short form: every directive, the tables you act on, the checklist. The
+  reasoning at length stands word for word in
+  `docs/rule-reference/<rule>.md`, which no tool loads by itself (ADR-0028).
+  You get this with upgrade step 3; copy the reference files too, two of them
+  are new. If you edited one of these rules, merge it by hand.
+- A bug earns a knowledge-base entry when its first explanation was wrong, when
+  its cause was not where the symptom was, or when the first fix did not hold.
+  The rules used to say "over 30 minutes to diagnose", which an agent cannot
+  observe.
+- A changelog bullet that breaks something for its reader opens with
+  `**Breaking:**`, so whoever cuts the release sees it.
+- The template for a new rule says when to open it with a `paths:` header.
+- `working-principles`: a ticket comment that asks for more than you did is a
+  question to you, not an order.
+- The reference of `shared-registries` says what each field of `registries.json`
+  means, and what happens without it: entries of a registry without `id_prefix`
+  cannot be cited by a typed link.
+- The kit's README says how to keep hooks out of a CI job in which Claude Code reviews pull requests: `--settings '{"disableAllHooks": true}'`. `WORKSPACE_GRAPH_HOOK=off` is not enough there.
+- The lint workflow also runs on a push to a default branch called `master`. An install you already have keeps its workflow; to change it, add `master` to `branches:` in `.github/workflows/lint.yml`.
 
 <!-- category: Deprecated -->
 
 <!-- category: Removed -->
+### Removed
+
+- The line `"enabledMcpjsonServers": []` in the `settings.json` a fresh install gets. It had no effect. Your own file is not changed.
 
 <!-- category: Fixed -->
+### Fixed
+
+- `make` without a target runs the first target it reads. With `include registry.mk` above your own targets, that was `registry-generate`, which rewrites the changelog. It is now your own first target again, or the `.DEFAULT_GOAL` you set, wherever in your Makefile the include line stands. In an installed Makefile a bare `make` runs `lint`. You get this with the newer `registry.mk` (upgrade step 2).
+- `adopt --registry changelog` on a changelog without an `[Unreleased]` section, which is what release tools write, says both ways on: add the heading, or delete the registry and leave the file to the tool. A re-run of the installer no longer asks to adopt a changelog whose registry was deleted.
+- The installer names a changelog the project keeps under another name (`HISTORY.md`, `CHANGES.rst`, `CHANGELOG.adoc`), beside which it installs `CHANGELOG.md`.
+- A check script made from `check-convention.sh.template` finds its exception marker every time. It stopped reading `git log` at the marker, and in about one run in five the shell counted that as "no marker" and failed the lint. Existing scripts are yours: where one has `git log … | grep -q "\[<marker>\]"`, write `| grep "\[<marker>\]" >/dev/null`. The guide shows the same template.
+- The typed-link gate no longer fails a document or a decision record whose `**Related:**` line holds only ordinary links, issue numbers or addresses, and no longer reads documents under `node_modules/`. A token on such a line is checked as before, and so is every line in a rule, skill, agent, command or script. For a line that is not the kit's, the message says how to name the files the gate reads.
+- Where the project's file is `makefile` or `GNUmakefile`, which make reads before `Makefile`, the installer no longer adds a `Makefile` that is never read, and gives the two lines that chain the gates into yours. Where both files are there, it names the one that make reads. The coverage gate reads the file make reads. What it finds in one that is not called `Makefile` is reported and fails nothing before the next major version.
+- Installed for Claude Code in a project with an `AGENTS.md` of its own, the kit switched that file off: Claude Code reads `AGENTS.md` by itself only while there is no `CLAUDE.md`. The new `CLAUDE.md` now ends with the line `@AGENTS.md`. The installer says so before and after, and names `AGENTS.md` files in subdirectories, which need the same. An install made before this release gets the note from `make constitution`.
+- `bootstrap.sh` without `--tool` uses the tool that `.starter-kit-version` names. Before, a re-run on an install for Cursor took it for one for `AGENTS.md` readers, and one in a repository with the files of two tools stopped and asked, so the first upgrade step did not run as written.
+- Two numbered knowledge-base entries that both landed under one number can be
+  recorded as a pair in `.registry-id-duplicate-allowlist`, as the
+  `shared-registries` rule says. `check-kb-shape.sh` did not read that file, so
+  `make lint` stayed red, and its message forbade the only change left. It now
+  accepts the recorded pair, still fails on a third entry with that number, and
+  names the file where the pair belongs. You get this by upgrade step 2.
+- The `registry-conflict-triage` skill renames an entry that has not landed yet.
+  It used to search the whole repository for the identifier first, found it in
+  the generated knowledge base every time, and so recorded a pair where one
+  rename was enough. It now looks at what the branch itself adds. You get this by
+  upgrade step 2.
+- `registry_tool.py release` writes the new heading with the dash that the newest
+  released one has: `## [1.2.0] - 2026-12-23` in a file that follows Keep a
+  Changelog. It always wrote a long dash, and a script that looks for the older
+  form did not find the section. Without a released heading it stays as it was.
+- After a release the tool says when the version links at the end of the changelog
+  need your hand: it leaves them alone, and no check noticed that the new version
+  had none. The release checklist has the step too. You get this by upgrade steps 2
+  and 3.
+- On Codex, Cursor and GitHub Copilot the link gate finds a reviewer agent in `.cursor/agents/` or `.github/agents/`. A skill that hands its work to one failed `make lint` with "resolves to nothing". An existing install gets this with the entry for `registries.json` in upgrade step 4.
+- `make agent-feedback` in a shallow clone says that older commits were not read, and how to fetch them. It used to report fewer points and nothing else. You get this by upgrade step 2.
+- Where a kit cloned with `--depth 1` does not have the commit that an install records, `kit-status.sh` names the command that brings it. `git fetch --tags`, which it named, brings a released commit only.
+- A comma too many or too few in `registries.json` ended every gate, and the workspace-graph tool, with a Python traceback that did not name the file. The message now says `registries.json:<line>` and what is wrong. A file that a Windows editor saved with a byte-order mark is read. You get this by upgrade step 2.
+- `registry_tool.py adopt --registry changelog` moved the whole released history into the new `[Unreleased]` fragment when the version headings were not written as `## [1.2.0]`, and the next release would have published it again under its own number. Every version heading now ends the section: `## 1.2.0`, `# 1.2.0`, and the `### 1.2.1` some release tools write. A version that is underlined, bold or a `####` heading is named with the line to write in its place, and nothing is changed. The drift check reads the same headings. If your changelog went through this, restore `CHANGELOG.md` from the commit before the adoption, delete the `…-migrated-from-changelog.md` fragment and adopt again.
+- `registry_tool.py adopt --registry changelog` no longer leaves `CHANGELOG.md` empty when a heading under `[Unreleased]` is not one of the registry's categories (`### Bug Fixes`): it names the line and changes nothing.
+- It moves bullets that are indented (` * Add an export endpoint`). They were deleted, and the command reported success.
+- It refuses an `[Unreleased]` section that holds text and no bullets, which it used to drop without a word. It keeps an unindented second line and a code block with their bullet, leaves comments, rules and link definitions in the file, and finds `## [Unreleased](link)` and `## [Unreleased] - <date>`.
+- What stands in an HTML comment or a code block is no longer taken for a bullet, a heading or a knowledge-base entry. A hidden template under `[Unreleased]` was published with the next release. Where nobody closed the block, so that it goes on to the end of a later one, and the heading of a version or of an entry stands in it, `adopt` names the line and changes nothing. A block with no end in the whole file is read as text. In a knowledge base, a block above the first entry is only reported.
+- `adopt`, `generate` and `release` write a file back in the line endings it has. They end a line at a newline only; a released bullet with the invisible character U+2028 in it was cut in two.
+- `registry_tool.py adopt --registry debugging-kb` takes entries that are named by date (`## ISSUE-2026-11-14-flaky-login: …`) and keeps their names. It refused them and asked for a setting that did not fit. Where the entries and `registries.json` do not agree, it now names the setting that fits; where the entries have several forms, it says that they need one.
+- It names a chapter heading between the entries (`# Frontend`) and changes nothing. The heading had become text of the entry above it, and the chapter's entries were sorted away from it.
+- It keeps the line breaks and the blank lines of an entry as they were written.
+- Where a changelog or a knowledge base has lost the two marker lines around its generated part, `adopt` puts them back, unless other text stands right next to the entries. In a changelog it had written every entry into a second file, so that each one stood there twice, with every check green. An entry that a file under the fragment directory holds already, word for word, is named, with that file, and nothing is changed.
+- `registry_tool.py adopt` writes only after it has read everything. A refusal half-way left the fragments written so far, and the next try stopped at them with "already exists".
+- `adopt --registry debugging-kb` names an entry with no colon or dash between identifier and title (`## ISSUE-002 Queue stalls`), and one that is linked, bold or on another level (`## [ISSUE-002]: Queue stalls`). It was filed inside the entry above it, and its identifier was gone from the knowledge base. An en dash is read like the other dashes.
+- `adopt --registry debugging-kb` in a knowledge base that holds no entry yet names the two lines to add. It only said that there was nothing to adopt, and the drift gate went on failing.
+- A knowledge-base entry or changelog bullet that quoted `END GENERATED: <registry>`, in a write-up about the kit itself for example, made `make registry-drift` fail for good: the region ended at the quotation, and each `make registry-generate` added the rest of the entry once more. The tool now names the line and says how to write it. A changelog bullet that quotes the `BEGIN GENERATED` marker had the same effect and is named as well.
+- The installer warns when the target is a folder inside a larger git repository, such as a package of a monorepo. The gates look for `registries.json` at the top of the repository and GitHub reads workflows only there, so such an install had a green `make lint` that checked nothing.
+- The installer ends with an error at the first file it cannot write, and names the files it had created up to then. It used to go on, list the failed file as installed and end with exit status 0, which an agent reads as a complete install. A file it wrote only halfway is taken away again: a second run would have kept the half as yours. Where that happened to the block in your own `.gitattributes`, it says to take the block out. A `.gitattributes` of yours that is read-only stops the run before the first file.
+- A symbolic link whose target is missing counts as a file that is there. It is kept and reported, and nothing is written through it.
+- `make registry-ids` ended every failure with the advice to rename the fragment, also for one that nobody has filled in yet. It is the remedy for two entries with one identifier, and stands there only. You get this by upgrade step 2.
+- The installed `lint.yml`, the installer and the install instructions say that a CI run starts without your project's dependencies, and where to add the step that installs them. Without it `make lint` passed on your machine and failed on the first pull request, because it runs your tests.
+- The installer leaves `.github/workflows/lint.yml` out where another platform runs the project's CI, and names the file that gets a job for `make lint`. It used to install the workflow there, where nothing reads it, and the coverage gate called that coverage.
+- `check-ci-lint-coverage.sh` says that it reads GitHub's workflows only, and names a `.gitlab-ci.yml` or another platform's file it did not read. Beside such a file it skips where no push, pull request or merge queue starts a GitHub workflow: the kit's weekly workflows are no CI. You get this by upgrade step 2. If your CI is not GitHub's and `.github/workflows/lint.yml` is there, delete it, list it in `.starter-kit-declined`, and add the job.
+- On Claude Code a project can leave `CLAUDE.md` out, by listing it in `.starter-kit-declined`, and keep `AGENTS.md` as its one constitution: Claude Code reads that file where there is no `CLAUDE.md`. `make constitution` failed there with "CLAUDE.md cannot be read". You get this by upgrade step 2.
+- `.starter-kit-declined` holds for a file or a folder inside the `semver` and the `ai-engineering-workspace-audit` skill. The installer asked the list about the skill's folder only, and copied what was listed in it without a word.
+- `.starter-kit-declined` holds for `.gitattributes` and `registries.json` as well. The installer appended its block to the one, and wrote the other, although they were listed.
+- The installer no longer asks you to connect a gate that `.starter-kit-declined` keeps out. The line it gave ran a script that is not there, and `make lint` failed.
+- A project can go without a knowledge base: list its two paths in `.starter-kit-declined` and delete its registry from `registries.json`, as `make lint` now tells you. Up to 5.0.0 the shape gate failed there, and with the gate taken off the lint line the coverage gate did. You get this by upgrade step 2.
+- A code block under a bullet in a changelog fragment reaches `CHANGELOG.md` as it was written. Its blank lines and every line that opened with `<!--` were left out, and a line that opened with `###` was refused with advice about headings. The blank line between two paragraphs of a bullet, and what a bullet says behind a comment on the same line, arrive too. `registry_tool.py adopt` keeps the blank lines as well. After upgrade step 2, run `make registry-generate` once before `make lint`; step 6 now says so.
+- The `semver` skill says where its commands run: its script's path is relative to the skill's directory, and from the project's root the commands failed. You get this by upgrade step 2.
+- In a fresh install every file that starts with `#!` is executable, and none has a blank at the end of a line. Two of the usual pre-commit hooks stopped the commit of one. In an existing install a file you copy over keeps its mode: where such a hook stops you, `chmod +x` each file it names (`scripts/tests/test_*.py` and, on Claude Code, `.claude/skills/semver/scripts/semver_tool.py`).
+- The `registry-conflict-triage` skill no longer drops a released section of the
+  changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
+  starting point. The generator rebuilds its own region only, so a rebase over a
+  release, or a merge into the default branch, could lose the whole section with
+  every gate green. The skill now starts from the side that has every release,
+  shows how to tell, and compares the headings afterwards. It also says what to
+  do when the drift check names a line in a released section after a clean
+  merge. Only a changelog that `merge=union` does not cover can conflict like
+  this. You get this by copying the skill, upgrade step 2.
+- The header of `.registry-id-duplicate-allowlist` asks for a reason after each
+  pair, as the comments rule has said all along. An existing file is yours and
+  stays as it is.
+- The installer names installed files that the project's `.gitignore` hides, with the line that hides them. `*.d`, a usual line in C and C++ projects, hid `changelog.d/` and the knowledge base's fragments: entries stayed on one machine, and a fresh clone failed the drift gate.
+- A changelog, knowledge base or decision record that is not UTF-8 no longer ends the installer with a traceback and most of the kit installed. The gates and `adopt` name the file and the line, and how to convert it, also from the UTF-16 that Windows PowerShell 5 redirects into.
+- A decision record that opens with a byte-order mark is read. It failed with "fragment has no title".
+- Where the kit is installed for two tools, `kit-status.sh` says which copy of the rules it did not compare, and with which `--tool` you compare it. Before, the second copy could stay at an older release under the verdict "up to date".
+- A project that keeps its decisions the MADR way passes the kit's gates as it
+  is. Its records open with YAML front matter, and its template and an index
+  lie beside them; the installer declared the kit's default name for the whole
+  folder, and the first `make lint` failed on every file in it. Now the front
+  matter is skipped, `index.md` and MADR's template files are not read as
+  records, and a numbered record may carry any title in its name, capitals
+  included, and an underscore after the number (`0001_use_postgresql.md`). You
+  get this by copying the scripts, upgrade step 2. A folder that
+  an earlier version declared with the wrong names needs its entry in
+  `registries.json` corrected. `registry_tool.py init --force` does that too, but
+  it writes the whole file anew, without what you added to it.
+- One file without a number among numbered decision records no longer makes the
+  installer give up on the numbering of all the others. It names that file, and
+  the identifier gate reports it alone.
+- The installer asks of existing decision records only the sections that every
+  one of them has. It used to read a single record, and the gate then failed on
+  any other that lacked a section.
+- The documentation rule, the setup prompt and the README no longer call
+  `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
+  `NNNN-title-with-dashes.md`; the kit supports both.
+- The search in `starter-kit/README.md` for the markers that your tooling reads out of comments covers the project's source files. It read configuration files only, found nothing in a project full of `eslint-disable` comments, and the text called that a valid answer.
+- The kit promised that two branches with an entry each merge without a conflict.
+  That holds where git merges on a machine. GitHub decides without `merge=union`
+  whether a pull request can be merged, so there the second of two open pull
+  requests conflicts in `CHANGELOG.md` once the first is merged. No entry is lost.
+  The documents now say so, and the `registry-conflict-triage` skill has the way
+  out: merge the default branch into yours, run `make registry-generate`, push.
+- `registry_tool.py release` stops before it writes when the version has a section already (`## 1.2.1`, `### 1.2.1` or `## Version 1.2.1`), when `--version` is empty (a CI variable that was not set), or when `make registry-ids` rejects a fragment, one that still holds the template's placeholder for example. Each of these became a released section, and the fragments were deleted.
+- The kit's README said that Claude Code asks you before it edits a file under `.claude/`. That holds in its manual mode. In auto mode a second model decides.
+- The installation instructions, the setup prompt and the installer's next steps ask an agent to run each command before it writes it down. They now name the exception: a command that deploys, publishes, deletes data or changes a database is read, not run, and written down with `not run, ask first` beside it.
+- The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
+- In a project without any commit, `INSTALLING.md` has the agent make the default branch first. The work branch took its place, and the pull request had nothing to go into.
+- The setup prompt's Harmonize track no longer runs the registry tool before the step in which the installer brings it. What changes files that exist now stands after the approval.
+- The skill catalog, the guide, the setup prompt and the README no longer tell you to enable or copy skills for architecture review, architecture documentation, ticket execution and releases. The kit never had them. They are now listed as candidates to write or port, each with the time when it is due.
+- The `agent-coach` ends its run with its proposals, and the main conversation asks for the approval. Its instructions told it to ask you with `AskUserQuestion`, a tool Claude Code gives to no subagent. You get this by upgrade step 2.
+- The guide no longer calls `Read, Grep, Glob, Bash` read-only tools: `Bash` can change files. The reviewer template tells a reviewer not to, and says what to do where it must be impossible.
+- The constitution template no longer links `testing.md` and `security.md`, two files that no install has.
+- `check-ci-lint-coverage.sh` no longer takes help text for sub-targets (`lint: fmt vet ## Run all linters`), and reads prerequisites that go on after a backslash. It asked for CI steps named `##` and `\`, and did not see a sub-target on the second line. A variable on the line, `lint: $(CHECKS)`, is read as the targets it stands for. An allowlist entry that named the variable or the `\` still exempts what stood behind it.
+- The gate says what it does not judge, as a `NOTE` that fails nothing: a target on a further `lint:` line that no workflow runs, also where the first line names none, and a `.ci-lint-coverage-allowlist` it cannot compare because the checkout has no `origin/HEAD` and no `origin/main`.
+- Both opt-in weekly workflows use the network, not only the check for a newer
+  kit. The installer's question, `INSTALLING.md`, the setup prompt and the README
+  now say so, and that with a secret set the feedback digest lets a Claude model
+  read the repository's files.
+- Installing by hand from the README's table left out `registries.json`. `make
+  lint` was green and three of its five gates had checked nothing. The table now
+  names the command that writes the file, and the five test suites to leave out.
+- The guide told you three times to copy the kit into your repository. Such an
+  install records no version, so no upgrade check can read it. It now says to
+  clone the kit outside the project, like every other document.
+- The guide's path for an existing project began with a `CLAUDE.md` at which the
+  installer then stopped.
+- Where `core.fileMode` is false, usual on Windows, the installer gives the `git add --chmod=+x` command for the scripts it installed. Committed without it, `make lint` failed in CI with "Permission denied".
+- `docs/explainers/self-improving-agents.html` starts in German or English, by
+  the browser's language, and no longer in German for everyone. Its labels say
+  what is in the kit, what is opt-in and what is deferred, instead of what was
+  new when the page was written.
+- The kit's README says where Claude Code has to be started for the workspace-graph hook to run: in the repository's root. A session started in a subfolder does not read the root's `.claude/settings.json`.
+- A first install now also stops where the project's own instructions, skills or reviewers are in `.claude/CLAUDE.md`, `.claude/AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `.cursor/skills`, `.cursor/agents`, `.cursor/commands`, `.github/skills`, `.github/agents`, `.github/prompts`, `.codex/skills` or `.codex/agents`. Before, it installed beside them without a word. A repository that has the kit is never stopped, so no upgrade is affected.
+- With `--tool claude --alongside-existing`, a project that keeps its constitution in `.claude/CLAUDE.md` no longer gets a second one at the root, which Claude Code would load beside it. `make constitution` reads the file where it is. You get the check by upgrade step 2.
+- On a machine without Python 3.9 the installer stops before it writes anything. It used to stop in the middle, with most of the kit installed, and the next run then left out every first-install step and the version record.
+- On a machine without `make`, Git Bash on Windows for one, the installer says that its steps need it. The first of them ended in "command not found".
+- No refusal prints a command with `claude|agents|cursor|copilot` in it any more. Pasted into a shell, that is a pipe, and it installed for the first name into the directory the shell was in.
+- The installer refuses to install into `starter-kit/` itself. Run from inside it, `./bootstrap.sh --tool claude` put a constitution and the gates among the templates.
+- The commands that the installer and `kit-status.sh` print quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
+- The commands that `kit-status.sh` prints name the project they are about. Pasted in another folder, they stopped or spoke of that folder.
+- A command that repeats the run has every option of it, `--with-meta` and `--source-paths` included. It named the tool and the target only.
+- Ruff, Black, isort, Flake8, mypy and pyright leave the kit's Python files alone. With their default settings they used to fail in a project that had passed before the install.
+- The `rule-load-check` skill finds a test file for a pattern without a slash, such as `*.md`, for one with a leading slash, and for one with braces. It used to find none and reported the rule as impossible to test. You get this by upgrade step 2.
+- The skill no longer says that nothing else reports which rules are loaded. Claude Code does, through the hook event `InstructionsLoaded` and in `/context all`.
+- Where a bullet stands in the newest release and in a fragment as well, `make registry-drift` names the fragment and every line to delete. "Delete this line" left the rest of a wrapped bullet in the released section.
+- The same message now says what to do when the release did ship a change in the same words, "Dependencies updated." for example: leave the section and reword the new bullet. The old advice removed a true line from the release.
+- The rules no longer contradict themselves. A TODO needs a tracking id, and the
+  audience check no longer sends that id away. A changelog counts as a shared
+  registry although its entries carry no number, and the guide, the setup prompt
+  and the tool say so too. The checklist in
+  `working-principles` has no question left where "no" is the good answer, and
+  says where a plan goes when there is no tracker. Of a ticket's comments, the
+  newest by its reporter or a maintainer counts, not any comment that sounds
+  authoritative.
+- The `shared-registries` rule promised two things that were not there:
+  a display number in the generated index, and `merge=union` for AsciiDoc files.
+- Commands in the rules and in the `registry-entry` skill that could not be typed
+  as written now start through `scripts/python.sh` or a make target.
+- The kit's scripts keep LF line endings in a checkout made with `core.autocrlf=true`, where bash started none of them (`env: 'bash\r': No such file or directory`). So does a check or a SessionStart hook made from the kit's templates. An existing install adds the five lines of the kit's `gitattributes.template` that end in `eol=lf` to its `.gitattributes` (upgrade step 4).
+- `upgrade-rules.sh` started from such a checkout of the kit no longer lists every rule as different, also right after it replaced them.
+- `check-kb-shape.sh` reads a knowledge base that the checkout gave CRLF line endings. It refused an entry with a `Related:` line there (`invalid Related token`), and told the reader to mend an entry that was right. You get this by upgrade step 2.
+- `make kb-shape` no longer takes a `## ` or `**Related:**` line inside a code block for part of an entry, nor a heading of your own above or below the generated region, "How to use this file" for example. A malformed heading among the entries fails as before.
+- A sample entry in your own text around the generated region, in a code block or an HTML comment, is no entry to `make kb-shape` either. `adopt` leaves such a sample where it is. Up to 5.0.0 it moved the sample, with the line that closes the block, into a file of its own, and the check asked for its missing fields. If yours was moved, put the text of that file back where it stood and delete the file.
+- On the Bash of macOS (3.2) the check stopped with `toks[@]: unbound variable` at an entry whose `**Related:**` line was still empty.
+- The suites the kit installs (`make registry-test`; up to 5.0.0 `make lint` ran them too) pass whatever the developer's own git configuration says. `merge.conflictStyle = zdiff3` or `diff3` made the merge suite report a "SILENT corruption" that was none, `core.autocrlf = true` failed one of its controls, and a global `core.hooksPath` could refuse the commits the suites make.
+- The skill template and the agent template say where Claude Code, Codex, Cursor and GitHub Copilot load the finished file from. Saved anywhere else it is loaded by nothing, and no message says so. To refresh the templates see upgrade step 2.
+- The workspace audit looks for the instruction files, rules, skills, subagents and hooks of all four tools; it knew Claude Code's places only. It takes its mode from what you asked for. On the other tools the placeholder it read it from was never filled in, and it always ran the short mode.
+- The upgrade steps give the command that copies the reference files in `docs/rule-reference/`. Step 3 only listed the ones that differ, and the last step then refused to record the new kit, because these files were still the older kit's.
+- `--with-coach-schedule` brings the coach's file, `.claude/agents/agent-coach.md`, on Claude Code. Without `--with-meta` it was missing, and the job skipped the coach's proposals whatever secret you had set. On the other tools the job posts the digest alone, and the installer and the documents now say so. The workflow's header says when the coach's action refuses a scheduled run: after a bot committed the file.
+- GitHub Copilot CLI runs the hooks in `.claude/settings.json` too, and there the hook never said anything: Copilot names the edited file in another field and reads the answer from another one. It now reads the edits of Copilot and of OpenAI Codex, a patch that touches several files included, and answers in the form each of them passes on to the model.
+- The hook no longer takes a directory for the project because a `.git` file in it says so. An unpacked archive could carry such a file, and the archive's own `scripts/graph_tool.py` then ran after an edit in it. The hook now also asks `git worktree list`.
+- A broken typed link in a file with a space in its name holds the turn like any other. Until now the turn ended without a word, and only `make lint` reported it.
+- What the hook quotes from a file is short: at most 120 characters of a token and 40 lines. A single line of a Markdown file could put 20,000 characters into the agent's context. The message also says that the quoted text comes from the file and not from the user.
+- The hook does not follow a symbolic link in the place of its directory in the temporary directory. On a machine where that directory is shared, such a link made it delete files older than two days somewhere else.
+- A hook that is registered while its file is missing — declined in `.starter-kit-declined`, or deleted — no longer hands an error to the model after every edit. New installs register the two commands with `|| true` at the end. The installer does not change your `.claude/settings.json`: add it there yourself if you want it. You get the other repairs by copying the hook and the scripts, upgrade step 2.
+- An entry typed by hand into the generated part of `CHANGELOG.md` or of the knowledge base is no longer lost without a word. `make registry-drift` gave one advice for every difference, "regenerate", and regenerating deletes such an entry. It now names each line that is in no fragment, with its line number, and says how to keep it. `make registry-generate` prints the lines it deletes, and `registry_tool.py release` stops before it drops one.
+- `make registry-drift` names lines it could not see before: a bullet that starts with `*` or `+`, and plain text in the generated part. They are a `NOTE`, and the gate still passes.
+- For a file without the generated region the gate names `registry_tool.py adopt` first. Its old advice, to put the two marker lines "where the entries belong", deleted the entries when they were put around them.
+- The kit's `.gitattributes` gives `merge=union` to the `CHANGELOG.md` at the root and to no other. Git also merged the changelog of a package that way: where two releases had conflicted, it now wrote the entries of one under the heading of the other, and no gate reads that file. An existing install puts a slash in front of `CHANGELOG.md` in its `.gitattributes` (upgrade step 4). A changelog in another folder that `registries.json` declares gets a line of its own.
+- The documentation rule's reference, `starter-kit/README.md`, the `rule-load-check` skill and the installer's closing text now say when a rule with a `paths:` header loads on Claude Code, and when the workspace-graph hook speaks: when the agent uses the tool's own Read, Edit or Write, or `cat` or `head` on a single file (for the hook: Edit or Write only). A file changed through the shell, with `sed -i` for instance, brings neither. The rule's line in the constitution is what the agent has then. Nothing in how the rules load has changed.
+- The installer no longer advises Cursor users to move the kit's rules to `.cursor/rules/*.mdc`. The installer, `upgrade-rules.sh` and `kit-status.sh` look for them only in `docs/agent-rules/`: after a move the next upgrade found none of them, and a re-run wrote a second copy of each.
+- The guide's tool table says where the installer puts the kit's rules, where a rule of your own is loaded by path, and where Codex, Cursor and GitHub Copilot keep subagents and hooks. It named directories the installer never writes to, and called subagents and hooks things only Claude Code has.
+- The guide says which places the typed-link tool knows by itself and which ones the installer writes into `registries.json`. Its example for a place of your own left out `.claude/skills/`, and whoever copied it lost the kit's skills from the graph.
+- The README, the guide, the audit skill and two comments no longer say that Codex, Cursor or GitHub Copilot reads a rule because the constitution links to it. Claude Code is the only one that loads the kit's rules. On the others the agent has a rule after it opened the file, and the constitution says before which work to do that.
+- `make agent-feedback` reads an `Agent-Feedback:` point to the end of its paragraph. Commit messages are wrapped at about 72 columns, and the report kept the first line only: what went wrong, without the why. A list item, a quote, a heading, a table, a code block, a trailer such as `Co-authored-by:` or `BREAKING CHANGE:`, a line like `Fixes #12` and the one that `git cherry-pick -x` adds are not taken into the point.
 
 <!-- category: Security -->
+### Security
+
+- The `ai-engineering-workspace-audit` skill no longer has the line `allowed-tools: … Bash, Edit, Write`. On Claude Code that line lets every shell command run without a question until the turn ends, `rm -rf` and `git push --force` included, and the audit had it in its read-only `quick` mode too. Without the line your own permission settings decide. You get this with upgrade step 2. If you made commands from the kit's old command template, delete the line there as well.
+- The lint workflow limits its token to reading the repository. The job runs the code of the pull request, and without that limit its token has the rights your repository or organization sets as the default, which can include write access. The installer does not change a `.github/workflows/lint.yml` you already have: add `permissions:` with `contents: read` below its `on:` block, as in `starter-kit/ci/lint.yml.template`. If you added steps that write, a comment on the pull request for instance, give them the one right they need.
+- The weekly workflow that `--with-coach-schedule` installs promises that it can read code and write to issues, and nothing else. Its coach step could do more: it signed in as the Claude GitHub App, which can push, and the coach could write any file and read files outside the checkout. The step now uses the job's own token, and the coach may write one file, `coach-proposals.md`. The workflow no longer needs the Claude GitHub App. **If you have this workflow, your copy stays as it is until you change it.** Three edits in `.github/workflows/agent-feedback.yml`: delete the line `id-token: write`; add `github_token: ${{ github.token }}` under `with:` in the step "Coach proposals"; under `claude_args: |` put the two lines `--permission-mode dontAsk` and `--allowedTools "Edit(/coach-proposals.md)"` in place of the old one. ADR-0033 has the reasons.
+- The setup prompt, the guide (§ 4.3) and the `agent-coach` now say whose review comments may become a rule: only those of the project's own people. Anyone can comment on a public repository, and a rule instructs every later session. The feedback lines already had this limit.
+- The guide (§ 3.2) says how to keep a change to the agent's instructions from being merged unread where several people can merge: a `CODEOWNERS` file, and branch protection that requires a review from code owners.
 
 <!-- END GENERATED: changelog -->
 

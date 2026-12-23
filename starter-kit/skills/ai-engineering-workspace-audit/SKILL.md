@@ -14,7 +14,6 @@ description: >
   approval-gated, lossless-first consolidation). Scope is the AI/agent
   configuration only — not application-code audits, security audits, or general
   refactoring. Never deletes learned knowledge without written justification.
-allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
 # AI Engineering Workspace Audit
@@ -32,9 +31,9 @@ preserve before optimizing.
 
 ## Mode selection
 
-Requested mode: `$ARGUMENTS`. If empty or unrecognized, run `quick` — it is
-read-only and cheap, so it is always a safe default. Choose `full` only when
-the user explicitly asked for it or clearly wants a complete
+Take the mode the user named. If they named none, or neither of these two, run
+`quick` — it is read-only and cheap, so it is always a safe default. Choose
+`full` only when the user explicitly asked for it or clearly wants a complete
 audit/consolidation.
 
 | Mode    | Phases                   | Writes                    | Typical cadence                                |
@@ -44,12 +43,21 @@ audit/consolidation.
 
 ## Phase 0 — Inventory
 
-1. Detect every agentic configuration artifact in this repo, adapting to the
-   actual layout and tooling: constitution and always-loaded memory (e.g.
-   `CLAUDE.md`, `CLAUDE.local.md`, auto-memory files), rules (`.claude/rules/*`),
-   skills (`.claude/skills/*`), subagents (`.claude/agents/*`), commands
-   (`.claude/commands/*`), hooks and settings (`.claude/settings*.json`),
-   progress/memory docs.
+1. Detect every agentic configuration artifact in this repo. Each tool has its
+   own places, and a repo can hold the files of several tools, so look in all
+   of them:
+   - constitution and always-loaded memory: `CLAUDE.md`, `CLAUDE.local.md`,
+     `AGENTS.md`, `.github/copilot-instructions.md`, auto-memory files
+   - rules: `.claude/rules/`, `docs/agent-rules/`, `.cursor/rules/`,
+     `.grok/rules/`, `.github/instructions/`
+   - skills: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`,
+     `.grok/skills/`, `.github/skills/`
+   - subagents: `.claude/agents/`, `.codex/agents/`, `.cursor/agents/`,
+     `.grok/agents/`, `.github/agents/`
+   - commands: `.claude/commands/`
+   - hooks and settings: `.claude/settings*.json`, `.codex/hooks.json`,
+     `.cursor/hooks.json`, `.grok/hooks/`, `.github/hooks/`
+   - progress and memory docs
 2. Record for each file: purpose, load class (defined in Phase 1), approximate
    size (lines / estimated tokens), and its apparent rationale.
 3. Build the knowledge ledger: every project-specific learning, decision,
@@ -70,6 +78,13 @@ audit/consolidation.
    rules a script enforces and an agent reviews, and
    `make graph-impact NODE=<token>` what cites any one artifact. It sees typed
    links only — prose mentions still need the reading in step 1.
+7. Let the tool check its own files where it can. The result is input for
+   Phase 1, not the verdict. Claude Code: `claude plugin validate
+   .claude/skills`, then the same for `.claude/agents` and
+   `.claude/commands`, names a header it cannot read; the user can also run
+   `/doctor prompt-audit`, which reports instructions that are outdated,
+   that contradict each other or that point at files which are gone. Copilot
+   CLI: `copilot skill list` ends with the skills it failed to load.
 
 ## Phase 1 — Assessment
 
@@ -95,9 +110,10 @@ a skill only when it triggers:
   richer.
 
 Which class a rule file falls in depends on the tool. Claude Code loads every
-file in `.claude/rules/` that has no `paths:` front matter into every session;
-a tool that loads only its constitution reads a rule file when the constitution
-links to it. Say which you assumed.
+file in `.claude/rules/` that has no `paths:` front matter into every session.
+The other tools load nothing from `docs/agent-rules/`: an agent has such a rule
+only after it opened the file, so check that the constitution says before which
+work to open it. Say which tool you assumed.
 
 Treat files over their class budget as candidates for the Phase 3 remediation
 ladder, not for summarization — summarizing first is exactly how context and

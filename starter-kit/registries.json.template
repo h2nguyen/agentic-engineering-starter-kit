@@ -1,7 +1,7 @@
 {
   "_readme": [
     "Declares this repository's shared append-only registries — the files many",
-    "pull requests append to at a fixed anchor under an allocated identifier.",
+    "pull requests append to at a fixed anchor.",
     "Each one is authored as fragments (one file per entry) and assembled by",
     "scripts/registry_tool.py. Copy to the repository root as registries.json,",
     "then delete the registries you do not have and add the ones you do.",
@@ -18,7 +18,11 @@
     "                     the exact digit count you use; a variant width is",
     "                     rejected before uniqueness is ever tested.",
     "",
-    "Set the scheme once at the top level, or override it per registry."
+    "Set the scheme once at the top level, or override it per registry.",
+    "",
+    "assemble   'at-release'  The changelog's entries wait in their files until",
+    "                     a release writes them into it, so no two pull requests",
+    "                     change it. Without the field it holds them at any time."
   ],
 
   "id_scheme": "slug",
@@ -47,6 +51,7 @@
       "kind": "changelog",
       "fragments": "changelog.d",
       "output": "CHANGELOG.md",
+      "assemble": "at-release",
       "categories": ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
     },
     {

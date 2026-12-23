@@ -44,7 +44,7 @@ scripts/eval-run.sh --cwd /abs/dir --log /abs/log -- <command>   # run one comma
 
 | Rule | Detail |
 |---|---|
-| **Git** | Never commit to `main`. Branch prefixes: `feat/`, `fix/`, `docs/`, `chore/` |
+| **Git** | Never commit to `main`. Branch prefixes: `feat/`, `fix/`, `docs/`, `chore/`, and `release/` for a release |
 | **Test first** | A failing case in the acceptance suite before the change, with a control case where it closes a defect |
 | **The installer** | On a first install, stops before writing at a workspace the target already has, until `--alongside-existing` (ADR-0025); never overwrites a file — `.starter-kit-version` included, which only a first install and `kit-status.sh --record` write (ADR-0024); safe to re-run; leaves out what the target's `.starter-kit-declined` lists; every artifact lands for all four tools, or the installer says why not |
 | **Dependencies** | Bash and the Python standard library. No packages, no network. Anything the kit runs, and any command it writes down for someone to type, starts Python through `scripts/python.sh`, never as `python3 …` |
@@ -53,7 +53,7 @@ scripts/eval-run.sh --cwd /abs/dir --log /abs/log -- <command>   # run one comma
 | **Links** | `Related:`, `Enforces:` and `Hands off to:` lines name artifacts that exist. Run `make graph-impact` before a rename |
 | **Changelog** | A fragment per change via `registry_tool.py new --registry changelog`; never edit `CHANGELOG.md` by hand |
 | **Decisions** | A decision record via `registry_tool.py new --registry adr`. An accepted record's decision is not edited; a new record supersedes it |
-| **Rule files** | 250 lines at most; worked examples go to `starter-kit/rules/reference/` |
+| **Rule files** | 250 lines at most, and 700 for all of them with the constitution; reasoning at length and worked examples go to `starter-kit/rules/reference/` |
 | **Nothing speculative** | An artifact ships on day 1 only when waiting for a signal means waiting for one that never comes, and a decision record says so |
 
 ### The kit's rules apply here
@@ -75,7 +75,7 @@ A rule names paths as an installed project has them. Here they are:
 | A rule or skill says | In this repository |
 |---|---|
 | `./scripts/python.sh scripts/<tool>.py …` | `starter-kit/scripts/python.sh starter-kit/scripts/<tool>.py …` — the make targets are the same here: `make registry-generate`, `make graph-impact NODE=…`, `make agent-feedback` |
-| `docs/agent-templates/<template>` | `starter-kit/rules/_rule-template.md`, `starter-kit/skills/_template/SKILL.md`, `starter-kit/agents/_agent-template.md`, `starter-kit/commands/_command-template.md`, `starter-kit/scripts/check-convention.sh.template` |
+| `docs/agent-templates/<template>` | `starter-kit/rules/_rule-template.md`, `starter-kit/skills/_template/SKILL.md`, `starter-kit/agents/_agent-template.md`, `starter-kit/scripts/check-convention.sh.template` |
 | `docs/rule-reference/` | `starter-kit/rules/reference/` |
 | `.claude/rules/<rule>.md`, `.claude/skills/<skill>/` | The same path, which is a link: edit the kit's file under `starter-kit/` |
 | The debugging knowledge base | None here; a registry is declared when it exists |

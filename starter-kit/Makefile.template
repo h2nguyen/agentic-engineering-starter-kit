@@ -13,8 +13,14 @@ include registry.mk
 
 .PHONY: lint test
 
-## lint — everything CI runs. Add every new check here, and nowhere else.
+## lint — everything CI runs: the kit's gates and this project's checks. Give your
+## linter, your format check and your type check a target each and name them here.
+## Every new check goes here too, and nowhere else.
 lint: registry-drift registry-ids kb-shape graph-links ci-lint-coverage test
 
-## test — the registry layer's suites; add your project's own after them.
-test: registry-test
+## test — this project's own tests. Replace the two lines under it with the
+## command that runs them all: npm test, pytest, go test ./... Until then
+## `make test` fails, because it tested nothing, and `make lint` says so.
+test:
+	@echo "NOTE: none of this project's own tests ran. Put the command that runs them into the Makefile, under 'test:'."
+	@$(if $(filter test,$(MAKECMDGOALS)),exit 1)

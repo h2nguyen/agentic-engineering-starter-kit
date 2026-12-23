@@ -13,9 +13,8 @@ description: >
   (`check-graph-links.sh`, "resolves to nothing"). Also use it BEFORE
   renaming, moving, deleting or splitting any workspace artifact, even if the
   user did not ask for an impact check. Do NOT use it for dependencies between
-  source files or packages — it reads the workspace's own artifacts, not the
-  codebase — or for writing a knowledge-base entry or decision record (that
-  is registry-entry).
+  source files or packages, or for writing a knowledge-base entry or decision
+  record (that is registry-entry).
 ---
 
 # Workspace Graph
@@ -87,8 +86,8 @@ For a rename, a move, a delete, a split or a rewrite:
   retired does the pair go in `.graph-link-allowlist`, as
   `<citing file> <token>  # reason`. No other kind of file qualifies, and an
   entry without a reason is rejected.
-- **"This repository has no SKILL artifacts"** (or AGENT, COMMAND), on a tool
-  without native skills. Declare where the playbooks live in
+- **"This repository has no SKILL artifacts"** (or AGENT, COMMAND), and it
+  does have them, somewhere the tool does not look by default. Declare where in
   `registries.json` — `"graph": {"nodes": {"SKILL": ["<glob>"]}}` — instead
   of dropping the link.
 - **Coverage lists a rule with no script.** Not a defect and not a task: a

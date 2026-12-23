@@ -43,6 +43,7 @@ scaffold() {
   git -C "$repo" config user.email "test@example.invalid"
   git -C "$repo" config user.name  "graph-acceptance-test"
   git -C "$repo" config commit.gpgsign false
+  git -C "$repo" config core.hooksPath .git/hooks   # not the developer's own hooks
   mkdir -p "$repo/scripts" "$repo/$rules" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d" \
            "$repo/docs/adr" "$repo/changelog.d"
   for f in python.sh registry_tool.py graph_tool.py check-kb-shape.sh check-registry-drift.sh \
@@ -93,7 +94,7 @@ EOF
 # Enforces: RULE:testing § The Rule — every module has a test file.
 echo "OK: tests present"
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   git -C "$repo" add -A && git -C "$repo" commit -q -m "seed"
 }
 
@@ -116,7 +117,7 @@ write_entry() {
 
 **Related:** $3
 EOF
-  ( cd "$1" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$1" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
 }
 
 older_gates() { # the three gates that predate this one
@@ -308,6 +309,201 @@ EOF
   ok "an allowlist entry for a link that resolves again is reported as stale"
 }
 
+# ---------------------------------------------------------------------------
+# The shape gate reads the assembled knowledge base: entries, and not what only
+# looks like one.
+# ---------------------------------------------------------------------------
+shape_gate() { ( cd "$1" && ./scripts/check-kb-shape.sh 2>&1 ); }
+
+contract_shape_gate_reads_entries() {
+  local repo="$WORK/shape" out entry
+  scaffold "$repo" .claude/rules
+  entry="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-14-flaky-fixture.md"
+
+  write_entry "$repo" flaky-fixture ""
+  out="$(shape_gate "$repo")" && ok "a Related line with nothing on it is nothing, in any bash" \
+    || { bad "an empty Related line failed the shape gate"; show "$out"; }
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # Two shapes that open no block, or close one, in another way: three backticks
+  # around words in one line, and a block that opens on a list item's own line.
+  # shellcheck disable=SC2016
+  sed 's/^\*\*Symptom:\*\*.*/**Symptom:** the log says\
+```npm ERR! code ELIFECYCLE```\
+\
+1. ```bash\
+   npm test\
+   ```\
+/' "$entry" > "$repo/entry.new" && mv "$repo/entry.new" "$entry"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  grep -q 'ELIFECYCLE' "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md" || bad "control: the sample did not reach the knowledge base"
+  out="$(shape_gate "$repo")" && ok "backticks around words in one line, and a block that opens in a list, hide no field" \
+    || { bad "a code sample in the Symptom hides the fields below it"; show "$out"; }
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # A '## ' line in a sample, a longer fence around a shorter one, tildes.
+  # shellcheck disable=SC2016
+  printf '\n```markdown\n## Heading in the sample\n\n**Related:** the token goes here\n```\n\n````text\n```\n## Another\n````\n\n~~~\n## Third\n~~~\n' >> "$entry"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && ok "in an entry's code block a '## ' line is no entry heading, and a Related line no list of tokens" \
+    || { bad "a '## ' or a Related line in an entry's code block failed the shape gate"; show "$out"; }
+
+  { printf '# Debugging Knowledge Base\n\n## How to use this file\n\nSearch it first.\n'
+    sed 1d "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")" && ok "the project's own section above the entries is left alone" \
+    || { bad "the project's own section above the entries failed the shape gate"; show "$out"; }
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  out="$(shape_gate "$repo")"
+  case "$out" in *NOTE:*) bad "an entry inside the region was called outside"; show "$out" ;; *) ok "control: an entry inside the region raises no note" ;; esac
+  { cat "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+    printf '\n'; sed 's/^# .*/## ISSUE-2026-11-20-by-hand: Added at the end of the file/' "$entry"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")"
+  case "$out" in
+    *"NOTE: docs/DEBUGGING-KNOWLEDGE-BASE.md:"*"outside the generated region"*) ok "an entry written by hand at the end of the file is noted, with its line" ;;
+    *) bad "an entry written by hand at the end of the file goes unnoticed"; show "$out" ;;
+  esac
+
+  # shellcheck disable=SC2016
+  { printf '# Debugging Knowledge Base\n\nSearch it with ```grep -rn```, like this:\n\n```grep -rn ELIFECYCLE docs/```\n'
+    sed 1d "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  printf '\n## Not an entry\n' >> "$entry"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && { bad "a malformed heading among the entries passed"; show "$out"; } \
+    || ok "control: a malformed heading among the entries still fails"
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # shellcheck disable=SC2016
+  printf '\n```\nnever closed\n' >> "$entry"
+  printf '# Later one\n\n**Symptom:** only this field.\n' > "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-15-later.md"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && { bad "an entry below an unclosed code block was not checked"; show "$out"; } \
+    || ok "control: an entry below a code block that is never closed is still checked"
+}
+
+# A block read too long hides what stands below it: here a broken Related line and
+# a heading that is no entry, each in plain sight.
+contract_shape_gate_ends_a_block_where_it_ends() {
+  local repo="$WORK/blocks" kb entry out
+  scaffold "$repo" .claude/rules
+  kb="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; entry="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-14-flaky-fixture.md"
+  hides() { # $1 = what the case is; $2 = the Symptom's lines
+    write_entry "$repo" flaky-fixture "not a token"
+    awk -v s="$2" '/^\*\*Symptom:/ { print "**Symptom:** the log says\n" s "\n"; next } { print }' "$entry" > "$repo/entry.new"
+    mv "$repo/entry.new" "$entry"
+    ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+    out="$(shape_gate "$repo")" && { bad "$1 hides the broken Related line below it"; show "$out"; } || ok "$1 hides nothing below it"
+  }
+  # shellcheck disable=SC2016
+  hides "a line that begins and ends with backticks" '```npm ERR! code ELIFECYCLE```'
+  # shellcheck disable=SC2016
+  hides "a block with a line such as \`\`\`bash in it" '```text\none\n```bash\ntwo\n```'
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # shellcheck disable=SC2016
+  { printf '# Debugging Knowledge Base\n\n```\nnever closed\n\n'; sed 1d "$kb" | awk '{ print } /BEGIN GENERATED: / { print "\n## Not an entry" }'; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$kb"
+  out="$(shape_gate "$repo")" && { bad "a block never closed in the introduction hides a heading in the region"; show "$out"; } \
+    || ok "a block never closed in the introduction hides nothing in the region"
+}
+
+# A knowledge base often shows its own format above the entries. `adopt` leaves
+# such a sample where it is, and this gate then asked for the sample's fields.
+contract_shape_gate_leaves_samples_alone() {
+  local repo="$WORK/sample" kb out
+  scaffold "$repo" .claude/rules
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  kb="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  # shellcheck disable=SC2016
+  { printf '# Debugging Knowledge Base\n\nWrite an entry like this:\n\n```markdown\n## ISSUE-000: Title\n\n**Symptom:** What you saw.\n```\n\n'
+    printf '<!--\n## ISSUE-001: Another\n\n**Related:** the rule it led to\n-->\n'
+    printf '1. Or this:\n\t<!--\n## ISSUE-002: A third\n-->\n'
+    sed 1d "$kb"; } > "$repo/kb.new"; mv "$repo/kb.new" "$kb"
+  out="$(shape_gate "$repo")" && [[ "$out" != *NOTE:* ]] \
+    && ok "a sample entry above the region, in a code block or a comment, is no entry" \
+    || { bad "a sample entry above the region is checked like an entry"; show "$out"; }
+  printf '\n## ISSUE-2026-11-20-by-hand: Typed below the region\n\n**Symptom:** only this field.\n' >> "$kb"
+  out="$(shape_gate "$repo")" && { bad "an entry typed outside the region passed without its fields"; show "$out"; } \
+    || ok "control: an entry typed outside the region still needs its fields"
+}
+
+# The other gates read a file with a byte-order mark, and name a slip in it.
+# This one ended with a bare "Error 1" in both cases.
+contract_shape_gate_reads_registries_json() {
+  local repo="$WORK/config" out
+  scaffold "$repo" .claude/rules
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  { printf '\357\273\277'; cat "$repo/registries.json"; } > "$repo/r.new"; mv "$repo/r.new" "$repo/registries.json"
+  out="$(shape_gate "$repo")" && ok "a registries.json with a byte-order mark is read" \
+    || { bad "a byte-order mark in registries.json stopped the shape gate"; show "$out"; }
+  echo ',' >> "$repo/registries.json"
+  out="$(shape_gate "$repo")" && { bad "a registries.json that is not JSON passed"; show "$out"; } \
+    || { case "$out" in *"FAIL: registries.json"*) ok "one that is not JSON fails, and is named" ;; *) bad "the shape gate fails and does not say why: '$out'" ;; esac; }
+}
+
+# The README says: to go without a file, delete it. Lint asked for this one again at each step.
+contract_shape_gate_without_a_knowledge_base() {
+  local repo="$WORK/no-kb" out
+  scaffold "$repo" .claude/rules
+  rm "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")" && { bad "a declared knowledge base is not there, and the gate passed"; show "$out"; } \
+    || ok "control: a declared knowledge base that is not there fails"
+  printf '{"registries": []}\n' > "$repo/registries.json"
+  out="$(shape_gate "$repo")" && [[ "$out" == "SKIP: registries.json declares no knowledge base"* ]] \
+    && ok "with none declared and none there, the gate says that it has nothing to check" \
+    || { bad "a project without a knowledge base fails the gate"; show "$out"; }
+  ( cd "$repo" && ./scripts/check-kb-shape.sh docs/other.md >/dev/null 2>&1 ) && bad "a file named on the command line is not there, and the gate passed" \
+    || ok "control: a file named on the command line has to be there"
+  printf '# KB\n\n## ISSUE-1: Too short\n' > "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  shape_gate "$repo" >/dev/null && bad "a knowledge base that nobody declared is no longer checked" \
+    || ok "control: a knowledge base that is there is checked, declared or not"
+  rm "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md" "$repo/registries.json"
+  shape_gate "$repo" >/dev/null && bad "without a registries.json, a missing knowledge base passed" \
+    || ok "control: without a registries.json the file at the default path has to be there"
+}
+
+# Two numbered entries that both landed are cited by one number. Rule, skill and
+# registry gate say: record the pair. The shape gate has to know it as well.
+contract_shape_gate_knows_recorded_pairs() {
+  local repo="$WORK/pair" kb out
+  scaffold "$repo" .claude/rules
+  kb="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d"
+  sed 's/"name": "debugging-kb",/"name": "debugging-kb", "id_scheme": "numeric",/' "$repo/registries.json" > "$repo/r.new"
+  mv "$repo/r.new" "$repo/registries.json"
+  write_entry "$repo" one "RULE:testing"
+  mv "$kb/2026-11-14-one.md" "$kb/001-one.md"
+  sed 's/^# .*/# Entry two/' "$kb/001-one.md" > "$kb/001-two.md"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+
+  out="$(shape_gate "$repo")" && { bad "two entries with one number passed, and nobody recorded them"; show "$out"; } \
+    || ok "control: two entries with one number fail while nobody has recorded them"
+  case "$out" in
+    *".registry-id-duplicate-allowlist"*) ok "the message says what to do where both have landed" ;;
+    *) bad "the message forbids the only change left, where both have landed"; show "$out" ;;
+  esac
+
+  printf '# Sanctioned pairs\n\n%s %s  # both cited in released code\n' \
+    docs/DEBUGGING-KNOWLEDGE-BASE.d/001-one.md docs/DEBUGGING-KNOWLEDGE-BASE.d/001-two.md \
+    > "$repo/.registry-id-duplicate-allowlist"
+  out="$( cd "$repo" && ./scripts/check-registry-ids.sh 2>&1 )" && ok "control: the registry gate accepts the recorded pair" \
+    || { bad "the registry gate rejected a recorded pair"; show "$out"; }
+  out="$(shape_gate "$repo")" && ok "a recorded pair passes the shape gate too" \
+    || { bad "the shape gate rejects a pair the registry gate accepts"; show "$out"; }
+
+  { cat "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+    printf '\n'; sed 's/^# .*/## ISSUE-001: A third one, typed by hand/' "$kb/001-one.md"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")" && { bad "a third entry joined a recorded pair, and the shape gate passed it"; show "$out"; } \
+    || ok "control: a third entry with the number of a recorded pair fails"
+
+  sed 's/^# .*/# Entry three/' "$kb/001-one.md" > "$kb/001-three.md"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && { bad "a third fragment joined a recorded pair, and the shape gate passed it"; show "$out"; } \
+    || ok "control: a third fragment with that number fails too"
+}
+
 echo "=== control: what the older gates let through (this MUST reproduce the defect) ==="
 control_dangling_link_is_silent
 
@@ -323,6 +519,15 @@ else
   contract_layout_without_claude
   contract_immutable_citer_is_allowlisted
 fi
+
+echo ""
+echo "=== contract: the shape gate reads entries ==="
+contract_shape_gate_reads_entries
+contract_shape_gate_ends_a_block_where_it_ends
+contract_shape_gate_leaves_samples_alone
+contract_shape_gate_reads_registries_json
+contract_shape_gate_without_a_knowledge_base
+contract_shape_gate_knows_recorded_pairs
 
 echo ""
 echo "=== $pass passed, $fail failed ==="

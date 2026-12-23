@@ -33,17 +33,29 @@ _cfg=""
 # repository that copied this gate from a newer kit without the launcher.
 _py="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/python.sh"; [ -x "$_py" ] || _py=python3
 if [ -f registries.json ] && "$_py" -c 'pass' >/dev/null 2>&1; then
-  _cfg="$("$_py" - <<'PY' 2>/dev/null
-import json
-cfg = json.load(open("registries.json"))
+  _cfg="$("$_py" - <<'PY'
+import json, sys
+try:
+    cfg = json.load(open("registries.json", encoding="utf-8-sig"))
+except ValueError as exc:
+    sys.exit(f"FAIL: registries.json — not valid JSON: {exc}")
 kb = next((r for r in cfg.get("registries", []) if r.get("kind", "entries") == "entries" and r.get("output")), None)
 adr = next((r for r in cfg.get("registries", []) if r.get("kind") == "documents"), None)
 if kb:
     print(kb["output"], kb.get("id_prefix", "ISSUE"), kb.get("id_width", cfg.get("id_width", 3)),
           adr.get("id_prefix", "ADR") if adr else "ADR",
           adr.get("id_width", cfg.get("id_width", 3)) if adr else "3,4")
+else:
+    print("none")
 PY
 )"
+fi
+if [ "$_cfg" = none ]; then
+  if [ $# -eq 0 ] && [ ! -e docs/DEBUGGING-KNOWLEDGE-BASE.md ]; then
+    echo "SKIP: registries.json declares no knowledge base — nothing to check."
+    exit 0
+  fi
+  _cfg=""
 fi
 if [ -n "$_cfg" ]; then
   set -- ${1:+"$1"}
@@ -75,6 +87,39 @@ SLUG_ID="${PREFIX}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*"
 NUM_ID="${PREFIX}-[0-9]{${WIDTH}}"
 ANY_ID="(${SLUG_ID}|${NUM_ID})"
 
+# What the checks read: the file, with a blank line in place of what only looks
+# like the shape of an entry — a heading or a Related line in a code block; around
+# the generated region, in the project's own text, also a heading, a comment, and an
+# entry that stands there as a sample. Blanked, so line numbers stay true.
+READ="$(mktemp)"; trap 'rm -f "$READ"' EXIT
+awk -v entry="## ${PREFIX}-" -v kb="$KB" '
+  NR == FNR { if (/BEGIN GENERATED: /) region = 1; next }
+  { sub(/\r$/, "") }
+  /BEGIN GENERATED: / { inside = 1; fence = ""; comment = 0 }
+  /END GENERATED: / { inside = 0; fence = "" }
+  { own = region && !inside }
+  own && fence == "" && /^[ \t]*<!--/ && !/-->/ { comment = 1 }
+  comment {
+    if (/-->/) comment = 0
+    if (/^(## |[*][*]Related:)/) print ""; else print
+    next
+  }
+  index($0, entry) == 1 && !(own && fence != "") {
+    if (own)
+      printf "NOTE: %s:%d — this entry stands outside the generated region: no fragment holds it, and no link finds it. Move it to a file of its own.\n", kb, FNR > "/dev/stderr"
+    fence = ""; print; next
+  }
+  { bare = $0; sub(/^(   |  | )/, "", bare) }
+  fence != "" {
+    if (index(bare, fence) == 1 && bare ~ /^(`+|~+)[ \t\r]*$/) fence = ""
+    if (/^(## |[*][*]Related:)/) print ""; else print
+    next
+  }
+  match(bare, /^(```+|~~~+)/) && substr(bare, RLENGTH + 1) !~ /`/ { fence = substr(bare, 1, RLENGTH); print; next }
+  own && /^## / { print ""; next }
+  { print }
+' "$KB" "$KB" > "$READ"
+
 # 1. Heading shape
 while IFS=: read -r lineno rest; do
   if ! printf '%s' "$rest" | grep -qE "^## ${ANY_ID}: .+"; then
@@ -83,13 +128,13 @@ while IFS=: read -r lineno rest; do
     echo "            or '## ${PREFIX}-$(printf '%0*d' "$WIDTH" 0 | tr '0' 'N'): <title>'"
     fail=1
   fi
-done < <(grep -n '^## ' "$KB" || true)
+done < <(grep -n '^## ' "$READ" || true)
 
 # 2. One scheme per file. A file that mixes them has drifted: the two grammars
 #    sort differently and cite differently, and readers stop being able to tell
 #    at a glance whether an identifier is complete.
-slug_count="$(grep -cE "^## ${SLUG_ID}: " "$KB" || true)"
-num_count="$(grep -cE "^## ${NUM_ID}: " "$KB" || true)"
+slug_count="$(grep -cE "^## ${SLUG_ID}: " "$READ" || true)"
+num_count="$(grep -cE "^## ${NUM_ID}: " "$READ" || true)"
 if [ "$slug_count" -gt 0 ] && [ "$num_count" -gt 0 ]; then
   echo "FAIL: $KB — mixes both identifier schemes ($slug_count slug, $num_count numeric)."
   echo "      Pick the one declared in registries.json; migrating existing"
@@ -98,13 +143,23 @@ if [ "$slug_count" -gt 0 ] && [ "$num_count" -gt 0 ]; then
   fail=1
 fi
 
-# 3. Unique identifiers
-dups="$(grep -oE "^## ${ANY_ID}" "$KB" | sort | uniq -d || true)"
+# 3. Unique identifiers. Those of a pair on record may stand twice, and no more
+#    often; which identifier two recorded files carry, the registry tool says.
+pairs=""
+if grep -q '^[^#[:space:]]' .registry-id-duplicate-allowlist 2>/dev/null; then
+  pairs="$("$_py" "$(dirname "${BASH_SOURCE[0]}")/registry_tool.py" check 2>&1 \
+    | sed -n 's/^note: \(.*\) is a sanctioned duplicate pair .*/\1/p' | tr '\n' ' ' || true)"
+fi
+dups="$(grep -oE "^## ${ANY_ID}" "$READ" | awk -v pairs="$pairs" '
+  BEGIN { n = split(pairs, p, " "); for (i = 1; i <= n; i++) twice[p[i]] = 1 }
+  { count[$2]++ }
+  END { for (id in count) if (count[id] > ((id in twice) ? 2 : 1)) print "## " id }' | sort || true)"
 if [ -n "$dups" ]; then
   echo "FAIL: $KB — duplicate entry identifiers (identifiers are stable and never reused):"
   printf '%s\n' "$dups"
   echo "      Rename the entry that is not yet on the default branch. Never"
-  echo "      renumber one that is: it is a citation target."
+  echo "      renumber one that is: it is a citation target. Where both are there"
+  echo "      already, record their two files in .registry-id-duplicate-allowlist."
   fail=1
 fi
 
@@ -123,14 +178,14 @@ awk -v kb="$KB" '
   /^## / { flush(); id = $2; sub(/:$/, "", id); startline = NR; body = ""; next }
   { body = body "\n" $0 }
   END { flush(); exit bad }
-' "$KB" || fail=1
+' "$READ" || fail=1
 
 # 5. Related-line token syntax
 TOKEN="(${SLUG_ID}|${NUM_ID}|${ADR_PREFIX}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*|${ADR_PREFIX}-[0-9]{${ADR_WIDTH}}|(RULE|SKILL|AGENT|COMMAND|SCRIPT|DOC):[A-Za-z0-9._/-]+)"
 while IFS=: read -r lineno rest; do
   tokens="$(printf '%s' "$rest" | sed -E 's/^\*\*Related:\*\* *//')"
   IFS=',' read -ra toks <<< "$tokens"
-  for t in "${toks[@]}"; do
+  for t in ${toks[@]+"${toks[@]}"}; do   # an empty line: no element, an error in bash 3.2 under set -u
     t="$(printf '%s' "$t" | sed -E 's/^ +| +$//g')"
     [ -z "$t" ] && continue
     if ! printf '%s' "$t" | grep -qE "^${TOKEN}$"; then
@@ -139,7 +194,7 @@ while IFS=: read -r lineno rest; do
       fail=1
     fi
   done
-done < <(grep -n '^\*\*Related:\*\*' "$KB" || true)
+done < <(grep -n '^\*\*Related:\*\*' "$READ" || true)
 
 if [ "$fail" -ne 0 ]; then
   echo ""

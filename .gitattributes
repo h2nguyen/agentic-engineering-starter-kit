@@ -6,7 +6,7 @@
 # `merge=union` is safe here only because check-registry-drift.sh runs in CI and
 # rejects any artifact that stopped matching its fragments. If that check ever
 # leaves the lint target, this line goes with it.
-CHANGELOG.md          merge=union linguist-generated=true
+/CHANGELOG.md         merge=union linguist-generated=true
 
 # Fragments are one file per entry, so two branches add two different paths and
 # git merges them without being asked. Two branches editing the SAME fragment
@@ -18,3 +18,7 @@ changelog.d/**        merge=text
 # Decision records are already one file per decision. The file cannot conflict;
 # only the allocated number can, which is what check-registry-ids.sh is for.
 docs/adr/**           merge=text
+
+# With CRLF, which core.autocrlf=true writes, bash starts none of these.
+*.sh                  text eol=lf
+*.sh.template         text eol=lf

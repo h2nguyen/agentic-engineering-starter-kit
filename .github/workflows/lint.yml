@@ -1,6 +1,5 @@
 # This repository's own lint workflow — the kit's ci/lint.yml.template applied.
-# you already have). Adapt the runner, the checkout action version and the
-# language setup to the project; the load-bearing part is the last step.
+# The load-bearing part is the last step.
 #
 # It invokes the AGGREGATE target. That is deliberate and it is the entire
 # design: a workflow that lists sub-targets individually starts correct and
@@ -18,6 +17,10 @@ on:
   pull_request:
   push:
     branches: [main]
+
+# This job runs the code of the pull request, so its token may only read.
+permissions:
+  contents: read
 
 jobs:
   lint:

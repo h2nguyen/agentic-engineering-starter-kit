@@ -1,3 +1,8 @@
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """
 Test suite for semver_tool.py.
 

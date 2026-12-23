@@ -23,6 +23,7 @@ import fnmatch
 import io
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -49,6 +50,11 @@ RECORD_HEADER = """\
 def fail(message, code=2):
     print("ERROR: " + message, file=sys.stderr)
     sys.exit(code)
+
+
+def this_command(target, options):
+    """This program's call as a person can paste it, whatever folder they are in."""
+    return "%s --target %s %s" % (shlex.quote(os.path.join(KIT_DIR, "kit-status.sh")), shlex.quote(target), options)
 
 
 # --- the kit: its releases and its commits ------------------------------------
@@ -177,13 +183,15 @@ def is_rule(rel, tool):
 
 
 def owned(rel, tool):
-    """Files that hold nothing of the project: an upgrade replaces them."""
+    """Files that hold nothing of the project: an upgrade replaces them. The
+    audit command is no longer shipped; it stays here, so that the copy an
+    older kit installed is reported as retired."""
     if is_rule(rel, tool):
         return os.path.basename(rel) != "project-annotations.md"
     patterns = ("scripts/*.py", "scripts/check-*.sh", "scripts/python.sh", "scripts/tests/*",
                 "registry.mk", "docs/DEBUGGING-KNOWLEDGE-BASE.d/_template.md",
                 "docs/agent-templates/*", "docs/rule-reference/*",
-                ".claude/hooks/workspace-graph.py", ".claude/skills/*",
+                ".claude/hooks/workspace-graph.py", ".claude/skills/*", ".agents/skills/*",
                 ".claude/agents/agent-coach.md",
                 ".claude/commands/ai-engineering-workspace-audit.md")
     return any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns)
@@ -196,15 +204,29 @@ def yours(rel, tool):
                 "changelog.d/*", "docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md", ".gitattributes",
                 ".registry-id-duplicate-allowlist", ".ci-lint-coverage-allowlist",
                 ".agent-feedback-authors", ".github/workflows/*", ".claude/settings.json",
+                ".claude/.gitignore",
                 rules_dir(tool) + "/project-annotations.md",
                 ".claude/workspace-changelog/*", "docs/workspace-changelog/*", RECORD)
     return any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns)
 
 
-def has_meta_layer(target):
-    return any(os.path.exists(os.path.join(target, rel)) for rel in (
-        ".claude/agents/agent-coach.md", ".claude/skills/ai-engineering-workspace-audit",
-        ".claude/skills/workspace-graph", ".claude/commands/ai-engineering-workspace-audit.md"))
+COACH = ".claude/agents/agent-coach.md"
+
+
+def optional_flags(target, tool):
+    """Which options an install of this tool's layout needs to bring what is
+    here. Another tool's layout beside it does not count: the reference install
+    has only this one's. The coach's file alone is not the Level-4 layer:
+    --with-coach-schedule brings it too."""
+    skills = ".claude/skills/" if tool == "claude" else ".agents/skills/"
+    layer = [skills + "ai-engineering-workspace-audit", skills + "workspace-graph"]
+    if tool == "claude":
+        layer.append(".claude/commands/ai-engineering-workspace-audit.md")
+    if any(os.path.exists(os.path.join(target, rel)) for rel in layer):
+        return ["--with-meta"]
+    if tool == "claude" and os.path.exists(os.path.join(target, COACH)):
+        return ["--with-coach-schedule"]
+    return []
 
 
 # --- what a kit would install ---------------------------------------------------
@@ -212,8 +234,8 @@ def has_meta_layer(target):
 class Workbench:
     """Scratch directory for reference installs, one per kit commit."""
 
-    def __init__(self, tool, with_meta):
-        self.tool, self.with_meta = tool, with_meta
+    def __init__(self, tool, flags):
+        self.tool, self.flags = tool, flags
         self.root = tempfile.mkdtemp(prefix="kit-status-")
         self.built = {}
 
@@ -222,8 +244,7 @@ class Workbench:
 
     def _install(self, kit_dir, name):
         dest = os.path.join(self.root, "ref-" + name)
-        flag_sets = [["--with-meta"], []] if self.with_meta else [[]]
-        for flags in flag_sets:
+        for flags in ([self.flags, []] if self.flags else [[]]):
             shutil.rmtree(dest, ignore_errors=True)
             os.makedirs(dest)
             subprocess.run(("git", "init", "-q", dest), stdout=subprocess.DEVNULL,
@@ -306,7 +327,11 @@ def same(target, reference, rel, tool):
         return False
     rule = is_rule(rel, tool)
     theirs = content(os.path.join(target, rel), rule)
-    return theirs is not None and theirs == content(os.path.join(reference, rel), rule)
+    kits = content(os.path.join(reference, rel), rule)
+    if theirs and kits and rel.startswith("docs/agent-templates/"):
+        # Written once, with the rules directory of the tool that was installed first.
+        theirs, kits = (text.replace(b"docs/agent-rules/", b".claude/rules/") for text in (theirs, kits))
+    return theirs is not None and theirs == kits
 
 
 def owned_files(reference, tool):
@@ -440,6 +465,19 @@ def print_changes(text, after, upto, unreleased):
     return shown
 
 
+def say_other_layout(target, tool, reference):
+    """The report and the record are about one tool's files. A second copy of
+    the kit's rules, installed for another tool, is named and not compared."""
+    other, flag = ("docs/agent-rules", "agents") if tool == "claude" else (".claude/rules", "claude")
+    for rel in owned_files(reference, tool):
+        second = os.path.join(target, other, os.path.basename(rel))
+        if is_rule(rel, tool) and os.path.isfile(second) \
+                and os.path.realpath(second) != os.path.realpath(os.path.join(target, rel)):
+            print("Not compared: %s/ holds rules of the kit too, for another tool. The report on those files:" % other)
+            print("    " + this_command(target, "--tool " + flag))
+            return
+
+
 def list_class(title, note, paths):
     if paths:
         print("  %s (%d) — %s" % (title, len(paths), note))
@@ -491,7 +529,7 @@ def main():
     dirty = bool(checkout and git("status", "--porcelain", "--", "starter-kit")[1])
     available_version = last_release(changelog)
     listed = declined_paths(target)
-    bench = Workbench(tool, tool == "claude" and has_meta_layer(target))
+    bench = Workbench(tool, optional_flags(target, tool))
     try:
         available = bench.working_tree()
         if available is None:
@@ -545,8 +583,8 @@ def report(target, tool, record, bench, available, available_version, head, dirt
             print("\nNo record: an install from a kit that wrote none, or the file was removed. By its files,")
             print("this install is closest to release %s: %d of the %d files that release ships are its text here." % (
                 guessed[0], guessed[2], guessed[3]))
-            print("To record that, from the root of this repository:")
-            print("    %s --record --as %s" % (os.path.join(KIT_DIR, "kit-status.sh"), guessed[0]))
+            print("To record that:")
+            print("    " + this_command(target, "--record --as " + guessed[0]))
             print("or finish the upgrade steps below and record this kit with --record alone.")
         else:
             print("\nNo record, and this kit has no release tags to compare the files with (not a git")
@@ -557,7 +595,10 @@ def report(target, tool, record, bench, available, available_version, head, dirt
         print("\nThe record cannot be checked here: commit %s is not in this kit checkout%s." % (
             base_commit[:12] or "unknown",
             "" if checkout else " (it is not a git checkout)"))
-        print("Fetch the kit's history (git -C %s fetch --tags), or compare below with this kit alone." % KIT_ROOT)
+        # Where the clone is whole, git calls --unshallow an error.
+        shallow = git("rev-parse", "--is-shallow-repository")[1] == "true"
+        print("Fetch the kit's history (git -C %s fetch %s--tags), or compare below with this kit alone." % (
+            shlex.quote(KIT_ROOT), "--unshallow " if shallow else ""))
     elif classes["changed"]:
         foreign = another_releases(bench, target, tool, classes["changed"], skip=(base_commit, head))
         if foreign:
@@ -567,7 +608,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
                 base_version, len(foreign)))
             print("another release (%s) — not changed here, only not that kit's. Either the files were" % ", ".join(tags))
             print("reverted or the record was edited. To record what the files are:")
-            print("    %s --record --as %s" % (os.path.join(KIT_DIR, "kit-status.sh"), most_common(foreign)))
+            print("    " + this_command(target, "--record --as " + most_common(foreign)))
             for rel in sorted(foreign):
                 print("    %s — %s" % (rel, foreign[rel]))
     differing = classes["older"] + classes["changed"] + classes["differs"]
@@ -586,7 +627,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
         print("until it is: the changelog below starts from the release the record names.")
     elif older_kit:
         print("Verdict: this kit checkout is OLDER than what the repository records. Update the checkout")
-        print("(git -C %s pull), then run this again." % KIT_ROOT)
+        print("(git -C %s pull), then run this again." % shlex.quote(KIT_ROOT))
     elif (same_kit or (recorded is not None and not classes["ahead"] and base_version == available_version)) \
             and not classes["older"] and not classes["missing"] and not classes["differs"]:
         print("Verdict: up to date — this repository records the kit you are comparing with.")
@@ -602,6 +643,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
             print("Verdict: a newer kit is available — changes made after release %s, not in a release yet." % base_version)
         else:
             print("Verdict: a newer kit is available — %s → %s." % (base_version or "?", available_version or "?"))
+    say_other_layout(target, tool, available)
 
     if not same_kit and not older_kit and base_version:
         code, tagged = git("describe", "--tags", "--exact-match", "--match", "v[0-9]*", base_commit) if base_commit else (1, "")
@@ -622,8 +664,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
 
     if not older_kit and (classes["missing"] or (not same_kit and (differing or holds is False or record is None))):
         print("\nNext: the steps under 'Upgrading an existing install' in %s," % os.path.join(KIT_DIR, "README.md"))
-        print("then  %s --record  — it writes the record once no file is still the older kit's." % (
-            os.path.join(KIT_DIR, "kit-status.sh")))
+        print("then  %s  — it writes the record once no file is still the older kit's." % this_command(target, "--record"))
     return 0
 
 
@@ -655,8 +696,7 @@ def record_it(args, target, tool, record, bench, available, available_version, h
         problems = True
         print("Not recorded: %d of the kit's files here are the text of another release, not of" % len(foreign))
         print("%s. Bring them over (upgrade steps 2 and 3), or, to record the release" % label)
-        print("most of them are:  %s --record --as %s" % (
-            os.path.join(KIT_DIR, "kit-status.sh"), most_common(foreign)))
+        print("most of them are:  " + this_command(target, "--record --as " + most_common(foreign)))
         for rel in sorted(foreign):
             print("    %s — %s" % (rel, foreign[rel]))
     if classes["missing"]:
@@ -670,6 +710,7 @@ def record_it(args, target, tool, record, bench, available, available_version, h
         return 1
     write_record(target, version, commit, tool)
     print("Recorded in %s: kit %s, tool %s." % (RECORD, label, tool))
+    say_other_layout(target, tool, new)
     if dirty and not args.ref:
         print("Note: this kit checkout has uncommitted changes under starter-kit/; the record names the commit.")
     if classes["changed"]:

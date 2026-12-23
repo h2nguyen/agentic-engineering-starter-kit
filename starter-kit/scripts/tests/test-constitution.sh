@@ -14,6 +14,7 @@
 #
 # Usage: test-constitution.sh
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 
 GATE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/check-constitution.sh"
 WORK="$(mktemp -d)"
@@ -191,10 +192,66 @@ dir="$(repo)"; record "$dir" claude; printf '# Project\n' > "$dir/CLAUDE.md"
 ( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
 [ "$rc" -eq 0 ] && ok "control — on Claude Code rules load on their own, and nothing has to link them" \
   || bad "control: an install recorded for claude was asked to link its rules (exit $rc)"
+dir="$(repo)"; record "$dir" claude; printf '# Project\n' > "$dir/AGENTS.md"
+( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
+[ "$rc" -eq 0 ] && ok "an install recorded for claude passes with AGENTS.md alone: Claude Code reads it then" \
+  || bad "claude with AGENTS.md and no CLAUDE.md: exit $rc"
+dir="$(repo)"; record "$dir" claude
+out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
+[ "$rc" -eq 1 ] && [[ "$out" == *"CLAUDE.md"* ]] \
+  && ok "control — with neither of the two files, it fails and names CLAUDE.md" || bad "control: neither file, exit $rc"
+# Claude Code reads a constitution in .claude/ too. It is the entry point only
+# where the root has none, so a repository with both is judged as before.
+dir="$(repo)"; record "$dir" claude; mkdir -p "$dir/.claude"; printf '# <Project Name>\n' > "$dir/.claude/CLAUDE.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
+[ "$rc" -eq 1 ] && [[ "$out" == *".claude/CLAUDE.md:1"* ]] \
+  && ok "a claude install whose only constitution is .claude/CLAUDE.md has that one read" \
+  || bad ".claude/CLAUDE.md was not read (exit $rc): $(printf '%s' "$out" | head -1)"
+printf '# Project\n' > "$dir/CLAUDE.md"
+( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
+[ "$rc" -eq 0 ] && ok "control — beside a CLAUDE.md at the root it is left alone, as before" \
+  || bad "control: .claude/CLAUDE.md now fails a repository that has a CLAUDE.md (exit $rc)"
 dir="$(repo)"; printf '# Project\n' > "$dir/AGENTS.md"
 ( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
 [ "$rc" -eq 0 ] && ok "control — with no install record, the check does not guess the tool" \
   || bad "control: without .starter-kit-version an unlinked rule failed (exit $rc)"
+
+echo "=== CLAUDE.md beside AGENTS.md ==="
+# Claude Code reads AGENTS.md by itself only where there is no CLAUDE.md. With
+# both, AGENTS.md was reported as OK while no Claude Code session read it. A
+# note and not a failure: a project may mean it that way.
+beside() { # $1 = content of CLAUDE.md; prints the gate's output and its exit status
+  local dir; dir="$(repo)"
+  printf '# Project\n' > "$dir/AGENTS.md"; printf '%b' "$1" > "$dir/CLAUDE.md"
+  ( cd "$dir" && "$GATE" 2>&1 ); echo "exit $?"
+}
+out="$(beside '# Project\n')"
+[[ "$out" == *"NOTE: Claude Code does not read AGENTS.md"* ]] && [[ "$out" == *"exit 0" ]] \
+  && ok "a CLAUDE.md that does not import the AGENTS.md beside it is noted, and passes" || bad "no note, or a failure: $out"
+out="$(beside '# Project\n\nWrite `@AGENTS.md` to import it.\n')"
+[[ "$out" == *"NOTE: Claude Code does not read AGENTS.md"* ]] \
+  && ok "an import in backticks is not an import" || bad "a code span was taken for an import: $out"
+for line in '@AGENTS.md' '@./AGENTS.md' '- Shared rules: @AGENTS.md'; do
+  out="$(beside "# Project\n\n$line\n")"
+  [[ "$out" != *"NOTE:"* ]] && [[ "$out" == *"exit 0" ]] && ok "'$line' is an import: no note" || bad "'$line': $out"
+done
+dir="$(repo)"; printf '# Project\n' > "$dir/AGENTS.md"
+if ln -s AGENTS.md "$dir/CLAUDE.md" 2>/dev/null && [ -L "$dir/CLAUDE.md" ]; then
+  out="$( cd "$dir" && "$GATE" 2>&1 )"
+  [[ "$out" != *"NOTE:"* ]] && ok "a CLAUDE.md that is a link to AGENTS.md is one file: no note" || bad "a link: $out"
+fi
+dir="$(repo)"; printf '# Project\n' > "$dir/AGENTS.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"
+[[ "$out" != *"NOTE:"* ]] && ok "control — AGENTS.md alone is read by Claude Code too: no note" || bad "control: $out"
+# A constitution in .claude/ keeps Claude Code from AGENTS.md as one at the root
+# does, and an import there is relative to that directory.
+mkdir -p "$dir/.claude"; printf '# Project\n\n@AGENTS.md\n' > "$dir/.claude/CLAUDE.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"
+[[ "$out" == *"NOTE: Claude Code does not read AGENTS.md"* ]] && [[ "$out" == *"@../AGENTS.md"* ]] \
+  && ok "a .claude/CLAUDE.md whose import misses the root's AGENTS.md is noted, with the line that reaches it" || bad ".claude/CLAUDE.md: $out"
+printf '# Project\n\n@../AGENTS.md\n' > "$dir/.claude/CLAUDE.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"
+[[ "$out" != *"NOTE:"* ]] && ok "and with that line there is no note" || bad "@../AGENTS.md: $out"
 
 echo ""
 echo "=== $pass passed, $fail failed ==="

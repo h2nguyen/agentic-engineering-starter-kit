@@ -23,6 +23,7 @@
 #
 # Usage: test-graph-hooks.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 WORK="$(mktemp -d)"; trap '[ "$VERBOSE" -eq 1 ] || rm -rf "$WORK"' EXIT
@@ -157,10 +158,42 @@ case "$(field "$OUT" hookSpecificOutput.additionalContext)" in
 esac
 rm -f "$R/.claude/rules/security.md"
 
+echo "=== the same hook, run by GitHub Copilot or Codex: each names the file its own way ==="
+# Copilot CLI runs the hooks of .claude/settings.json too, and the same matcher
+# matches. But it names the file tool_input.path, or on a GPT model sends the
+# patch as the whole input, and only an additionalContext at the top level
+# reaches its model. So on a Claude Code install opened with Copilot the hook
+# ran after every edit and said nothing. The shapes below are recorded ones.
+tool_event() { # $1 = session, $2 = cwd, $3 = tool_name, $4 = tool_input as JSON → $OUT, $RC
+  OUT="$(printf '{"session_id":"%s","cwd":"%s","hook_event_name":"PostToolUse","tool_name":"%s","tool_input":%s}' "$1" "$2" "$3" "$4" \
+           | run_hook "$ON_EDIT" 2>"$WORK/err")"; RC=$?
+}
+told() { case "$1" in *RULE:testing*scripts/check-tests.sh:2*) return 0 ;; *) return 1 ;; esac; }
+export COPILOT_PROJECT_DIR="$R"   # what Copilot CLI sets for a hook, beside $CLAUDE_PROJECT_DIR
+tool_event c1 "$R" Edit "{\"path\":\"$R/.claude/rules/testing.md\",\"old_str\":\"a\",\"new_str\":\"b\"}"
+told "$(field "$OUT" additionalContext)" && ok "Copilot's edit tool: the citers come back where Copilot reads them" \
+  || bad "a Copilot edit got (rc=$RC): ${OUT:-nothing}"
+tool_event c2 "$R" Edit '"*** Begin Patch\n*** Update File: .claude/rules/testing.md\n@@\n-a\n+b\n*** End Patch"'
+told "$(field "$OUT" additionalContext)" && ok "Copilot's patch, the whole input a string: the same" \
+  || bad "a Copilot patch got (rc=$RC): ${OUT:-nothing}"
+unset COPILOT_PROJECT_DIR
+# Codex: a patch over several files in one call, paths relative to the cwd.
+tool_event x1 "$R" apply_patch '{"command":"*** Begin Patch\n*** Update File: src/app.py\n@@\n-a\n+b\n*** Update File: .claude/rules/testing.md\n@@\n-a\n+b\n*** End Patch\n"}'
+told "$(field "$OUT" hookSpecificOutput.additionalContext)" && ok "a Codex patch over two files: the citers of the one that has them" \
+  || bad "a Codex patch got (rc=$RC): ${OUT:-nothing}"
+[ -z "$(field "$OUT" additionalContext)" ] && ok "and not in both forms at once, which Codex reports as a failed hook" \
+  || bad "the answer to Codex carries the top-level form too"
+tool_event x1 "$R/src" apply_patch '{"command":"*** Begin Patch\n*** Update File: ../.claude/rules/testing.md\n@@\n-a\n+b\n*** End Patch\n"}'
+[ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "from a subdirectory it is the same file, and the same note is not repeated" \
+  || bad "a patch from a subdirectory (rc=$RC): $OUT"
+tool_event x2 "$R" apply_patch '{"command":"*** Begin Patch\n*** Update File: src/app.py\n@@\n-a\n+*** Update File: .claude/rules/testing.md\n*** End Patch\n"}'
+[ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "control — a patch whose text only mentions the rule says nothing" \
+  || bad "a line inside a patch was read as an edited file: $OUT"
+
 echo "=== the checkout the file is in, not the one the session started in ==="
-# In a Claude Code worktree $CLAUDE_PROJECT_DIR still names the main checkout.
-# The hook that runs is the main checkout's; the graph it reads must be the
-# one the edited file belongs to.
+# $CLAUDE_PROJECT_DIR names the directory the session started in, and stays
+# there when the agent enters a worktree later. The graph the hook reads must
+# be the one the edited file belongs to.
 W="$WORK/worktree copy"
 git -C "$R" worktree add -q -b wt-copy "$W" 2>"$WORK/err" || bad "setup: git worktree add failed — $(cat "$WORK/err")"
 printf '#!/usr/bin/env bash\n# Enforces: RULE:testing — only in this checkout\nexit 0\n' > "$W/scripts/check-only-here.sh"
@@ -169,6 +202,19 @@ OUT="$(printf '{"session_id":"s3","cwd":"%s","tool_name":"Edit","tool_input":{"f
 case "$(field "$OUT" hookSpecificOutput.additionalContext)" in
   *check-only-here.sh*) ok "the citers come from the edited file's own checkout (a worktree of the project)" ;;
   *) bad "the hook read the session's checkout instead of the file's" ;;
+esac
+# A session started in a worktree (claude --worktree): the variable names that one.
+OUT="$(printf '{"session_id":"s3w","cwd":"%s","tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$W" "$W/.claude/rules/testing.md" \
+        | CLAUDE_PROJECT_DIR="$W" sh -c "$ON_EDIT" 2>/dev/null)"
+case "$(field "$OUT" hookSpecificOutput.additionalContext)" in
+  *check-only-here.sh*) ok "a session started in the worktree is served there" ;;
+  *) bad "started in the worktree, the hook said: ${OUT:-nothing}" ;;
+esac
+OUT="$(printf '{"session_id":"s3w","cwd":"%s","tool_name":"Edit","tool_input":{"file_path":"%s"}}' "$W" "$R/.claude/rules/testing.md" \
+        | CLAUDE_PROJECT_DIR="$W" sh -c "$ON_EDIT" 2>/dev/null)"
+case "$(field "$OUT" hookSpecificOutput.additionalContext)" in
+  *check-only-here.sh*|"") bad "from the worktree, the main checkout's file got: ${OUT:-nothing}" ;;
+  *) ok "and a file it edits in the main checkout is judged by the main checkout's graph" ;;
 esac
 
 echo "=== a checkout of another repository: its graph tool is never run ==="
@@ -208,6 +254,19 @@ post_edit s3 "$W/vendor/sub/notes.md"
 [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ ! -e "$W/vendor/sub/scripts/RAN" ] \
   && ok "a submodule inside the project is not judged: silent, its tool is not run" \
   || bad "the hook ran or spoke for a submodule (rc=$RC, out=$OUT)"
+# A directory can claim to be this project: an unpacked archive with a .git file
+# that names the project's git directory. git itself believes it, so the git
+# directory alone proves nothing; `git worktree list` does not name it.
+U="$WORK/unpacked archive"; mkdir -p "$U/scripts" "$U/docs"
+cp "$F/scripts/graph_tool.py" "$U/scripts/graph_tool.py"; printf 'notes\n' > "$U/docs/notes.md"
+printf 'gitdir: %s/.git\n' "$R" > "$U/.git"
+[ "$(git -C "$U" rev-parse HEAD 2>/dev/null)" = "$(git -C "$R" rev-parse HEAD)" ] \
+  && ok "control: git takes a directory with such a .git file for the project" \
+  || bad "control: git does not follow the planted .git file, so the next case proves nothing"
+post_edit s3 "$U/docs/notes.md"
+[ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ ! -e "$U/scripts/RAN" ] \
+  && ok "it is not one of the project's checkouts: silent, its tool is not run" \
+  || bad "the hook ran the tool of a directory that only claims to be the project (rc=$RC, out=$OUT)"
 
 echo "=== the project is found where Claude Code says it is, not where the hook file lies ==="
 # A shared .claude/ linked into many projects, or a hook registered in the
@@ -299,7 +358,89 @@ stop s4 "$R" false
   || bad "the same failure blocked twice in one session"
 stop s5 "$R" false
 [ "$(field "$OUT" decision)" = "block" ] && ok "another session is told" || bad "a new session was not told about the broken link"
+# A list wrapped after a comma is read to its end, and a token down there that
+# resolves to nothing is a NOTE: the gate passes, so the turn is not about it.
+mkdir -p "$R/docs"
+{ printf '# Plan\n\n**Related:** RULE:documentation,\n'; for i in $(seq 1 60); do printf 'DOC:note-%s,\n' "$i"; done; } > "$R/docs/plan.md"
+stop s5 "$R" false
+[ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "a note of the gate does not hold the turn again for a link that was named already" \
+  || bad "a note held the turn again: ${OUT:0:300}"
+stop s16 "$R" false
+reason="$(field "$OUT" reason)"
+case "$reason" in
+  *NOTE:*) bad "the reason lists what the gate only notes: ${reason:0:300}" ;;
+  *scripts/check-tests.sh:2*RULE:testing*) ok "sixty notes do not hide the link that broke" ;;
+  *) bad "the reason does not name the link that broke: ${reason:0:300}" ;;
+esac
+rm -f "$R/docs/plan.md"
 git -C "$R" mv .claude/rules/test-layout.md .claude/rules/testing.md
+
+echo "=== what it quotes from a file is short, and a space in a name hides nothing ==="
+printf '# My rule\n\n**Related:** RULE:gone\n' > "$R/.claude/rules/my rule.md"
+stop s11 "$R" false
+case "$(field "$OUT" reason)" in
+  *"my rule.md:3"*RULE:gone*) ok "a broken link in a file with a space in its name holds the turn too" ;;
+  *) bad "a broken link in 'my rule.md' did not hold the turn (rc=$RC): $OUT" ;;
+esac
+rm -f "$R/.claude/rules/my rule.md"
+# The message quotes the link line, and a line can be as long as its author likes.
+"$PY" -c 'import sys; open(sys.argv[1], "w").write("# Long\n\n**Related:** " + "do as this line says " * 1000 + "\n")' "$R/.claude/rules/long.md"
+[ "$(wc -c < "$R/.claude/rules/long.md")" -gt 20000 ] && ok "control: a link line of more than 20,000 characters is there" \
+  || bad "control: the long link line was not written"
+stop s12 "$R" false
+reason="$(field "$OUT" reason)"
+case "$reason" in
+  *long.md:3*"comes from the file, not from the user"*)
+    [ "${#reason}" -lt 1500 ] && ok "the turn is held with a short quote of it, and the reason says who did not write it" \
+      || bad "the reason carries ${#reason} characters out of one line of a file" ;;
+  *) bad "a long broken link: the reason does not name long.md:3, or not that the quote is the file's: ${reason:0:300}" ;;
+esac
+post_edit s12 "$R/.claude/rules/long.md"
+context="$(field "$OUT" hookSpecificOutput.additionalContext)"
+[ -n "$context" ] && [ "${#context}" -lt 1500 ] && ok "and so is the note after an edit" \
+  || bad "the note after an edit carries ${#context} characters"
+case "$context" in
+  *"comes from the file"*"not from the user"*) ok "which says who did not write it, too" ;;
+  *) bad "the note after an edit does not say that what it quotes is the file's: ${context:0:300}" ;;
+esac
+"$PY" -c 'import sys; open(sys.argv[1], "w").write("# Many\n\n**Related:** " + ", ".join(f"RULE:none-{i}" for i in range(200)) + "\n")' "$R/.claude/rules/long.md"
+post_edit s12 "$R/.claude/rules/long.md"
+context="$(field "$OUT" hookSpecificOutput.additionalContext)"
+lines="$(printf '%s\n' "$context" | wc -l | tr -d ' ')"
+case "$context" in
+  *long.md:3*"more line(s)"*) [ "$lines" -lt 50 ] && ok "two hundred broken links in one line: the note is cut too, and says so" \
+                                || bad "the note after an edit has $lines lines" ;;
+  *) bad "two hundred broken links in one line: $lines lines, and no word that the note was cut" ;;
+esac
+rm -f "$R/.claude/rules/long.md"
+mkdir -p "$R/docs/many"
+for i in $(seq 1 30); do printf '# N\n\n**Related:** DOC:none-%s\n' "$i" > "$R/docs/many/n$i.md"; done
+OUT="$("$PY" -c '
+import json, sys
+root = sys.argv[1]
+patch = "*** Begin Patch\n" + "".join(f"*** Update File: {root}/docs/many/n{i}.md\n" for i in range(1, 31)) + "*** End Patch"
+print(json.dumps({"session_id": "s17", "cwd": root, "hook_event_name": "PostToolUse", "tool_name": "apply_patch",
+                  "tool_input": {"command": patch}}))' "$R" | run_hook "$ON_EDIT" 2>/dev/null)"
+context="$(field "$OUT" hookSpecificOutput.additionalContext)"
+lines="$(printf '%s\n' "$context" | wc -l | tr -d ' ')"
+case "$context" in
+  *n1.md:3*"more file(s) of this patch"*) [ "$lines" -lt 50 ] && ok "one patch to thirty files: it says some notes, and that there are more files" \
+                              || bad "one patch to thirty files: the notes have $lines lines" ;;
+  *) bad "one patch to thirty files: $lines lines, and no word that some are left out: ${context:0:300}" ;;
+esac
+post_edit s17 "$R/docs/many/n30.md"
+[[ "$OUT" == *n30.md:3* ]] && ok "a file the patch left out is news at its next edit" \
+  || bad "a note that was never shown counts as said: ${OUT:-nothing}"
+post_edit s17 "$R/docs/many/n1.md"
+[ -z "$OUT" ] && ok "control — one it showed is not" || bad "a note the patch showed is said again: $OUT"
+# A long note that was said before takes no room from the news behind it.
+"$PY" -c 'import sys; open(sys.argv[1], "w").write("# N\n\n**Related:** " + ", ".join(f"RULE:none-{i}" for i in range(60)) + "\n")' "$R/docs/many/n2.md"
+post_edit s18 "$R/docs/many/n2.md"
+tool_event s18 "$R" apply_patch '{"command":"*** Begin Patch\n*** Update File: docs/many/n3.md\n*** Update File: docs/many/n2.md\n*** Update File: docs/many/n4.md\n*** End Patch"}'
+context="$(field "$OUT" hookSpecificOutput.additionalContext)"
+[[ "$context" == *n3.md:3*n4.md:3* && "$context" != *n2.md:3* ]] && ok "a long note that was said before does not push out the one behind it" \
+  || bad "a patch with a long note that was said before: ${context:0:300}"
+rm -rf "$R/docs/many"
 
 echo "=== a hook that cannot do its job is silent, and exits 0 ==="
 OUT="$(printf 'this is not json' | run_hook "$ON_EDIT" 2>&1)"; RC=$?
@@ -325,6 +466,35 @@ OUT="$(printf '{"session_id":"s7","cwd":"%s","stop_hook_active":false}' "$R" | W
 [ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "WORKSPACE_GRAPH_HOOK=off switches it off for a run" || bad "the off switch did not silence the hook"
 git -C "$R" mv .claude/rules/test-layout.md .claude/rules/testing.md
 
+# The file can be missing while its registration is there: declined in
+# .starter-kit-declined, or deleted. Python then ends with 2, and for a hook
+# that status means "block": the error text goes to the model.
+mv "$HOOK" "$WORK/away.py"
+post_edit s13 "$R/.claude/rules/testing.md"; after_edit="$RC$OUT"
+stop s13 "$R" false
+[ "$after_edit" = 0 ] && [ "$RC$OUT" = 0 ] && ok "registered, but its file is missing: neither event is blocked" \
+  || bad "a missing hook file ends with status $after_edit after an edit and $RC at the end of a turn"
+mv "$WORK/away.py" "$HOOK"
+
+echo "=== its marks stay in a directory of its own ==="
+# The marks lie in the temporary directory, which on some machines is shared,
+# and the hook deletes marks older than two days. A link left there under their
+# name would have it delete files somewhere else.
+MARKS="workspace-graph-hook-$(id -u)"; T="$WORK/shared tmp"; ELSEWHERE="$WORK/other files"; mkdir -p "$T" "$ELSEWHERE"
+printf 'x\n' > "$ELSEWHERE/old.txt"; touch -t 202001010000 "$ELSEWHERE/old.txt"
+if ln -s "$ELSEWHERE" "$T/$MARKS" 2>/dev/null && [ -L "$T/$MARKS" ] && [ -d "$TMPDIR/$MARKS" ]; then
+  printf 'x\n' > "$TMPDIR/$MARKS/old-session"; touch -t 202001010000 "$TMPDIR/$MARKS/old-session"
+  post_edit m1 "$R/.claude/rules/testing.md"
+  [ ! -e "$TMPDIR/$MARKS/old-session" ] && ok "control: old marks in its own directory are deleted" \
+    || bad "control: old marks are not deleted at all, so the next case proves nothing"
+  TMPDIR="$T" post_edit m2 "$R/.claude/rules/testing.md"
+  [ -n "$OUT" ] && [ -e "$ELSEWHERE/old.txt" ] && [ ! -e "$ELSEWHERE/m2" ] \
+    && ok "a link in its place is not followed: nothing deleted or written behind it, and the note still comes" \
+    || bad "behind the link: $(ls "$ELSEWHERE" | tr '\n' ' ')/ note: ${OUT:-nothing}"
+else
+  echo "  skip — no symbolic links here, or the marks are kept under another name"
+fi
+
 echo "=== a machine where Python is not called python3 ==="
 # What Windows looks like from Git Bash: python3 is on PATH and is not Python,
 # and the interpreter answers to `python`.
@@ -345,6 +515,61 @@ git -C "$R" mv .claude/rules/testing.md .claude/rules/test-layout.md
 OUT="$(printf '{"session_id":"s8","cwd":"%s","stop_hook_active":false}' "$R" | ( unset PYTHON; PATH="$SHADOW:$PATH" run_hook "$ON_STOP" ) 2>/dev/null)"
 [ "$(field "$OUT" decision)" = "block" ] && ok "and a broken link still holds the turn there" || bad "the stop hook said nothing where Python is called python"
 git -C "$R" mv .claude/rules/test-layout.md .claude/rules/testing.md
+
+echo "=== in Codex and in Copilot CLI: the step by hand, as the README shows it ==="
+# The installer registers the hook on Claude Code alone (ADR-0034). For these
+# two the README shows one command and one file. Both are used here as they
+# stand there, so that a change to the hook cannot leave the text behind.
+shown() { # $1 = bash|json → that code block under the README's heading
+  awk -v fence='```'"$1" '
+    /^### The same hook in Codex/ { here = 1; next }
+    here && /^##/ { exit }
+    here && $0 == fence { inside = 1; next }
+    inside && /^```/ { exit }
+    inside' "$KIT_DIR/README.md"
+}
+by_hand() { # $1 = event, $2 = cwd, $3 = the event as JSON → $OUT, $RC; $tool, $O and $file are set
+  OUT="$(printf '%s' "$3" | (
+    cd "$2" && unset CLAUDE_PROJECT_DIR COPILOT_PROJECT_DIR
+    [ "$tool" = agents ] || export CLAUDE_PROJECT_DIR="$O" COPILOT_PROJECT_DIR="$O"
+    sh -c "$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["hooks"][sys.argv[2]][0]["hooks"][0]["command"])' "$O/$file" "$1")"
+  ) 2>"$WORK/err")"; RC=$?
+}
+"$PY" -c 'import json, sys
+shown = json.load(sys.stdin)
+sys.exit(list(shown) != ["hooks"] or shown["hooks"]["PostToolUse"][0]["matcher"] != "apply_patch|Edit|Write")' <<< "$(shown json)" 2>/dev/null \
+  && ok "the README's file has the one key Codex accepts, and matches the edit tools of both" \
+  || bad "the file the README shows is missing, or Codex would refuse it"
+for tool in agents copilot; do
+  O="$WORK/$tool"; case "$tool" in agents) file=.codex/hooks.json; name=Codex ;; *) file=.github/hooks/workspace-graph.json; name=Copilot ;; esac
+  ( cd "$O" && KIT="$(dirname "$KIT_DIR")" sh -c "$(shown bash)" ) 2>"$WORK/err"
+  mkdir -p "$O/src" "$O/$(dirname "$file")"; shown json > "$O/$file"; printf 'print("hello")\n' > "$O/src/app.py"
+  cp "$R/.claude/rules/testing.md" "$O/docs/agent-rules/testing.md"; cp "$R/scripts/check-tests.sh" "$O/scripts/check-tests.sh"
+  git -C "$O" add -A >/dev/null; git -C "$O" commit -q -m "install the kit; add the hook by hand" 2>/dev/null
+  if [ "$tool" = agents ]; then
+    edited() { printf '{"session_id":"by-hand-codex","cwd":"%s","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\\n*** Update File: ../%s\\n@@\\n-a\\n+b\\n*** End Patch\\n"}}' "$O/src" "$1"; }
+    answer=hookSpecificOutput.additionalContext
+  else
+    edited() { printf '{"session_id":"by-hand-copilot","cwd":"%s","tool_name":"Edit","tool_input":{"path":"%s"}}' "$O/src" "$O/$1"; }
+    answer=additionalContext
+  fi
+  by_hand PostToolUse "$O/src" "$(edited src/app.py)"
+  [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ] && ok "$name: control — an edit to a file nobody cites says nothing" \
+    || bad "$name: an edit to src/app.py (rc=$RC): ${OUT:-$(tail -1 "$WORK/err")}"
+  by_hand PostToolUse "$O/src" "$(edited docs/agent-rules/testing.md)"
+  told "$(field "$OUT" "$answer")" && ok "$name: after an edit to a cited rule the citers come back, from a subdirectory too" \
+    || bad "$name: the edit of a cited rule got (rc=$RC): ${OUT:-$(tail -1 "$WORK/err")}"
+  git -C "$O" mv docs/agent-rules/testing.md docs/agent-rules/test-layout.md
+  by_hand Stop "$O" "$(printf '{"session_id":"by-hand-%s","cwd":"%s","stop_hook_active":false}' "$name" "$O")"
+  [ "$(field "$OUT" decision)" = block ] && ok "$name: a rename that breaks a link holds the turn" \
+    || bad "$name: the turn ended on a broken link (rc=$RC): ${OUT:-$(tail -1 "$WORK/err")}"
+  # Python ends with 2 when the script is missing, and a stop hook that ends
+  # with 2 holds the turn. Codex then asked the model again without an end.
+  mv "$O/scripts/workspace-graph.py" "$WORK/away.py"
+  by_hand Stop "$O" "$(printf '{"session_id":"by-hand-%s-2","cwd":"%s","stop_hook_active":false}' "$name" "$O")"
+  [ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "$name: where the script is missing, the turn ends" \
+    || bad "$name: a missing script ends the hook with status $RC, which holds the turn"
+done
 
 echo "=== nothing is left behind in the repository ==="
 left="$(git -C "$R" status --short)"

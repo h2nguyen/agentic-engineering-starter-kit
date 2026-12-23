@@ -4,10 +4,11 @@ description: >
   Write an entry into a shared append-only registry — a changelog bullet, a
   debugging knowledge-base entry, a decision record — as a fragment file rather
   than as an appended line. Use whenever a change needs a changelog bullet, a
-  bug took more than about thirty minutes to diagnose, or a cross-file design
-  decision needs recording; also when asked to "add a changelog entry", "write
-  it up in the KB", "log this bug", or "write an ADR". Not for resolving merge
-  conflicts in those files — that is registry-conflict-triage.
+  bug misled its first diagnosis (the first explanation was wrong, the cause was
+  not where the symptom was, or the first fix did not hold), or a cross-file
+  design decision needs recording; also when asked to "add a changelog entry",
+  "write it up in the KB", "log this bug", or "write an ADR". Not for resolving
+  merge conflicts in those files — that is registry-conflict-triage.
 ---
 
 # Registry Entry
@@ -18,7 +19,7 @@ the file. It never resolves a merge and never renames an identifier.
 ## Phase 1 — Identify the registry
 
 Read `registries.json` at the repository root. It declares every registry, its
-fragment directory, and the identifier scheme in use. `registry_tool.py list`
+fragment directory, and the identifier scheme in use. `make registry-list`
 prints the same thing in readable form.
 
 If the change belongs to a registry that is not declared there, stop and say
@@ -29,8 +30,8 @@ Which registry, by what happened:
 
 | What happened | Registry | Category |
 |---|---|---|
-| A user- or operator-observable change | `changelog` | exactly one of Added / Changed / Deprecated / Removed / Fixed / Security |
-| A bug that took >30 min to diagnose | the debugging knowledge base | — |
+| A user- or operator-observable change | `changelog` | Added, Changed, Deprecated, Removed, Fixed or Security — one heading for each the change touches, each bullet under exactly one |
+| A bug whose first explanation was wrong, whose cause was not where the symptom was, or whose first fix did not hold | the debugging knowledge base | — |
 | A decision affecting multiple files or future choices | the decision records | — |
 
 Internal refactors, test-only changes and formatting sweeps need no changelog
@@ -66,7 +67,10 @@ Then fill it in:
   is what someone will search for, so phrase it as the observation, not the
   diagnosis. `Prevention` names the rule or check that now encodes the lesson;
   if neither exists yet, that is a signal worth raising rather than a field to
-  leave vague.
+  leave vague. Where one exists, name it once more as a typed link on a last
+  line, `**Related:** RULE:<name>` or `SCRIPT:<file>`: without that line
+  `make graph-impact` does not find this entry when somebody wants to delete
+  the rule.
 - **Decision record** — Michael Nygard format: Status, Context, Decision,
   Consequences. Rejected options go inside Context, one line and its trade-off
   each, because they are part of the forces that made the decision necessary —
@@ -82,6 +86,10 @@ make lint                   # drift check + identifier gate + shape check
 Commit the fragment **and** the regenerated artifact together. A fragment
 without its regenerated artifact fails the drift check; an artifact edited
 without its fragment fails it the other way.
+
+`CHANGELOG.md` does not change where `registries.json` says
+`"assemble": "at-release"`: the entry waits in `changelog.d/` until a release
+writes it there. Commit the fragment alone, and leave the file as it is.
 
 ## Failure modes
 
