@@ -325,9 +325,35 @@ if [ "$WITH_NOTICE" -eq 0 ] && [ -t 0 ] && [ ! -e "$TARGET/$NOTICE_WORKFLOW" ] \
   case "$_answer" in y|Y|yes|YES|Yes|j|J|ja|Ja) WITH_NOTICE=1 ;; esac
 fi
 
+# A copy that failed ends the run. The callers below write `install_file … || true`,
+# and that switches `set -e` off inside the function: the run used to go on, list
+# the file under "Installed" and end with exit status 0.
+not_written() { # $1 = target-relative path, which was not there before this run
+  local _entry _new=""
+  # Half a file would be kept as the project's own by the next run.
+  rm -rf "${TARGET:?}/$1" 2>/dev/null || true
+  for _entry in ${INSTALLED[@]+"${INSTALLED[@]}"}; do
+    case "$_entry" in ".gitattributes (registry block"*) ;; *) _new="$_new    $_entry"$'\n' ;; esac
+  done
+  {
+    echo "ERROR: could not write $1 in $TARGET. The line above says why."
+    echo "The install stopped there and is not complete."
+    if [ -n "$_new" ]; then
+      echo "This run had created:"; printf '%s' "$_new"
+      echo "Remove the cause and these files, then run the same command again."
+    else
+      echo "No other file was created. Remove the cause, then run the same command again."
+    fi
+  } >&2
+  exit 1
+}
+
+# -L as well as -e: a link whose target is missing is there, and not the kit's.
+there() { [ -e "$1" ] || [ -L "$1" ]; }
+
 install_file() { # $1 = kit-relative src, $2 = target-relative dst, $3 = "x" for executable
   local src="$KIT_DIR/$1" dst="$TARGET/$2"
-  if [ -e "$dst" ]; then
+  if there "$dst"; then
     SKIPPED+=("$2 (already exists — left untouched)")
     return 1
   fi
@@ -335,9 +361,8 @@ install_file() { # $1 = kit-relative src, $2 = target-relative dst, $3 = "x" for
     SKIPPED+=("$2 (declined in $DECLINE_LIST)")
     return 1
   fi
-  mkdir -p "$(dirname "$dst")"
-  cp "$src" "$dst"
-  if [ "${3:-}" = "x" ]; then chmod +x "$dst"; fi
+  { mkdir -p "$(dirname "$dst")" && cp "$src" "$dst"; } || not_written "$2"
+  if [ "${3:-}" = "x" ]; then chmod +x "$dst" || not_written "$2"; fi
   INSTALLED+=("$2")
   return 0
 }
@@ -351,7 +376,7 @@ retarget_rule_links() { # $1 = target-relative file: rewrite .claude/rules/ link
 
 install_dir() { # $1 = kit-relative src dir, $2 = target-relative dst dir
   local src="$KIT_DIR/$1" dst="$TARGET/$2"
-  if [ -e "$dst" ]; then
+  if there "$dst"; then
     SKIPPED+=("$2 (already exists — left untouched)")
     return 1
   fi
@@ -359,8 +384,7 @@ install_dir() { # $1 = kit-relative src dir, $2 = target-relative dst dir
     SKIPPED+=("$2/ (declined in $DECLINE_LIST)")
     return 1
   fi
-  mkdir -p "$(dirname "$dst")"
-  cp -r "$src" "$dst"
+  { mkdir -p "$(dirname "$dst")" && cp -r "$src" "$dst"; } || not_written "$2/"
   INSTALLED+=("$2/")
   return 0
 }
@@ -374,13 +398,12 @@ install_tree() { # $1 = kit-relative src dir, $2 = target-relative dst dir
   local any=1
   while IFS= read -r file; do
     rel="${file#"$src"/}"
-    if [ -e "$dst/$rel" ]; then
+    if there "$dst/$rel"; then
       SKIPPED+=("$2/$rel (already exists — left untouched)")
     elif declined "$2/$rel"; then
       SKIPPED+=("$2/$rel (declined in $DECLINE_LIST)")
     else
-      mkdir -p "$(dirname "$dst/$rel")"
-      cp "$file" "$dst/$rel"
+      { mkdir -p "$(dirname "$dst/$rel")" && cp "$file" "$dst/$rel"; } || not_written "$2/$rel"
       INSTALLED+=("$2/$rel")
       any=0
     fi

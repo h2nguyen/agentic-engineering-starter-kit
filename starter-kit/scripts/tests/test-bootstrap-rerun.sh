@@ -19,7 +19,9 @@
 #      anything is written — committed, it becomes an embedded repository;
 #   7. a first install into a target with an agent workspace of its own stops
 #      before anything is written and names the Harmonize track, until
-#      --alongside-existing says the user approved installing beside it.
+#      --alongside-existing says the user approved installing beside it;
+#   8. a file that cannot be written ends the run with an error; it is never
+#      listed as installed.
 #
 # Usage: test-bootstrap-rerun.sh [-v]
 set -uo pipefail
@@ -1041,6 +1043,44 @@ N="$WORK/starter-kit-copy"; fresh_repo "$N"; cp -R "$KIT_DIR" "$N/starter-kit"
 [ "$rc" -eq 0 ] && [ -f "$N/CLAUDE.md" ] \
   && ok "control — a copy of starter-kit/ at the target's root still installs, as the README documents" \
   || bad "control: the documented starter-kit/ copy no longer installs (exit $rc)"
+
+echo "=== a file that cannot be written ends the run ==="
+# The installer went on after a failed copy, listed the file as installed and
+# ended with exit status 0. An agent reads that as a complete install.
+X="$WORK/clash"; fresh_repo "$X"; echo "not a directory" > "$X/scripts"; echo "* text=auto" > "$X/.gitattributes"
+out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [[ "$out" == *"could not write scripts/registry_tool.py"* ]] && [[ "$out" != *"+ scripts/"* ]] \
+  && ok "where scripts is a file, the run fails, names what it could not write and lists nothing of scripts/ as installed" \
+  || bad "a failed copy ended with exit $rc and $(printf '%s\n' "$out" | grep -c '^  + scripts/') files of scripts/ listed as installed"
+# What the message says to do has to work. A second run beside the files of
+# the first would be stopped by them: it takes them for the project's own.
+created() { printf '%s\n' "$1" | sed -n '/^This run had created:/,/^Remove the cause/s/^    \([^ ]*\).*/\1/p'; }
+( cd "$X" && rm -f scripts && created "$out" | while IFS= read -r f; do rm -rf "./$f"; done )
+"$BOOTSTRAP" --tool claude --target "$X" > "$WORK/clash-again.log" 2>&1 </dev/null; rc=$?
+[ "$rc" -eq 0 ] && [ -f "$X/scripts/registry_tool.py" ] && [ -f "$X/.starter-kit-version" ] && grep -q '^\* text=auto' "$X/.gitattributes" \
+  && ok "and once the cause and the files it lists are gone, the same command installs everything" \
+  || bad "after following the message the install still fails (exit $rc): $(sed -n '1,2p' "$WORK/clash-again.log" | tr '\n' ' ')"
+# A disk that fills up in the middle of a file. Kept, the half would be "yours"
+# to the next run and stay half. This cp writes ten bytes of it, then fails.
+X="$WORK/half"; fresh_repo "$X"; echo "* text=auto" > "$X/.gitattributes"; mkdir -p "$WORK/half-bin"
+{ echo '#!/bin/sh'
+  echo 'case "$2" in */check-kb-shape.sh) head -c 10 "$1" > "$2"; echo "cp: no space left on device" >&2; exit 1 ;; esac'
+  echo "exec '$(command -v cp)' \"\$@\""; } > "$WORK/half-bin/cp"; chmod +x "$WORK/half-bin/cp"
+out="$(PATH="$WORK/half-bin:$PATH" "$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [[ "$out" == *"could not write scripts/check-kb-shape.sh"* ]] && [ ! -e "$X/scripts/check-kb-shape.sh" ] \
+  && ok "a file that was written halfway does not stay" || bad "half a file was left behind, or the run did not fail (exit $rc)"
+grep -q '^# >>> starter-kit registries' "$X/.gitattributes" && [ -n "$(created "$out")" ] && [[ "$(created "$out")" != *gitattributes* ]] \
+  && ok "and the files it says to remove leave out the project's own .gitattributes, to which a block was added" \
+  || bad "the message asks to remove a file of the project's own"
+X="$WORK/dangling-link"; fresh_repo "$X"
+if ln -s nowhere.mk "$X/Makefile" 2>/dev/null && [ -L "$X/Makefile" ]; then
+  out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] && [[ "$out" == *"= Makefile (already exists"* ]] && [ ! -e "$X/nowhere.mk" ] \
+    && ok "a link whose target is missing is kept and reported as already there, and nothing is written through it" \
+    || bad "a Makefile that links to a missing file: exit $rc, $(printf '%s\n' "$out" | grep -m1 ' Makefile')"
+else
+  echo "  skip — symbolic links unavailable"
+fi
 
 echo "=== a target with an agent workspace of its own: stop, then harmonize ==="
 # Run by an agent from a one-line prompt, the installer was the first thing to
