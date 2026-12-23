@@ -251,7 +251,7 @@ GitHub's workflows and says so.
    stays green meanwhile. Then make `lint` a required status check on the
    default branch. With both done, the setup is live. Not on GitHub:
    [CI on another platform](#ci-on-another-platform).
-7. Grow by signal, not speculation: rules when you repeat an instruction, skills
+6. Grow by signal, not speculation: rules when you repeat an instruction, skills
    when you repeat a workflow, agents when you repeat a review comment,
    enforcement scripts when a documented rule gets violated anyway. See the
    guide § 4–§ 5.

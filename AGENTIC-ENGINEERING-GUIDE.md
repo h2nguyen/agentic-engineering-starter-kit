@@ -258,7 +258,7 @@ your-repo/
 2. Structure: identity → working principles → commands → traps → non-negotiable rules table → rule index → debugging protocol. No stack table and no list of directories: an agent reads those from the files, and a copy goes stale.
 3. Every non-negotiable rule is one table row: the imperative + the link to its rule file. No explanations inline. The imperative is complete in its row, because most tools load no rule file by themselves. Where a skill does the work, the row names it.
 4. State facts an agent needs for decisions (ports, credentials locations, command names) — not narrative history.
-5. It is versioned and PR-reviewed like code. Wrong constitution lines are bugs.
+5. It is versioned and PR-reviewed like code. Wrong constitution lines are bugs. Where several people can merge, name the one whose approval a change to it needs, and the same for rules, skills, hooks and workflows: every later session follows them. On GitHub that is a `CODEOWNERS` file, which holds once branch protection has "Require review from Code Owners" on. GitLab has the same from its Premium tier on.
 
 **Template** (starter kit: `constitution.md.template` — `bootstrap.sh` installs it under the filename your tool expects: `CLAUDE.md`, `AGENTS.md`, `.github/copilot-instructions.md`, …)
 

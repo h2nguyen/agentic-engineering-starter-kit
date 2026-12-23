@@ -499,7 +499,7 @@ the check is not deferred.
   removed or shortened — grep the tooling before deleting anything that looks
   like a marker; artifacts-you-touch only, never a sweep, and a request to
   strip all comments from a module is declined; audience-visible surfaces carry
-  no decision narrative, vendor names, ticket ids or compliance claims; every
+  no decision narrative, vendor names, ticket stories or compliance claims; every
   TODO carries a tracking id; deliberately ungated, because a density linter
   cannot tell a mandated marker from narration.
 - **shared-registries** — the A.9 pattern as a rule: fragment layout, the
