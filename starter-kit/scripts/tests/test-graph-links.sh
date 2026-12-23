@@ -364,6 +364,46 @@ contract_shape_gate_reads_entries() {
     || ok "control: an entry below a code block that is never closed is still checked"
 }
 
+# Two numbered entries that both landed are cited by one number. Rule, skill and
+# registry gate say: record the pair. The shape gate has to know it as well.
+contract_shape_gate_knows_recorded_pairs() {
+  local repo="$WORK/pair" kb out
+  scaffold "$repo" .claude/rules
+  kb="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d"
+  sed 's/"name": "debugging-kb",/"name": "debugging-kb", "id_scheme": "numeric",/' "$repo/registries.json" > "$repo/r.new"
+  mv "$repo/r.new" "$repo/registries.json"
+  write_entry "$repo" one "RULE:testing"
+  mv "$kb/2026-11-14-one.md" "$kb/001-one.md"
+  sed 's/^# .*/# Entry two/' "$kb/001-one.md" > "$kb/001-two.md"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+
+  out="$(shape_gate "$repo")" && { bad "two entries with one number passed, and nobody recorded them"; show "$out"; } \
+    || ok "control: two entries with one number fail while nobody has recorded them"
+  case "$out" in
+    *".registry-id-duplicate-allowlist"*) ok "the message says what to do where both have landed" ;;
+    *) bad "the message forbids the only change left, where both have landed"; show "$out" ;;
+  esac
+
+  printf '# Sanctioned pairs\n\n%s %s  # both cited in released code\n' \
+    docs/DEBUGGING-KNOWLEDGE-BASE.d/001-one.md docs/DEBUGGING-KNOWLEDGE-BASE.d/001-two.md \
+    > "$repo/.registry-id-duplicate-allowlist"
+  out="$( cd "$repo" && ./scripts/check-registry-ids.sh 2>&1 )" && ok "control: the registry gate accepts the recorded pair" \
+    || { bad "the registry gate rejected a recorded pair"; show "$out"; }
+  out="$(shape_gate "$repo")" && ok "a recorded pair passes the shape gate too" \
+    || { bad "the shape gate rejects a pair the registry gate accepts"; show "$out"; }
+
+  { cat "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+    printf '\n'; sed 's/^# .*/## ISSUE-001: A third one, typed by hand/' "$kb/001-one.md"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")" && { bad "a third entry joined a recorded pair, and the shape gate passed it"; show "$out"; } \
+    || ok "control: a third entry with the number of a recorded pair fails"
+
+  sed 's/^# .*/# Entry three/' "$kb/001-one.md" > "$kb/001-three.md"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && { bad "a third fragment joined a recorded pair, and the shape gate passed it"; show "$out"; } \
+    || ok "control: a third fragment with that number fails too"
+}
+
 echo "=== control: what the older gates let through (this MUST reproduce the defect) ==="
 control_dangling_link_is_silent
 
@@ -383,6 +423,7 @@ fi
 echo ""
 echo "=== contract: the shape gate reads entries ==="
 contract_shape_gate_reads_entries
+contract_shape_gate_knows_recorded_pairs
 
 echo ""
 echo "=== $pass passed, $fail failed ==="

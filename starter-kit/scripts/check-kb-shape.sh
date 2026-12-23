@@ -118,13 +118,23 @@ if [ "$slug_count" -gt 0 ] && [ "$num_count" -gt 0 ]; then
   fail=1
 fi
 
-# 3. Unique identifiers
-dups="$(grep -oE "^## ${ANY_ID}" "$READ" | sort | uniq -d || true)"
+# 3. Unique identifiers. Those of a pair on record may stand twice, and no more
+#    often; which identifier two recorded files carry, the registry tool says.
+pairs=""
+if grep -q '^[^#[:space:]]' .registry-id-duplicate-allowlist 2>/dev/null; then
+  pairs="$("$_py" "$(dirname "${BASH_SOURCE[0]}")/registry_tool.py" check 2>&1 \
+    | sed -n 's/^note: \(.*\) is a sanctioned duplicate pair .*/\1/p' | tr '\n' ' ' || true)"
+fi
+dups="$(grep -oE "^## ${ANY_ID}" "$READ" | awk -v pairs="$pairs" '
+  BEGIN { n = split(pairs, p, " "); for (i = 1; i <= n; i++) twice[p[i]] = 1 }
+  { count[$2]++ }
+  END { for (id in count) if (count[id] > ((id in twice) ? 2 : 1)) print "## " id }' | sort || true)"
 if [ -n "$dups" ]; then
   echo "FAIL: $KB — duplicate entry identifiers (identifiers are stable and never reused):"
   printf '%s\n' "$dups"
   echo "      Rename the entry that is not yet on the default branch. Never"
-  echo "      renumber one that is: it is a citation target."
+  echo "      renumber one that is: it is a citation target. Where both are there"
+  echo "      already, record their two files in .registry-id-duplicate-allowlist."
   fail=1
 fi
 

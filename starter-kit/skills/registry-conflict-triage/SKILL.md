@@ -46,7 +46,7 @@ git status --short                       # which files, and how they conflicted
 | A clean merge, and the drift check names a line in a **released section** | union merge put a parallel branch's bullet into the section a release had just closed | Delete the lines it names, then `make registry-generate` |
 | The drift check says `BEFORE YOU REGENERATE` and names lines **in no file under …** | somebody typed an entry into the generated region, or a fragment changed | Move what was typed into a fragment (`registry_tool.py new`), then `make registry-generate`, which deletes those lines |
 | Conflict in a **fragment file** | two branches edited the same entry | Phase 3 |
-| **Duplicate identifier**, neither side merged | an allocator handed both branches the same number | Phase 3 |
+| **Duplicate identifier**, and one of the two entries is not on the default branch yet | an allocator handed both branches the same number | Phase 3 |
 | **Duplicate identifier**, both sides already on the default branch | too late to prevent; both may be cited | Phase 4 |
 | Add/add conflict on the **same fragment path** | two branches wrote the same entry independently | Phase 3 |
 | **Modify/delete** on a changelog fragment | one branch edited a bullet that a concurrent release already promoted and consumed | Phase 3 |
@@ -91,23 +91,22 @@ Merge them by hand if they are compatible; if they contradict, do not pick —
 say which two readings are in tension and hand it back. This is one of the few
 places where an agent guessing is more expensive than an agent stopping.
 
-**Duplicate identifier, neither side merged yet.** Rename the fragment on the
-branch that has not landed, then regenerate:
+**Duplicate identifier, one of the two not landed yet.** Rename that one, on its
+own branch. What cites it was written on that branch as well, so look there
+first (`main` stands for your default branch):
+
+```bash
+git diff origin/main...HEAD -- . ':!docs/DEBUGGING-KNOWLEDGE-BASE.md' | grep '^+.*ISSUE-007'
+```
+
+Change every citation it shows together with the name. A citation that is on
+the default branch already means the other entry: leave it. Then:
 
 ```bash
 git mv docs/DEBUGGING-KNOWLEDGE-BASE.d/007-mine.md \
        docs/DEBUGGING-KNOWLEDGE-BASE.d/008-mine.md
 make registry-generate && make lint
 ```
-
-Before renaming, confirm the identifier is not already cited:
-
-```bash
-grep -rn "ISSUE-007" --exclude-dir=.git .
-```
-
-Any hit outside the fragment itself means the identifier is in use — treat it
-as landed and go to Phase 4.
 
 **Modify/delete: an edit to a bullet the release already shipped.** The
 fragment is gone because its bullet now lives in a released section, which is

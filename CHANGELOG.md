@@ -119,6 +119,17 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - Where the project's file is `makefile` or `GNUmakefile`, which make reads before `Makefile`, the installer no longer adds a `Makefile` that is never read, and gives the two lines that chain the gates into yours. The coverage gate reads the file make reads.
 - Installed for Claude Code in a project with an `AGENTS.md` of its own, the kit switched that file off: Claude Code reads `AGENTS.md` by itself only while there is no `CLAUDE.md`. The new `CLAUDE.md` now ends with the line `@AGENTS.md`. The installer says so before and after, and names `AGENTS.md` files in subdirectories, which need the same. An install made before this release gets the note from `make constitution`.
 - `bootstrap.sh` without `--tool` uses the tool that `.starter-kit-version` names. Before, a re-run on an install for Cursor took it for one for `AGENTS.md` readers, and one in a repository with the files of two tools stopped and asked, so the first upgrade step did not run as written.
+- Two numbered knowledge-base entries that both landed under one number can be
+  recorded as a pair in `.registry-id-duplicate-allowlist`, as the
+  `shared-registries` rule says. `check-kb-shape.sh` did not read that file, so
+  `make lint` stayed red, and its message forbade the only change left. It now
+  accepts the recorded pair, still fails on a third entry with that number, and
+  names the file where the pair belongs. You get this by upgrade step 2.
+- The `registry-conflict-triage` skill renames an entry that has not landed yet.
+  It used to search the whole repository for the identifier first, found it in
+  the generated knowledge base every time, and so recorded a pair where one
+  rename was enough. It now looks at what the branch itself adds. You get this by
+  upgrade step 2.
 - On Codex, Cursor and GitHub Copilot the link gate finds a reviewer agent in `.cursor/agents/` or `.github/agents/`. A skill that hands its work to one failed `make lint` with "resolves to nothing". An existing install gets this with the entry for `registries.json` in upgrade step 4.
 - The installer's note on these tools says that it adds the hook for Claude Code only. It used to say that the hook is Claude Code's, and two lines later how to add it to Codex and Copilot CLI.
 - `make agent-feedback` in a shallow clone says that older commits were not read, and how to fetch them. It used to report fewer points and nothing else. You get this by upgrade step 2.
