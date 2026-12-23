@@ -15,6 +15,7 @@
 # Usage: test-parallel-merge.sh          # all scenarios
 #        test-parallel-merge.sh -v       # keep the scratch repos and show diffs
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 
 VERBOSE=0
 [ "${1:-}" = "-v" ] && VERBOSE=1

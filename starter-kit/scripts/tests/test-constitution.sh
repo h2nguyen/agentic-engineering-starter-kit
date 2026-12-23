@@ -14,6 +14,7 @@
 #
 # Usage: test-constitution.sh
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 
 GATE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/check-constitution.sh"
 WORK="$(mktemp -d)"

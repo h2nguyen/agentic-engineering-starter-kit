@@ -27,6 +27,7 @@
 #
 # Usage: test-bootstrap-rerun.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PY="$KIT_DIR/scripts/python.sh"   # Python under whatever name this machine gives it

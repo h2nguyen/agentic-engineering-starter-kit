@@ -16,6 +16,7 @@
 #
 # Usage: test-brownfield-adoption.sh [-v]
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 VERBOSE=0; [ "${1:-}" = "-v" ] && VERBOSE=1
 KIT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 PY="$KIT_DIR/scripts/python.sh"   # Python under whatever name this machine gives it
@@ -216,7 +217,7 @@ grep -q 'Search here before debugging.' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" &&
 
 # A repository with a Makefile and no other workflow gets one that runs
 # 'make lint' and nothing else, so its tests are in CI only if lint has them.
-grep -q "put your own test target on the new line too" "$WORK/bootstrap.log" \
+tr -s ' \n' '  ' < "$WORK/bootstrap.log" | grep "your tests.* put their targets on the new line too" >/dev/null \
   && ok "the lines to add say that the project's test target belongs on them" \
   || bad "the lines to add do not say that CI runs the project's tests only through 'make lint'"
 

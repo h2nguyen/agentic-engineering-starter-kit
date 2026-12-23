@@ -8,6 +8,7 @@
 # first one is here because the gate really did pass on a workflow that only
 # mentioned the target inside a comment.
 set -uo pipefail
+unset MAKEFLAGS MFLAGS MAKELEVEL   # of the make that runs this suite: the make it starts would answer differently
 
 GATE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/check-ci-lint-coverage.sh"
 WORK="$(mktemp -d)"
