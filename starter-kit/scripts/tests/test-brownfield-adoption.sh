@@ -197,8 +197,8 @@ for text in "Ledger export endpoint (#41)." "Retry no longer swallows timeouts (
 done
 grep -qF "Multi-tenant accounts." "$R/CHANGELOG.md" && grep -qF "(#41)" "$R/CHANGELOG.md" \
   && ok "every changelog bullet survives adoption; released section untouched"
-awk '/## \[1\.2\.0\]/{f=1} f' "$R/CHANGELOG.md" | grep -q 'Multi-tenant' && ok "released [1.2.0] section still holds its own bullet" || bad "released section damaged"
-ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep -q '^001-' && ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep -q '^002-' \
+awk '/## \[1\.2\.0\]/{f=1} f' "$R/CHANGELOG.md" | grep 'Multi-tenant' >/dev/null && ok "released [1.2.0] section still holds its own bullet" || bad "released section damaged"
+ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep '^001-' >/dev/null && ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep '^002-' >/dev/null \
   && ok "both KB entries became fragments, numbered as before (### heading and ' - ' separator accepted)" \
   || bad "KB fragments missing: $(ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/")"
 grep -q '^## ISSUE-001: Cache warms before config' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" \
@@ -312,7 +312,7 @@ cfg="$("$PY" -c "import json;c=json.load(open('$D/registries.json'));a=[r for r 
 ( cd "$D" && ./scripts/check-registry-ids.sh >/dev/null 2>&1 ) \
   && ok "the identifier gate passes on them: three records in one year are three identifiers" \
   || bad "the identifier gate rejects date-named records: $( cd "$D" && ./scripts/check-registry-ids.sh 2>&1 | head -1 )"
-( cd "$D" && "$PY" scripts/registry_tool.py list 2>/dev/null ) | grep -q 'ADR-YYYY-MM-DD' \
+( cd "$D" && "$PY" scripts/registry_tool.py list 2>/dev/null ) | grep 'ADR-YYYY-MM-DD' >/dev/null \
   && ok "and are cited by date and slug, not by year" || bad "the declared identifier shape is not ADR-YYYY-MM-DD-<slug>"
 new="$( cd "$D" && "$PY" scripts/registry_tool.py new --registry adr --title "Fourth decision" --date 2026-09-04 2>/dev/null | tail -1 )"
 [ "$new" = "docs/adr/2026-09-04-fourth-decision.md" ] && ok "a new record follows the convention that was there" \

@@ -145,7 +145,7 @@ grep -q "under 'test:'" "$WORK/run1.log" \
 # Green on the machine that installed it, red on the pull request: a CI run has
 # the repository and not what the project's tests need to start.
 tr '\n' ' ' < "$WORK/run1.log" | tr -s ' ' | grep 'installs what your project needs for its tests' >/dev/null \
-  && grep -B 6 'run: make lint' "$R/.github/workflows/lint.yml" | grep -q '#   - run: npm ci' \
+  && grep -B 6 'run: make lint' "$R/.github/workflows/lint.yml" | grep '#   - run: npm ci' >/dev/null \
   && ok "the next steps and the workflow say where the project's dependencies are installed in CI" \
   || bad "neither the next steps nor the workflow say that CI starts without the project's dependencies"
 mkdir -p "$WORK/own-ci/.github/workflows"; fresh_repo "$WORK/own-ci"; printf 'name: lint\non: [pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make lint\n' > "$WORK/own-ci/.github/workflows/lint.yml"
@@ -204,7 +204,7 @@ T="$WORK/second-layout"; fresh_repo "$T"
 "$BOOTSTRAP" --tool copilot --target "$T" >/dev/null 2>&1
 "$BOOTSTRAP" --tool claude --target "$T" > "$WORK/second-layout.log" 2>&1
 [ -f "$T/.claude/rules/comments-and-annotations.md" ] && [ -f "$T/.claude/rules/project-annotations.md" ] \
-  && ( cd "$T" && ./scripts/check-constitution.sh CLAUDE.md 2>&1 | grep -q "project-annotations.md' names a file that does not exist" ); rc=$?
+  && ( cd "$T" && ./scripts/check-constitution.sh CLAUDE.md 2>&1 | grep "project-annotations.md' names a file that does not exist" >/dev/null ); rc=$?
 [ -f "$T/.claude/rules/project-annotations.md" ] && [ "$rc" -ne 0 ] \
   && ok "a second tool layout added to a repository that has the kit gets the rule and its project half, and its constitution links nothing that is missing" \
   || bad "adding --tool claude to a copilot install left .claude/rules/ without project-annotations.md"
@@ -453,7 +453,7 @@ echo "=== the setup texts say which commands not to run ==="
 # Each of them asks for a command to be run before it is written down. Without
 # the exception that asks an agent to try the project's deploy or reset as well.
 names_exception() { # $1 = file — it names the kinds not to run, and how to write such a command down
-  tr '\n' ' ' < "$1" | tr -s ' ' | grep -q 'deploys, publishes, deletes data or changes a database.*not run, ask first'
+  tr '\n' ' ' < "$1" | tr -s ' ' | grep 'deploys, publishes, deletes data or changes a database.*not run, ask first' >/dev/null
 }
 for text in "$WORK/run1.log" "$KIT_DIR/SETUP-PROMPT.md" "$KIT_DIR/../INSTALLING.md"; do
   name="$(basename "$text")"; [ "$name" = run1.log ] && name="the installer's next steps"
@@ -601,7 +601,7 @@ for tool in claude agents cursor copilot; do
   # citer that is a Claude Code skill is not installed on the other three.
   uncited=""
   for rule in $expected_rules; do
-    ( cd "$R" && "$PY" -B scripts/graph_tool.py impact "RULE:${rule%.md}" 2>&1 ) | grep -q '^Cited by (0)' \
+    ( cd "$R" && "$PY" -B scripts/graph_tool.py impact "RULE:${rule%.md}" 2>&1 ) | grep '^Cited by (0)' >/dev/null \
       && uncited="$uncited ${rule%.md}"
   done
   [ -z "$uncited" ] && ok "$tool: every shipped rule is named by a typed link of another installed artifact" \
@@ -841,14 +841,14 @@ frontmatter() { awk 'NR==1 && $0!="---" {exit} NR>1 && $0=="---" {exit} NR>1' "$
 rule_text() { # the file without a leading frontmatter block and the blank line after it
   awk 'NR==1 && $0=="---" {fm=1; next} fm && $0=="---" {fm=0; gap=1; next} fm {next} gap {gap=0; if ($0=="") next} {print}' "$1"
 }
-scoped() { [ "$(sed -n 1p "$1")" = "---" ] && frontmatter "$1" | grep -q '^paths:'; }
+scoped() { [ "$(sed -n 1p "$1")" = "---" ] && frontmatter "$1" | grep '^paths:' >/dev/null; }
 R="$WORK/claude"; rd="$R/.claude/rules"
 scoped "$rd/shared-registries.md" \
   && ok "a fresh install binds the registries rule to paths" || bad "shared-registries.md has no paths: header"
 missing=""
 for want in 'changelog.d/**' 'CHANGELOG.md' 'docs/DEBUGGING-KNOWLEDGE-BASE.d/**' 'docs/DEBUGGING-KNOWLEDGE-BASE.md' 'docs/adr/**' \
             'registries.json' 'registry.mk' '.gitattributes' '.registry-id-duplicate-allowlist'; do
-  frontmatter "$rd/shared-registries.md" | grep -qxF "  - \"$want\"" || missing="$missing $want"
+  frontmatter "$rd/shared-registries.md" | grep -xF "  - \"$want\"" >/dev/null || missing="$missing $want"
 done
 [ -z "$missing" ] && ok "to every registry registries.json declares, and to the registry layer's own files" \
   || bad "the registries rule's header lacks:$missing"
@@ -875,10 +875,10 @@ R="$WORK/sourced"; fresh_repo "$R"; rd="$R/.claude/rules"
 "$BOOTSTRAP" --tool claude --target "$R" --source-paths 'src/**,tools/**' > "$WORK/sourced.log" 2>&1 || bad "bootstrap with --source-paths exited non-zero"
 missing=""
 for want in 'src/**' 'tools/**' '.github/**' '.claude/hooks/**' 'Makefile' 'registry.mk'; do
-  frontmatter "$rd/comments-and-annotations.md" | grep -qxF "  - \"$want\"" || missing="$missing comments:$want"
+  frontmatter "$rd/comments-and-annotations.md" | grep -xF "  - \"$want\"" >/dev/null || missing="$missing comments:$want"
 done
 for want in 'src/**' 'tools/**' 'changelog.d/**' 'CHANGELOG.md'; do
-  frontmatter "$rd/versioning-and-changelog.md" | grep -qxF "  - \"$want\"" || missing="$missing versioning:$want"
+  frontmatter "$rd/versioning-and-changelog.md" | grep -xF "  - \"$want\"" >/dev/null || missing="$missing versioning:$want"
 done
 [ -z "$missing" ] && ok "--source-paths binds the comments rule and the versioning rule to those paths and to the kit files each is about" \
   || bad "headers lack:$missing"
@@ -899,7 +899,7 @@ always="$(for f in "$rd"/*.md; do scoped "$f" || basename "$f" .md; done | sort 
 norow=""
 for f in "$rd"/*.md; do
   scoped "$f" || continue
-  awk '/^## Non-Negotiable Rules/ {on=1; next} on && /^## / {exit} on' "$R/CLAUDE.md" | grep -q "(.claude/rules/$(basename "$f"))" \
+  awk '/^## Non-Negotiable Rules/ {on=1; next} on && /^## / {exit} on' "$R/CLAUDE.md" | grep "(.claude/rules/$(basename "$f"))" >/dev/null \
     || norow="$norow $(basename "$f" .md)"
 done
 [ -z "$norow" ] && ok "every rule bound to paths has its one-line form in the constitution's always-loaded table" \
@@ -923,8 +923,8 @@ R="$WORK/sourced-bad"; fresh_repo "$R"
 R="$WORK/sourced-brownfield"; fresh_repo "$R"; mkdir -p "$R/docs/decisions"
 printf '# Use Postgres\n\n## Status\n\nAccepted\n\n## Context\n\nc\n\n## Decision\n\nd\n\n## Consequences\n\ne\n' > "$R/docs/decisions/0001-use-postgres.md"
 "$BOOTSTRAP" --tool claude --target "$R" > "$WORK/sourced-brownfield.log" 2>&1
-frontmatter "$R/.claude/rules/shared-registries.md" | grep -qxF '  - "docs/decisions/**"' \
-  && ! frontmatter "$R/.claude/rules/shared-registries.md" | grep -q 'docs/adr' \
+frontmatter "$R/.claude/rules/shared-registries.md" | grep -xF '  - "docs/decisions/**"' >/dev/null \
+  && ! frontmatter "$R/.claude/rules/shared-registries.md" | grep 'docs/adr' >/dev/null \
   && ok "the header names the registries where this repository keeps them (docs/decisions/), not where a fresh install would" \
   || bad "the registries rule is not bound to docs/decisions/**: $(frontmatter "$R/.claude/rules/shared-registries.md" | grep -c . ) header lines"
 # What else must not reach the header, or must not stop a run it has no part in.
@@ -942,8 +942,8 @@ R="$WORK/sourced-dir"; fresh_repo "$R"; mkdir -p "$R/src"; : > "$R/src/keep"
   || bad "--source-paths 'src' was accepted for a directory (exit $rc)"
 R="$WORK/sourced-space"; fresh_repo "$R"
 "$BOOTSTRAP" --tool claude --target "$R" --source-paths 'src/my dir/**,dir/**' > "$WORK/sourced-space.log" 2>&1
-frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep -qxF '  - "src/my dir/**"' \
-  && frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep -qxF '  - "dir/**"' \
+frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep -xF '  - "src/my dir/**"' >/dev/null \
+  && frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep -xF '  - "dir/**"' >/dev/null \
   && ok "a glob with a space is written whole, and a later glob that is its tail is not taken for a duplicate" \
   || bad "globs with a space: $(frontmatter "$R/.claude/rules/versioning-and-changelog.md" | tr '\n' ' ')"
 R="$WORK/sourced-copilot"; fresh_repo "$R"
@@ -960,7 +960,7 @@ R="$WORK/sourced-oddjson"; fresh_repo "$R"; printf '[]\n' > "$R/registries.json"
 # flag without a word, on the one tool where it means something.
 R="$WORK/sourced"
 "$BOOTSTRAP" --tool claude --target "$R" --source-paths 'app/**' > "$WORK/sourced-rerun.log" 2>&1
-! frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep -q 'app/' \
+! frontmatter "$R/.claude/rules/versioning-and-changelog.md" | grep 'app/' >/dev/null \
   && grep -q 'source-paths.*comments-and-annotations.*versioning-and-changelog\|not bound.*comments-and-annotations' "$WORK/sourced-rerun.log" \
   && ok "on a re-run --source-paths changes no existing rule, and the installer names the rules it did not bind and why" \
   || bad "a re-run with --source-paths says nothing about the rules it left unbound"

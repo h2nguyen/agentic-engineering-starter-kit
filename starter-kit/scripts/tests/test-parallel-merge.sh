@@ -645,7 +645,7 @@ contract_triage_keeps_released_sections() { # $1 = merge | rebase | into-main | 
     rebase) git -C "$repo" rebase -q main ;;
     *)      git -C "$repo" checkout -q main; git -C "$repo" merge -q --no-edit other ;;
   esac >/dev/null 2>&1
-  git -C "$repo" diff --name-only --diff-filter=U | grep -qx CHANGELOG.md \
+  git -C "$repo" diff --name-only --diff-filter=U | grep -x CHANGELOG.md >/dev/null \
     || { bad "[triage/$how] the changelog did not conflict — the test no longer measures anything"; return; }
 
   # The commands as the skill prints them, with the side its comments choose.
