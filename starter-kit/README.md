@@ -618,6 +618,7 @@ nothing. A submodule that carries the kit keeps its own `make lint` as the gate.
 | To | Do this |
 |---|---|
 | Switch it off for one run | `WORKSPACE_GRAPH_HOOK=off` in the environment |
+| Let Claude Code review pull requests in CI | Add `--settings '{"disableAllHooks": true}'` to its arguments. Hooks are code from the checkout. Where that is a pull request, its author decides what they run, with the job's secrets and without a question. `WORKSPACE_GRAPH_HOOK=off` is not enough: the scripts start before it is read, and a pull request can add a hook of its own to `.claude/settings.json` |
 | Remove it | Delete the `PostToolUse` and `Stop` entries that name `workspace-graph.py` from `.claude/settings.json` |
 | Have it in every session | Start Claude Code in the repository's root. A session started in a subfolder does not read the root's `.claude/settings.json`, so the hook does not run there |
 | See why it said nothing | `WORKSPACE_GRAPH_HOOK_DEBUG=1`; the reason goes to the hook's stderr |

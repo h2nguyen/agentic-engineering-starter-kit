@@ -67,7 +67,7 @@ LABELS = ("Related", "Enforces", "Hands off to")
 # keeps a kind somewhere else declares it under "graph": {"nodes": {...}} in
 # registries.json — that entry replaces the default for that kind only.
 # .agents/skills/ is declared there, by `registry_tool.py init`: a default
-# would start judging files of a repository that passes today (ADR-0027).
+# would start judging files of a repository that passes today.
 # DOC is deliberately last: it is the catch-all, and a file a more specific
 # kind has claimed is not also a document.
 DEFAULT_NODES = {
@@ -101,6 +101,13 @@ FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # continues on the next comment line.
 TRAILING_NOTE = re.compile(r"\s(?:—|–|--|-)(?:\s.*)?$")
 SECTION_POINTER = re.compile(r"\s+§.*$")
+# Characters of a token a message quotes; an identifier the kit derives has
+# fewer. What a file says can reach an agent through the hook, so it is cut.
+TOKEN_SHOWN = 120
+
+
+def quoted(token: str) -> str:
+    return repr(token if len(token) <= TOKEN_SHOWN else token[:TOKEN_SHOWN] + "…")
 
 
 class GraphError(Exception):
@@ -420,7 +427,7 @@ class Graph:
 
         if "<" in token or ">" in token:
             return reject(
-                f"{label} link {token!r} is an unfilled placeholder.",
+                f"{label} link {quoted(token)} is an unfilled placeholder.",
                 "Name the artifact, or delete the line if there is none.",
             )
         if token == HUMAN:
@@ -451,7 +458,7 @@ class Graph:
             kinds = ", ".join(f"{k}:<name>" for k in self.globs)
             ids = ", ".join(f"{p}-…" for p in sorted(self.entry_ids)) or "none declared"
             lines = [
-                f"{label} link {token!r} is not a typed link this repository knows.",
+                f"{label} link {quoted(token)} is not a typed link this repository knows.",
                 f"Artifact links: {kinds}. Registry identifiers: {ids}."
                 + (f" Hand-offs may also name {HUMAN}." if label == "Hands off to" else ""),
             ]
@@ -500,7 +507,7 @@ class Graph:
     def _missing_file(self, label: str, token: str, kind: str, name: str) -> list[str]:
         known = sorted({n.name for n in self.nodes if n.kind == kind and not n.is_entry})
         looked = self._looked_in(kind)
-        lines = [f"{label} link {token!r} resolves to nothing."]
+        lines = [f"{label} link {quoted(token)} resolves to nothing."]
         if not known:
             lines.append(f"This repository has no {kind} artifacts (looked in {looked}).")
             lines.append(
@@ -508,7 +515,7 @@ class Graph:
                 f'"graph": {{"nodes": {{"{kind}": ["<glob>"]}}}}'
             )
             return lines
-        lines.append(f"No {kind} named {name!r} in {looked}.")
+        lines.append(f"No {kind} named {quoted(name)} in {looked}.")
         close = difflib.get_close_matches(name, known, n=2, cutoff=0.5)
         if close:
             lines.append("Did you mean " + " or ".join(f"{kind}:{c}" for c in close) + "?")
@@ -518,7 +525,7 @@ class Graph:
 
     def _missing_entry(self, label: str, token: str, kind: str) -> list[str]:
         known = sorted(self.entry_ids[kind])
-        lines = [f"{label} link {token!r} resolves to nothing: no {kind} entry has that identifier."]
+        lines = [f"{label} link {quoted(token)} resolves to nothing: no {kind} entry has that identifier."]
         close = difflib.get_close_matches(token, known, n=2, cutoff=0.6)
         if close:
             lines.append("Did you mean " + " or ".join(close) + "?")

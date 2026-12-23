@@ -946,8 +946,8 @@ say_settings() {
   echo "     theirs and was left untouched. The hook tells the agent what cites a file it edits, and"
   echo "     holds a turn once when a typed link broke. Add these two entries inside \"hooks\""
   echo "     (the whole file to compare with: $KIT_DIR/settings.json.template):"
-  echo '         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit", "timeout": 20}]}],'
-  echo '         "Stop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop", "timeout": 30}]}]'
+  echo '         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit || true", "timeout": 20}]}],'
+  echo '         "Stop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop || true", "timeout": 30}]}]'
 }
 say_open_env() {
   # One 'git add -A' puts such a file into the history, and no gate would say so.

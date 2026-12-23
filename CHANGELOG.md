@@ -71,6 +71,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - A changelog bullet that breaks something for its reader opens with
   `**Breaking:**`, so whoever cuts the release sees it.
 - The template for a new rule says when to open it with a `paths:` header.
+- The kit's README says how to keep hooks out of a CI job in which Claude Code reviews pull requests: `--settings '{"disableAllHooks": true}'`. `WORKSPACE_GRAPH_HOOK=off` is not enough there.
 
 <!-- category: Deprecated -->
 
@@ -161,6 +162,12 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   as written now start through `scripts/python.sh` or a make target.
 - The kit's scripts keep LF line endings in a checkout made with `core.autocrlf=true`, where bash started none of them (`env: 'bash\r': No such file or directory`). An existing install adds the three `scripts/` lines of the kit's `gitattributes.template` to its `.gitattributes`.
 - The suites the kit installs, which `make lint` runs in a fresh install, pass whatever the developer's own git configuration says. `merge.conflictStyle = zdiff3` or `diff3` made the merge suite report a "SILENT corruption" that was none, `core.autocrlf = true` failed one of its controls, and a global `core.hooksPath` could refuse the commits the suites make.
+- GitHub Copilot CLI runs the hooks in `.claude/settings.json` too, and there the hook never said anything: Copilot names the edited file in another field and reads the answer from another one. It now reads the edits of Copilot and of OpenAI Codex, a patch that touches several files included, and answers in the form each of them passes on to the model.
+- The hook no longer takes a directory for the project because a `.git` file in it says so. An unpacked archive could carry such a file, and the archive's own `scripts/graph_tool.py` then ran after an edit in it. The hook now also asks `git worktree list`.
+- A broken typed link in a file with a space in its name holds the turn like any other. Until now the turn ended without a word, and only `make lint` reported it.
+- What the hook quotes from a file is short: at most 120 characters of a token and 40 lines. A single line of a Markdown file could put 20,000 characters into the agent's context. The message also says that the quoted text comes from the file and not from the user.
+- The hook does not follow a symbolic link in the place of its directory in the temporary directory. On a machine where that directory is shared, such a link made it delete files older than two days somewhere else.
+- A hook that is registered while its file is missing — declined in `.starter-kit-declined`, or deleted — no longer hands an error to the model after every edit. New installs register the two commands with `|| true` at the end. The installer does not change your `.claude/settings.json`: add it there yourself if you want it. You get the other repairs by copying the hook and the scripts, upgrade step 2.
 - An entry typed by hand into the generated part of `CHANGELOG.md` or of the knowledge base is no longer lost without a word. `make registry-drift` gave one advice for every difference, "regenerate", and regenerating deletes such an entry. It now names each line that is in no fragment, with its line number, and says how to keep it. `make registry-generate` prints the lines it deletes, and `registry_tool.py release` stops before it drops one.
 - `make registry-drift` names lines it could not see before: a bullet that starts with `*` or `+`, and plain text in the generated part. They are a `NOTE`, and the gate still passes.
 - For a file without the generated region the gate names `registry_tool.py adopt` first. Its old advice, to put the two marker lines "where the entries belong", deleted the entries when they were put around them.

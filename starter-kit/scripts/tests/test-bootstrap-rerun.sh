@@ -1124,6 +1124,16 @@ case "$handoffs" in
   *) ok "the installed meta loop declares its human approval gates as hand-offs" ;;
 esac
 
+echo "=== what is installed cites nothing that stays in the kit ==="
+# The guide and the kit's decision records are not installed: "(guide § 3.8)" or
+# "(ADR-0012)" sends the reader to a file their repository does not have.
+cites_kit() { grep -rnE --exclude-dir=.git --exclude-dir=tests 'guide §|AGENTIC-ENGINEERING-GUIDE|ADR-00(0[3-9]|[1-9][0-9])' "$@"; }
+out="$(cites_kit "$R" | sed "s|^$R/||" | cut -c1-140 | head -5)"
+[ -z "$out" ] && ok "no installed file names the guide or one of the kit's decision records" \
+  || bad "installed files name what is not installed:"$'\n'"$out"
+printf '# nobody here reviewed it (ADR-0012).\n' > "$WORK/cites.txt"
+cites_kit "$WORK/cites.txt" >/dev/null && ok "control — such a line is found" || bad "control: the search finds nothing at all"
+
 echo "=== the workspace changelog is one file per run ==="
 # It was one file, "newest first": every setup pass, audit and coach cycle
 # inserted at the same line, which is the shape the shared-registries rule

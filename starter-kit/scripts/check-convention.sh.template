@@ -2,7 +2,7 @@
 # Enforces: RULE:<domain> § <section> — <rule name>
 # Escape: commit-message marker [<marker>] anywhere on the branch.
 #
-# Design rules (guide § 3.8):
+# Design rules:
 #   - Name the rule in the header as a typed link — RULE:<its file name without
 #     .md>. The link gate fails if that rule is ever renamed or deleted, and
 #     `make graph-impact NODE=RULE:<domain>` finds this script from the rule.

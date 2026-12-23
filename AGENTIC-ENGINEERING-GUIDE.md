@@ -547,13 +547,13 @@ Use a `SessionStart` hook when agent sessions need environment setup (toolchains
 
 Add it when sessions keep fighting their environment, not before. The kit ships the skeleton as a template (`docs/agent-templates/session-start.sh.template`) and registers nothing: a hook that sets up nothing is one more thing every session waits for, and whatever a `SessionStart` hook prints is added to the session's context, where the agent reads it as fact. Print a state only after the step that checked it (ADR-0015).
 
-A hook that cannot run is a guard that silently stops guarding: Claude Code treats its failure as a non-blocking error, and nothing turns red. Five ways that happens, each seen in a real adoption:
+A hook that cannot run is a guard that silently stops guarding: Claude Code treats its failure as a non-blocking error, and nothing turns red. Since Claude Code 2.1.295 a hook's entry can say `"onFailure": "block"`: a hook that fails then blocks the action. Set it for a guard, never for a hook that only adds context. Five ways a hook fails, each seen in a real adoption:
 
 - **An unquoted path.** Hook commands run through `sh -c`; `$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh` splits at a space in the project path and exits 127 — every hook at once. Write `"\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/x.sh"`.
 - **A lost executable bit.** A hook committed as mode `100644` does not run in any fresh clone. Gate it: every hook is `100755` in `git ls-files -s`.
 - **A missing tool.** A guard that parses its input with `jq` does nothing where `jq` is absent — including a Stop hook's `stop_hook_active` loop guard, which then fails *open* and forces continuation after continuation. Parse with what the gates already require (`python3`), or report the missing tool from `SessionStart`.
 - **A fixed interpreter name.** `python3 …` in a hook command is right on macOS and Linux and wrong on Windows, where Python is `python` or the `py` launcher and `python3` may be a Store alias that is on PATH and is not Python. Start the interpreter through a launcher that tries each name and accepts one only after it has run a line of Python — the kit's is `scripts/python.sh`, and everything the kit runs goes through it.
-- **The wrong checkout.** In a Claude Code worktree (`.claude/worktrees/<name>/`) `$CLAUDE_PROJECT_DIR` still names the main checkout; a hook that judges paths against it guards — or lints — the wrong tree. Derive the root from the file the tool touched (`git -C "$(dirname "$file")" rev-parse --show-toplevel`) or, in a Stop hook, from the input's `cwd` — and before running anything from that root, check that it is the project's: its `git rev-parse --git-common-dir` must resolve to the same directory as the one for `$CLAUDE_PROJECT_DIR`. The file can sit in any repository on the machine, and its scripts are code nobody here reviewed.
+- **The wrong checkout.** `$CLAUDE_PROJECT_DIR` names the directory the session started in. After `claude --worktree` that is the worktree; when the agent enters a worktree later, or the desktop app starts the session in one, it is still the main checkout, and a hook that judges paths against it guards — or lints — the wrong tree. Derive the root from the file the tool touched (`git -C "$(dirname "$file")" rev-parse --show-toplevel`) or, in a Stop hook, from the input's `cwd` — and before running anything from that root, check that it is the project's: its `git rev-parse --git-common-dir` must resolve to the same directory as the one for `$CLAUDE_PROJECT_DIR`, and `git worktree list` must name it, because a `.git` file in an unpacked archive can claim the first. The file can sit in any repository on the machine, and its scripts are code nobody here reviewed.
 
 All `PostToolUse` hooks matching one edit run **in parallel**. Two that rewrite the same file — a formatter and a generator reading it — race; give each file kind one hook that does both, in order.
 
@@ -580,7 +580,7 @@ All `PostToolUse` hooks matching one edit run **in parallel**. Two that rewrite 
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit || true",
             "timeout": 20
           }
         ]
@@ -591,7 +591,7 @@ All `PostToolUse` hooks matching one edit run **in parallel**. Two that rewrite 
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop || true",
             "timeout": 30
           }
         ]
@@ -651,7 +651,7 @@ fi
 # Enforces: RULE:<domain> § <section> — <rule name>
 # Escape: commit-message marker [<marker>] anywhere on the branch.
 #
-# Design rules (guide § 3.8):
+# Design rules:
 #   - Name the rule in the header as a typed link — RULE:<its file name without
 #     .md>. The link gate fails if that rule is ever renamed or deleted, and
 #     `make graph-impact NODE=RULE:<domain>` finds this script from the rule.
