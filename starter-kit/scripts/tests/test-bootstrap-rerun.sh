@@ -303,6 +303,21 @@ printf '.claude/skills\n' > "$R/.starter-kit-declined"
   && ok "and the install without the kit's skills lints green" \
   || { bad "an install with the skills declined fails its lint:"; grep -E '^FAIL|Error' "$WORK/declined-first-lint.log" | head -3 | sed 's/^/         /'; }
 
+echo "=== a check made from the template honours its exception marker ==="
+# `grep -q` stops reading at the marker. git, still writing, then ends with an
+# error, and under pipefail the check said "no marker" about one time in five.
+# The git below pauses after the marker, so the case does not depend on luck.
+T="$WORK/from-template"; mkdir -p "$T/src" "$T/bin"; printf 'forbidden\n' > "$T/src/a.txt"
+sed -e 's/<forbidden-pattern>/forbidden/' -e 's/<path-scope>/src/' -e 's/<marker>/allowed/g' \
+  "$WORK/greenfield/docs/agent-templates/check-convention.sh.template" > "$T/check.sh"
+printf '#!/bin/sh\necho "[allowed] for a reason"; sleep 1; echo "an older commit"\n' > "$T/bin/git"; chmod +x "$T/bin/git"
+( cd "$T" && PATH="$T/bin:$PATH" bash check.sh > "$WORK/marker.log" 2>&1 ) \
+  && ok "with the marker in a commit message the check passes" \
+  || bad "the marker is in a commit message, and the check says: $(head -1 "$WORK/marker.log")"
+printf '#!/bin/sh\necho "a commit without it"\n' > "$T/bin/git"
+! ( cd "$T" && PATH="$T/bin:$PATH" bash check.sh > "$WORK/marker.log" 2>&1 ) && grep -q '^FAIL' "$WORK/marker.log" \
+  && ok "control — without the marker it fails" || bad "control: the check passes a violation nobody sanctioned"
+
 echo "=== the weekly feedback digest is installed only when asked for ==="
 # A scheduled workflow runs with nobody watching and posts to the issue
 # tracker, so it is the adopter's choice, made at install: --with-coach-schedule,

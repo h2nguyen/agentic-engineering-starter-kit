@@ -538,7 +538,7 @@ git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "installed for Claude Co
 [ "$rc" -ne 0 ] && [ -z "$(git -C "$R" status --porcelain)" ] && grep -q -- '--tool' "$WORK/two.log" \
   && ok "step 1 as written stops, writes nothing, and says to name the tool" \
   || bad "step 1 on a two-tool repository did not stop cleanly (exit $rc)"
-awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -q -- '--tool' \
+awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -- '--tool' >/dev/null \
   && ok "and the README's step 1 says so too" || bad "the README's upgrade steps never mention --tool"
 ( cd "$R" && "$BOOTSTRAP" --tool claude --target . ) > "$WORK/two-told.log" 2>&1 < /dev/null; rc=$?
 [ "$rc" -eq 0 ] && [ "$(cat "$R/AGENTS.md")" = "# For the other agents" ] \
@@ -631,7 +631,7 @@ case "$step3" in
   *'`docs/agent-rules/` takes the place of `.claude/rules/`'*) ok "and the README's step 3 says which directory its commands mean on the other tools" ;;
   *) bad "the README's step 3 hard-codes .claude/rules/ without saying what the other tools use" ;;
 esac
-awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -q 'upgrade-rules.sh' \
+awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep 'upgrade-rules.sh' >/dev/null \
   && ok "the README's step 3 uses it" || bad "the README's upgrade steps never mention upgrade-rules.sh"
 
 echo ""; echo "=== $pass passed, $fail failed ==="

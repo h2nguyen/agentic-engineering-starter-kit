@@ -14,8 +14,9 @@ set -euo pipefail
 violations=$(grep -rn "<forbidden-pattern>" <path-scope> || true)
 
 if [ -n "$violations" ]; then
-  # honor the sanctioned-exception marker if this repo defines one
-  if git log origin/main..HEAD --format=%B 2>/dev/null | grep -q "\[<marker>\]"; then
+  # honor the sanctioned-exception marker if this repo defines one; not with
+  # grep -q, which stops git in mid-write, and pipefail reads that as "no marker"
+  if git log origin/main..HEAD --format=%B 2>/dev/null | grep "\[<marker>\]" >/dev/null; then
     echo "WARN: <rule> violated but [<marker>] present — allowing."
     exit 0
   fi
