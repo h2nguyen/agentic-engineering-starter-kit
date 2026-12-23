@@ -85,7 +85,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
 - An agent that is asked to apply the kit is sent straight to `INSTALLING.md`. Before, it went through `AGENTS.md`, whose section only pointed on.
 - `INSTALLING.md` asks about the two weekly workflows in the report at the end, not before the first run. By then the user has seen what was installed, and a yes is one more run of the installer.
-- The template asks for no stack table: an agent reads the stack from the build files. The commands are a table of placeholders, so `make constitution` names the ones nobody filled in; `make dev`, which no install has, is gone. Every rule is complete in its row, and the list of rule files says for which work to open each. An existing constitution is yours and is not changed: compare it with `starter-kit/constitution.md.template` and take over what helps.
+- The constitution template asks for no stack table: an agent reads the stack from the build files. The commands are a table of placeholders, so `make constitution` names the ones nobody filled in; `make dev`, which no install has, is gone. Every rule is complete in its row, and the list of rule files says for which work to open each. An existing constitution is yours and is not changed: compare it with `starter-kit/constitution.md.template` and take over what helps.
 - The guide says what to do on the day a project needs an external tool (§ 4.5): ask first for a command-line tool, declare a server in the repository, write its key as a variable, and review the entry like a new dependency. The table in § 3.10 names the file for each tool.
 - The guide opens with a reading path for newcomers, less than a quarter of its
   text, and links its sections. Its steps for a new and an existing project
@@ -166,7 +166,6 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   had none. The release checklist has the step too. You get this by upgrade steps 2
   and 3.
 - On Codex, Cursor and GitHub Copilot the link gate finds a reviewer agent in `.cursor/agents/` or `.github/agents/`. A skill that hands its work to one failed `make lint` with "resolves to nothing". An existing install gets this with the entry for `registries.json` in upgrade step 4.
-- The installer's note on these tools says that it adds the hook for Claude Code only. It used to say that the hook is Claude Code's, and two lines later how to add it to Codex and Copilot CLI.
 - `make agent-feedback` in a shallow clone says that older commits were not read, and how to fetch them. It used to report fewer points and nothing else. You get this by upgrade step 2.
 - Where a kit cloned with `--depth 1` does not have the commit that an install records, `kit-status.sh` names the command that brings it. `git fetch --tags`, which it named, brings a released commit only.
 - A comma too many or too few in `registries.json` ended every gate, and the workspace-graph tool, with a Python traceback that did not name the file. The message now says `registries.json:<line>` and what is wrong. A file that a Windows editor saved with a byte-order mark is read. You get this by upgrade step 2.
@@ -223,8 +222,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   records, and a numbered record may carry any title in its name, capitals
   included, and an underscore after the number (`0001_use_postgresql.md`). You
   get this by copying the scripts, upgrade step 2. A folder that
-  an earlier version declared with the wrong names needs
-  `registry_tool.py init --force`, or its entry in `registries.json` corrected.
+  an earlier version declared with the wrong names needs its entry in
+  `registries.json` corrected. `registry_tool.py init --force` does that too, but
+  it writes the whole file anew, without what you added to it.
 - One file without a number among numbered decision records no longer makes the
   installer give up on the numbering of all the others. It names that file, and
   the identifier gate reports it alone.
@@ -234,7 +234,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The documentation rule, the setup prompt and the README no longer call
   `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
   `NNNN-title-with-dashes.md`; the kit supports both.
-- The search for those markers in `starter-kit/README.md` reads the project's source files. It read configuration files only, found nothing in a project full of `eslint-disable` comments, and the text called that a valid answer.
+- The search in `starter-kit/README.md` for the markers that your tooling reads out of comments covers the project's source files. It read configuration files only, found nothing in a project full of `eslint-disable` comments, and the text called that a valid answer.
 - The kit promised that two branches with an entry each merge without a conflict.
   That holds where git merges on a machine. GitHub decides without `merge=union`
   whether a pull request can be merged, so there the second of two open pull
@@ -250,7 +250,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The skill catalog, the guide, the setup prompt and the README no longer tell you to enable or copy skills for architecture review, architecture documentation, ticket execution and releases. The kit never had them. They are now listed as candidates to write or port, each with the time when it is due.
 - The `agent-coach` ends its run with its proposals, and the main conversation asks for the approval. Its instructions told it to ask you with `AskUserQuestion`, a tool Claude Code gives to no subagent. You get this by upgrade step 2.
 - The guide no longer calls `Read, Grep, Glob, Bash` read-only tools: `Bash` can change files. The reviewer template tells a reviewer not to, and says what to do where it must be impossible.
-- The template no longer links `testing.md` and `security.md`, two files that no install has.
+- The constitution template no longer links `testing.md` and `security.md`, two files that no install has.
 - `check-ci-lint-coverage.sh` no longer takes help text for sub-targets (`lint: fmt vet ## Run all linters`), and reads prerequisites that go on after a backslash. It asked for CI steps named `##` and `\`, and did not see a sub-target on the second line. A variable on the line, `lint: $(CHECKS)`, is read as the targets it stands for. An allowlist entry that named the variable or the `\` still exempts what stood behind it.
 - The gate says what it does not judge, as a `NOTE` that fails nothing: a target on a further `lint:` line that no workflow runs, also where the first line names none, and a `.ci-lint-coverage-allowlist` it cannot compare because the checkout has no `origin/HEAD` and no `origin/main`.
 - Both opt-in weekly workflows use the network, not only the check for a newer
@@ -293,7 +293,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   says where a plan goes when there is no tracker. Of a ticket's comments, the
   newest by its reporter or a maintainer counts, not any comment that sounds
   authoritative.
-- The reference of `shared-registries` promised two things that were not there:
+- The `shared-registries` rule promised two things that were not there:
   a display number in the generated index, and `merge=union` for AsciiDoc files.
 - Commands in the rules and in the `registry-entry` skill that could not be typed
   as written now start through `scripts/python.sh` or a make target.
@@ -301,7 +301,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - `upgrade-rules.sh` started from such a checkout of the kit no longer lists every rule as different, also right after it replaced them.
 - `check-kb-shape.sh` reads a knowledge base that the checkout gave CRLF line endings. It refused an entry with a `Related:` line there (`invalid Related token`), and told the reader to mend an entry that was right. You get this by upgrade step 2.
 - `make kb-shape` no longer takes a `## ` or `**Related:**` line inside a code block for part of an entry, nor a heading of your own above or below the generated region, "How to use this file" for example. A malformed heading among the entries fails as before.
-- A sample entry in your own text around the generated region, in a code block or an HTML comment, is no entry to `make kb-shape` either. `adopt` leaves such a sample where it is, and the check then asked for its missing fields.
+- A sample entry in your own text around the generated region, in a code block or an HTML comment, is no entry to `make kb-shape` either. `adopt` leaves such a sample where it is. Up to 5.0.0 it moved the sample, with the line that closes the block, into a file of its own, and the check asked for its missing fields. If yours was moved, put the text of that file back where it stood and delete the file.
 - On the Bash of macOS (3.2) the check stopped with `toks[@]: unbound variable` at an entry whose `**Related:**` line was still empty.
 - The suites the kit installs (`make registry-test`; up to 5.0.0 `make lint` ran them too) pass whatever the developer's own git configuration says. `merge.conflictStyle = zdiff3` or `diff3` made the merge suite report a "SILENT corruption" that was none, `core.autocrlf = true` failed one of its controls, and a global `core.hooksPath` could refuse the commits the suites make.
 - The skill template and the agent template say where Claude Code, Codex, Cursor and GitHub Copilot load the finished file from. Saved anywhere else it is loaded by nothing, and no message says so. To refresh the templates see upgrade step 2.
@@ -321,7 +321,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The documentation rule's reference, `starter-kit/README.md`, the `rule-load-check` skill and the installer's closing text now say when a rule with a `paths:` header loads on Claude Code, and when the workspace-graph hook speaks: when the agent uses the tool's own Read, Edit or Write, or `cat` or `head` on a single file (for the hook: Edit or Write only). A file changed through the shell, with `sed -i` for instance, brings neither. The rule's line in the constitution is what the agent has then. Nothing in how the rules load has changed.
 - The installer no longer advises Cursor users to move the kit's rules to `.cursor/rules/*.mdc`. The installer, `upgrade-rules.sh` and `kit-status.sh` look for them only in `docs/agent-rules/`: after a move the next upgrade found none of them, and a re-run wrote a second copy of each.
 - The guide's tool table says where the installer puts the kit's rules, where a rule of your own is loaded by path, and where Codex, Cursor and GitHub Copilot keep subagents and hooks. It named directories the installer never writes to, and called subagents and hooks things only Claude Code has.
-- The guide says which places the typed-link tool knows by itself and which ones the installer writes into `registries.json`. Its example for a place of your own left out `.agents/skills/`, and whoever copied it lost the kit's skills from the graph.
+- The guide says which places the typed-link tool knows by itself and which ones the installer writes into `registries.json`. Its example for a place of your own left out `.claude/skills/`, and whoever copied it lost the kit's skills from the graph.
 - The README, the guide, the audit skill and two comments no longer say that Codex, Cursor or GitHub Copilot reads a rule because the constitution links to it. Claude Code is the only one that loads the kit's rules. On the others the agent has a rule after it opened the file, and the constitution says before which work to do that.
 - `make agent-feedback` reads an `Agent-Feedback:` point to the end of its paragraph. Commit messages are wrapped at about 72 columns, and the report kept the first line only: what went wrong, without the why. A list item, a quote, a heading, a table, a code block, a trailer such as `Co-authored-by:` or `BREAKING CHANGE:`, a line like `Fixes #12` and the one that `git cherry-pick -x` adds are not taken into the point.
 

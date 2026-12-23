@@ -6,4 +6,4 @@
 
 ## Fixed
 
-- The search for those markers in `starter-kit/README.md` reads the project's source files. It read configuration files only, found nothing in a project full of `eslint-disable` comments, and the text called that a valid answer.
+- The search in `starter-kit/README.md` for the markers that your tooling reads out of comments covers the project's source files. It read configuration files only, found nothing in a project full of `eslint-disable` comments, and the text called that a valid answer.

@@ -34,7 +34,7 @@
   says where a plan goes when there is no tracker. Of a ticket's comments, the
   newest by its reporter or a maintainer counts, not any comment that sounds
   authoritative.
-- The reference of `shared-registries` promised two things that were not there:
+- The `shared-registries` rule promised two things that were not there:
   a display number in the generated index, and `merge=union` for AsciiDoc files.
 - Commands in the rules and in the `registry-entry` skill that could not be typed
   as written now start through `scripts/python.sh` or a make target.

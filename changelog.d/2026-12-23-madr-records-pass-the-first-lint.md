@@ -10,8 +10,9 @@
   records, and a numbered record may carry any title in its name, capitals
   included, and an underscore after the number (`0001_use_postgresql.md`). You
   get this by copying the scripts, upgrade step 2. A folder that
-  an earlier version declared with the wrong names needs
-  `registry_tool.py init --force`, or its entry in `registries.json` corrected.
+  an earlier version declared with the wrong names needs its entry in
+  `registries.json` corrected. `registry_tool.py init --force` does that too, but
+  it writes the whole file anew, without what you added to it.
 - One file without a number among numbered decision records no longer makes the
   installer give up on the numbering of all the others. It names that file, and
   the identifier gate reports it alone.
