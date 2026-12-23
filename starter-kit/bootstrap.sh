@@ -841,6 +841,20 @@ if [ -n "$_ignored" ]; then
   echo "  Take the line out, or add an exception below it for each directory it hides, such as"
   echo "  '!changelog.d/'."
 fi
+# Without core.fileMode, git's setting on Windows, `git add` records a script as
+# not executable, and 'make lint' in CI ends with "Permission denied".
+if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = false ] && [ ${#INSTALLED[@]} -gt 0 ]; then
+  _scripts=""
+  for _p in "${INSTALLED[@]}"; do
+    case "$_p" in *.sh|*.py) if [ -x "$TARGET/$_p" ]; then _scripts="$_scripts $_p"; fi ;; esac
+  done
+  if [ -n "$_scripts" ]; then
+    echo ""
+    echo "Before you commit: git does not record the executable bit in this checkout (core.fileMode"
+    echo "  is false), and CI cannot run the scripts without it. This records it:"
+    echo "      git -C \"$TARGET\" add --chmod=+x$_scripts"
+  fi
+fi
 echo ""
 echo "Next steps:"
 # Numbered as they apply here, in an order that works from top to bottom: a

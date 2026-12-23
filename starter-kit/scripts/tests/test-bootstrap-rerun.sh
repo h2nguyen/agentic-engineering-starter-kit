@@ -1450,6 +1450,21 @@ X="$WORK/ignored-control"; fresh_repo "$X"; printf 'node_modules/\ndist/\n*.log\
 ! grep -q "gitignore:" "$WORK/ignored3.log" && ok "control — a .gitignore that hides none of them is not mentioned" \
   || bad "control: a .gitignore that hides no installed file is reported"
 
+echo "=== the executable bit where git does not record it ==="
+# core.fileMode=false: `git add` then records every script as 100644, and
+# `make lint` in CI ends with "Permission denied".
+X="$WORK/no-mode"; fresh_repo "$X"; git -C "$X" config core.fileMode false
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/no-mode.log" 2>&1
+cmd="$(sed -n 's/^ *\(git -C .* add --chmod=+x .*\)$/\1/p' "$WORK/no-mode.log")"
+if [ -n "$cmd" ]; then eval "$cmd"; fi
+git -C "$X" add -A; git -C "$X" commit -q -m kit; rm -rf "$X-clone"; git clone -q "$X" "$X-clone" 2>/dev/null
+( cd "$X-clone" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage ) >/dev/null 2>&1; rc=$?
+[ -n "$cmd" ] && [ "$rc" -eq 0 ] && [ -x "$X-clone/.claude/hooks/workspace-graph.py" ] \
+  && ok "the installer gives the command that records it, and the gates run in a fresh clone" \
+  || bad "core.fileMode=false: the gates exit $rc in a fresh clone, and the installer gave ${cmd:+a command}${cmd:-no command}"
+! grep -q 'chmod=+x' "$WORK/run1.log" && ok "control — nothing is said where git records it" \
+  || bad "control: the chmod step is printed where git records the bit"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

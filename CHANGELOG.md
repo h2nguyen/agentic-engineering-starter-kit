@@ -138,6 +138,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   clone the kit outside the project, like every other document.
 - The guide's path for an existing project began with a `CLAUDE.md` at which the
   installer then stopped.
+- Where `core.fileMode` is false, as on Windows, the installer gives the `git add --chmod=+x` command for the scripts it installed. Committed without it, `make lint` failed in CI with "Permission denied".
 - `docs/explainers/self-improving-agents.html` starts in German or English, by
   the browser's language, and no longer in German for everyone. Its labels say
   what is in the kit, what is opt-in and what is deferred, instead of what was

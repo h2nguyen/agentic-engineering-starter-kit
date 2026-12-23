@@ -538,6 +538,7 @@ say which file is missing.
 | `make lint` says | What it means | Do this |
 |---|---|---|
 | `<file>:<line> — … link 'RULE:x' resolves to nothing` | A typed link names an artifact that was renamed, deleted or never written | Fix the citing line; the message lists the names that exist. `make graph-impact NODE=RULE:x` shows what cites an artifact *before* you rename it |
+| `./scripts/check-….sh: Permission denied` | The scripts were committed without the executable bit, from a checkout where `core.fileMode` is false, as on Windows | `git add --chmod=+x` for the kit's files under `scripts/` and `.claude/hooks/`, and commit. A first install prints the command |
 | `check-<gate>.sh is installed but 'lint' never runs it` | Your own Makefile does not chain a gate the kit installed. All five are held: `registry-drift`, `registry-ids`, `kb-shape`, `graph-links`, `ci-lint-coverage` | Add the target the message names to the `lint:` prerequisites |
 | `STOP: … already has an agent workspace of its own` (installer) | A first install found agent instructions, rules or skills the kit did not write | Follow the Harmonize track in `SETUP-PROMPT.md`; once the user approves installing beside them, re-run with `--alongside-existing`. Nothing was written |
 | `this kit is inside the project it would install into` (installer) | The kit was cloned or copied, as a whole repository, into the target | Clone it outside the project and run it from there; remove the copy inside. Nothing was written |
