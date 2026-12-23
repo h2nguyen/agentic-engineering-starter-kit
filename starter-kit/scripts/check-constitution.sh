@@ -18,8 +18,9 @@
 # Code: every rule under docs/agent-rules/ is linked from the constitution.
 # On those tools a rule is read because the constitution links it, and a
 # constitution the project already had links none of the kit's rules.
-# One more thing is said and is not a failure: where CLAUDE.md stands beside an
-# AGENTS.md it does not import, Claude Code reads the first and not the second.
+# One more thing is said and is not a failure: where CLAUDE.md, at the root or in
+# .claude/, does not import the root's AGENTS.md, Claude Code reads the first and
+# not the second.
 #
 # What counts as a placeholder is deliberately narrow, because a constitution
 # is full of angle brackets that are meant to stay. Only `<…>` that opens with
@@ -165,19 +166,26 @@ if active in ("AGENTS.md", ".github/copilot-instructions.md") and os.path.isdir(
             problems.append("%s — %s does not link this rule" % (rule, active))
 
 
-def agents_file_unread():
-    """CLAUDE.md beside an AGENTS.md that it neither imports nor is a link to."""
-    if sys.argv[1:] or not (os.path.isfile("CLAUDE.md") and os.path.isfile("AGENTS.md")):
-        return False
-    if os.path.samefile("CLAUDE.md", "AGENTS.md"):
-        return False
-    with open("CLAUDE.md", encoding="utf-8", errors="replace") as fh:
-        return not re.search(r"(?:^|\s)@(?:\./)?AGENTS\.md\b", prose(fh.read()))
+def unread_agents_file():
+    """The project's CLAUDE.md files, and the import that is missing from them all:
+    one of them keeps Claude Code from reading the AGENTS.md at the root."""
+    claude = [f for f in ("CLAUDE.md", ".claude/CLAUDE.md") if os.path.isfile(f)]
+    if sys.argv[1:] or not claude or not os.path.isfile("AGENTS.md"):
+        return None
+    for name in claude:
+        if os.path.samefile(name, "AGENTS.md"):
+            return None
+        with open(name, encoding="utf-8", errors="replace") as fh:
+            imports = re.findall(r"(?:^|\s)@([^\s@]*AGENTS\.md)\b", prose(fh.read()))
+        if any(os.path.normpath(os.path.join(os.path.dirname(name), i)) == "AGENTS.md" for i in imports):
+            return None
+    return claude[0], "@AGENTS.md" if claude[0] == "CLAUDE.md" else "@../AGENTS.md"
 
 
-if agents_file_unread():
+unread = unread_agents_file()
+if unread:
     print("NOTE: Claude Code does not read AGENTS.md here: beside a CLAUDE.md it reads only that one.")
-    print("  If CLAUDE.md should bring it in, put this line into it, on its own:  @AGENTS.md")
+    print("  If %s should bring it in, put this line into it, on its own:  %s" % unread)
 if problems:
     for problem in problems:
         print("FAIL: " + problem)

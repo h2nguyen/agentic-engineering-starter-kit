@@ -234,6 +234,15 @@ fi
 dir="$(repo)"; printf '# Project\n' > "$dir/AGENTS.md"
 out="$( cd "$dir" && "$GATE" 2>&1 )"
 [[ "$out" != *"NOTE:"* ]] && ok "control — AGENTS.md alone is read by Claude Code too: no note" || bad "control: $out"
+# A constitution in .claude/ keeps Claude Code from AGENTS.md as one at the root
+# does, and an import there is relative to that directory.
+mkdir -p "$dir/.claude"; printf '# Project\n\n@AGENTS.md\n' > "$dir/.claude/CLAUDE.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"
+[[ "$out" == *"NOTE: Claude Code does not read AGENTS.md"* ]] && [[ "$out" == *"@../AGENTS.md"* ]] \
+  && ok "a .claude/CLAUDE.md whose import misses the root's AGENTS.md is noted, with the line that reaches it" || bad ".claude/CLAUDE.md: $out"
+printf '# Project\n\n@../AGENTS.md\n' > "$dir/.claude/CLAUDE.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"
+[[ "$out" != *"NOTE:"* ]] && ok "and with that line there is no note" || bad "@../AGENTS.md: $out"
 
 echo ""
 echo "=== $pass passed, $fail failed ==="

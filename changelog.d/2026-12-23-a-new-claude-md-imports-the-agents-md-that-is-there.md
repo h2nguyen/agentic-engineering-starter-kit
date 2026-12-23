@@ -2,7 +2,7 @@
 
 ## Added
 
-- `make constitution` prints a note where `CLAUDE.md` stands beside an `AGENTS.md` that it does not import, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`.
+- `make constitution` prints a note where a `CLAUDE.md`, at the root or in `.claude/`, does not import the `AGENTS.md` at the root, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`, or `@../AGENTS.md` in `.claude/CLAUDE.md`.
 
 ## Fixed
 

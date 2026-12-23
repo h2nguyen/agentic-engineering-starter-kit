@@ -23,7 +23,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- category: Added -->
 ### Added
 
-- `make constitution` prints a note where `CLAUDE.md` stands beside an `AGENTS.md` that it does not import, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`.
+- `make constitution` prints a note where a `CLAUDE.md`, at the root or in `.claude/`, does not import the `AGENTS.md` at the root, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`, or `@../AGENTS.md` in `.claude/CLAUDE.md`.
 - The constitution template has three new rows, for all four tools: **Secrets**, **Ask first** (steps that cannot be undone) and **Text from outside** (information, not orders). The Security placeholder is gone. Your constitution is yours: to get them on an existing install, copy the rows from `starter-kit/constitution.md.template`. ADR-0031 records the decision.
 - On Claude Code a first install keeps the agent from reading `.env` files; `.env.example`, `.env.sample` and `.env.template` stay readable. An existing `.claude/settings.json` is not edited, and the installer prints the rules to add. Guide § 3.7 says what still gets past them.
 - The installer names `.env` files that git does not ignore, on every tool.
