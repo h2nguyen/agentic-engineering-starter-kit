@@ -419,6 +419,7 @@ contract_shape_gate_leaves_samples_alone() {
   # shellcheck disable=SC2016
   { printf '# Debugging Knowledge Base\n\nWrite an entry like this:\n\n```markdown\n## ISSUE-000: Title\n\n**Symptom:** What you saw.\n```\n\n'
     printf '<!--\n## ISSUE-001: Another\n\n**Related:** the rule it led to\n-->\n'
+    printf '1. Or this:\n\t<!--\n## ISSUE-002: A third\n-->\n'
     sed 1d "$kb"; } > "$repo/kb.new"; mv "$repo/kb.new" "$kb"
   out="$(shape_gate "$repo")" && [[ "$out" != *NOTE:* ]] \
     && ok "a sample entry above the region, in a code block or a comment, is no entry" \
