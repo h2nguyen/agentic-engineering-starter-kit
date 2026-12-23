@@ -218,7 +218,7 @@ json.dump(data, open(settings, "w", encoding="utf-8"), indent=2)
 data = json.load(open(registries, encoding="utf-8"))
 for registry in data["registries"]:
     if registry["name"] == "adr":
-        registry["id_scheme"] = "numeric"   # MADR numbering, chosen before the first record
+        registry["id_scheme"] = "numeric"   # numbered records, chosen before the first one
 json.dump(data, open(registries, "w", encoding="utf-8"), indent=2)
 PYEOF
   mkdir -p "$R/tests"

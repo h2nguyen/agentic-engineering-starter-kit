@@ -264,6 +264,33 @@ out="$( cd "$D" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "a numbered re
   case "$out" in *"named by date"*) ok "in a registry that numbers its records, a date-named file is refused, and the message says why" ;;
     *) bad "date-named records failed the numbered registry without saying why: $(printf '%s' "$out" | head -1)" ;; esac; }
 
+# 7. MADR's own layout: numbered names, YAML front matter above the title, its
+# templates and an index beside the records. The installer declared the kit's
+# default for such a folder, and the first lint failed on every file in it.
+M="$(dirname "$R")/madr"; mkdir -p "$M/docs/decisions"; git -C "$M" init -q -b main
+git -C "$M" config user.email t@example.invalid; git -C "$M" config user.name t; git -C "$M" config commit.gpgsign false
+for name in 0000-use-markdown-any-decision-records 0001-use-postgres 0002-serve-the-API-over-HTTP2 adr-template; do
+  printf -- '---\nstatus: accepted\ndate: 2025-03-01\n---\n\n# %s\n\n## Context and Problem Statement\n\nWhy.\n\n## Considered Options\n\n* One\n\n## Decision Outcome\n\nWe will.\n\n### Consequences\n\n* Good, because.\n' \
+    "$name" > "$M/docs/decisions/$name.md"
+done
+printf '# Decisions\n\n* [ADR-0001](0001-use-postgres.md)\n' > "$M/docs/decisions/index.md"
+git -C "$M" add -A; git -C "$M" commit -q -m "decisions the MADR way"
+"$BOOTSTRAP" --tool agents --target "$M" > "$M.install.log" 2>&1 || bad "bootstrap into a repository with MADR records failed"
+if ( cd "$M" && make registry-drift registry-ids graph-links > "$M.gates.log" 2>&1 ); then
+  ok "a folder of MADR records, its template and index beside them, passes the gates as it is"
+else
+  bad "the gates reject MADR records: $(grep -m2 '^FAIL' "$M.gates.log" | tr '\n' ' ')"
+fi
+[ -z "$(git -C "$M" status --short docs/decisions)" ] && ok "and no file in that folder was touched" || bad "the installer changed files in docs/decisions/"
+new="$( cd "$M" && "$PY" scripts/registry_tool.py new --registry adr --title "Third decision" 2>/dev/null | tail -1 )"
+[ "$new" = "docs/decisions/0003-third-decision.md" ] && ok "a new record takes the next number, in the folder that was there" \
+  || bad "a new record was created as '$new'"
+# The control: a number that two records claim still fails.
+rm -f "$M/docs/decisions/0003-third-decision.md"; cp "$M/docs/decisions/0001-use-postgres.md" "$M/docs/decisions/0001-use-MySQL.md"
+out="$( cd "$M" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "two MADR records with one number pass the identifier gate" || {
+  case "$out" in *"duplicate identifier ADR-0001"*) ok "two MADR records with one number are still reported" ;;
+    *) bad "the identifier gate failed without naming the duplicate: $(printf '%s' "$out" | head -1)" ;; esac; }
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repo kept in $R"
 [ "$fail" -eq 0 ] || exit 1

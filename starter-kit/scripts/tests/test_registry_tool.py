@@ -563,7 +563,7 @@ class TestUniquenessGate(RegistryTestCase):
 
 
 class TestFilenamePrefix(RegistryTestCase):
-    """The MADR convention: adr-NNNN-short-title.md.
+    """Numbered records behind a prefix: adr-NNNN-short-title.md.
 
     The prefix belongs to the filename only. The identifier still comes from
     id_prefix plus the number, so `adr-` never leaks into a citation.
@@ -607,7 +607,7 @@ class TestFilenamePrefix(RegistryTestCase):
         self.adr("adr-0014-fourteenth.md")
         self.assertEqual(rt.next_number(self.registry()), "0015")
 
-    def test_new_writes_a_madr_filename(self):
+    def test_new_writes_a_prefixed_filename(self):
         self.assertEqual(
             self.run_tool("new", "--registry", "adr", "--title", "Adopt an outbox"),
             0,
@@ -615,13 +615,33 @@ class TestFilenamePrefix(RegistryTestCase):
         self.assertTrue(os.path.isfile(
             os.path.join(self.root, "adr/adr-0001-adopt-an-outbox.md")))
 
+    def test_a_numbered_record_may_have_any_title_in_its_name(self):
+        # The number is the identifier; under the date-slug scheme the slug is
+        # part of it, and stays lowercase (test_uppercase_slug_is_rejected).
+        for name in ("adr-0004-Use-Postgres.md", "adr-0004-use_node.js.md"):
+            with self.subTest(name=name):
+                path = self.adr(name)
+                self.assertEqual(self.registry().id_for(path), "ADR-0004")
+                os.remove(path)
+
+    def test_front_matter_above_the_title_is_not_a_missing_title(self):
+        self.adr("adr-0001-first.md",
+                 "---\nstatus: accepted\n---\n\n# First\n\n## Context\n\nc\n\n## Decision\n\nd\n")
+        self.assertEqual(self.run_tool("check", "--registry", "adr"), 0)
+        # Controls: a block that never closes, and one with no title under it.
+        for body in ("---\nstatus: accepted\n\n# First\n\n## Context\n\nc\n\n## Decision\n\nd\n",
+                     "---\nstatus: accepted\n---\n\n## Context\n\nc\n\n## Decision\n\nd\n"):
+            with self.subTest(body=body[:40]):
+                self.adr("adr-0001-first.md", body)
+                self.assertEqual(self.run_tool("check", "--registry", "adr"), 1)
+
     def test_duplicate_numbers_are_still_caught_under_a_prefix(self):
         self.adr("adr-0001-one.md")
         self.adr("adr-0001-also-one.md")
         self.assertEqual(self.run_tool("check", "--registry", "adr"), 1)
 
-    # A registry that numbers its records at width 4 — the MADR convention,
-    # and adr-tools' — matched a date-named file: `adr-2026-11-14-x.md` read
+    # A registry that numbers its records at width 4 — as MADR and adr-tools
+    # do — matched a date-named file: `adr-2026-11-14-x.md` read
     # as number 2026 with the slug `11-14-x`. One such file passed every gate
     # as ADR-2026; the next `new` allocated 2027; two in a year collided.
     def test_a_date_named_file_is_not_read_as_the_year(self):
@@ -887,13 +907,13 @@ class TestInit(unittest.TestCase):
         self.assertIn("knowledge base: none found", out)
 
     def test_the_greenfield_note_names_the_identifier_shape_it_declares(self):
-        # The note used to promise MADR numbering while the config it wrote
+        # The note used to promise numbered records while the config it wrote
         # produced ADR-<date>-<slug>; two adopting agents guessed from the note.
         cfg, out = self.init_output()
         adr = rt.Registry(self.registry(cfg, "adr"), cfg, self.root)
         self.assertEqual(adr.id_scheme, "slug")
         self.assertIn(adr.id_pattern, out)
-        self.assertNotIn("MADR naming adr-NNNN", out)
+        self.assertNotIn("numeric, width", out)
 
     def test_the_greenfield_note_says_what_to_do_when_decisions_live_elsewhere(self):
         # `init` cannot see a decision register that is not a directory of
@@ -966,8 +986,8 @@ class TestInit(unittest.TestCase):
 
     def test_every_cited_registry_states_its_own_scheme(self):
         # An inherited scheme has to be looked up, and next to `id_width: 4`
-        # and `filename_prefix: "adr-"` a reader took the block for MADR
-        # numbering. Written on the registry, there is nothing to infer.
+        # and `filename_prefix: "adr-"` a reader took the block for a numbered
+        # one. Written on the registry, there is nothing to infer.
         cfg = self.init()
         self.assertEqual(self.registry(cfg, "adr")["id_scheme"], "slug")
         self.assertEqual(self.registry(cfg, "debugging-kb")["id_scheme"], "slug")
@@ -1027,6 +1047,56 @@ class TestInit(unittest.TestCase):
     def test_docs_decisions_directory_is_found(self):
         self.write("docs/decisions/0001-x.md", "# x\n\n## Status\nA\n## Context\nc\n## Decision\nd\n## Consequences\ne\n")
         self.assertEqual(self.registry(self.init(), "adr")["fragments"], "docs/decisions")
+
+    # MADR (adr.github.io/madr): `0001-title-with-dashes.md`, YAML front matter
+    # above the title, a template and often an index beside the records. An
+    # install declared the kit default for such a folder, and the first
+    # `make lint` failed on every record in it.
+    MADR = ("---\nstatus: accepted\ndate: 2025-03-01\n---\n\n# %s\n\n"
+            "## Context and Problem Statement\n\nc\n\n## Considered Options\n\n* a\n\n"
+            "## Decision Outcome\n\nd\n\n### Consequences\n\n* Good, because e\n")
+
+    def test_madr_records_pass_the_gate_beside_their_template_and_index(self):
+        self.write("docs/decisions/0000-use-markdown-any-decision-records.md", self.MADR % "Use MADR")
+        self.write("docs/decisions/0001-serve-the-API-over-HTTP2.md", self.MADR % "Serve the API over HTTP/2")
+        self.write("docs/decisions/adr-template.md", self.MADR % "{short title}")
+        self.write("docs/decisions/adr-template-bare-minimal.md", "#\n\n## Context and Problem Statement\n")
+        self.write("docs/decisions/index.md", "# Decisions\n\n* [0000](0000-use-markdown-any-decision-records.md)\n")
+        adr = self.registry(self.init(), "adr")
+        self.assertEqual((adr["id_scheme"], adr["id_width"], adr["filename_prefix"]), ("numeric", 4, ""))
+        self.assertEqual(rt.main(["check", "--registry", "adr"]), 0)
+
+    def test_a_record_about_templates_is_still_a_record(self):
+        # Control: a number in front makes it one, whatever its title says.
+        for name in ("0007-template-engine.md", "0007-index.md"):
+            with self.subTest(name=name):
+                self.write("docs/decisions/0007-first.md", self.MADR % "First")
+                self.write(f"docs/decisions/{name}", self.MADR % "Second")
+                self.init("--force")
+                self.assertEqual(rt.main(["check", "--registry", "adr"]), 1)  # both claim ADR-0007
+                os.remove(f"docs/decisions/{name}")
+
+    def test_one_file_without_a_number_does_not_hide_the_convention_of_the_others(self):
+        self.write("docs/adr/0001-first.md", self.MADR % "First")
+        self.write("docs/adr/0002-second.md", self.MADR % "Second")
+        self.write("docs/adr/glossary.md", "# Glossary\n")
+        cfg, out = self.init_output()
+        self.assertEqual(self.registry(cfg, "adr")["id_scheme"], "numeric")
+        self.assertIn("glossary.md", out.split("decision records:")[1].splitlines()[0])
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(rt.main(["check", "--registry", "adr"]), 1)
+        self.assertIn("glossary.md", err.getvalue())
+        self.assertNotIn("0001-first.md", err.getvalue())
+
+    def test_a_section_one_record_lacks_is_not_required_of_any(self):
+        nygard = "# x\n\n## Status\nA\n## Context\nc\n## Decision\nd\n"
+        self.write("docs/adr/0001-first.md", nygard + "## Consequences\ne\n")
+        self.write("docs/adr/0002-second.md", nygard)
+        self.write("docs/adr/0003-third.md", nygard + "## Consequences\ne\n")
+        adr = self.registry(self.init(), "adr")
+        self.assertEqual(adr["required_headings"], ["Status", "Context", "Decision"])
+        self.assertEqual(rt.main(["check", "--registry", "adr"]), 0)
 
     def test_missing_sections_relax_required_headings(self):
         # Records that predate the Nygard convention must not fail the gate

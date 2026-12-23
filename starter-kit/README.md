@@ -634,7 +634,7 @@ right after bootstrap; `make constitution` names the ones still open.
 
    | Pointer | Fill with |
    |---|---|
-   | `<DECISION-RECORD-ID>` | the identifier shape `registries.json` declares for decision records — `make registry-list` prints it (the date-slug form on a fresh install, MADR numbering where existing records are numbered). No `adr` registry, because decisions are recorded elsewhere: say where, and how one is cited |
+   | `<DECISION-RECORD-ID>` | the identifier shape `registries.json` declares for decision records — `make registry-list` prints it (the date-slug form on a fresh install, their own numbers where existing records are numbered). No `adr` registry, because decisions are recorded elsewhere: say where, and how one is cited |
    | `<KB-ENTRY-ID>` | the identifier shape it declares for the debugging knowledge base |
    | `<TICKET-ID>` | your tracker's reference shape (an issue number, a ticket key). No tracker yet: use your hosting platform's issue-number shape (`#123`), so a TODO still names something that can exist |
    | `<tool-or-gate>` | the lint gate that parses your markers, and any gate that checks front-matter presence. None of your own yet: `make lint`, which runs the kit's gates |

@@ -40,6 +40,24 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 
 - `registry_tool.py adopt --registry changelog` moved the whole released history into the new `[Unreleased]` fragment when the version headings were not written as `## [1.2.0]`, and the next release would have published it again under its own number. Every version heading now ends the section: `## 1.2.0`, `# 1.2.0`, and the `### 1.2.1` some release tools write. The drift check reads the same headings. If your changelog went through this, restore `CHANGELOG.md` from the commit before the adoption, delete the `…-migrated-from-changelog.md` fragment and adopt again.
 - On a changelog without an `[Unreleased]` section, `adopt` now says what to do: add that heading above the newest version and run it again.
+- A project that keeps its decisions the MADR way passes the kit's gates as it
+  is. Its records open with YAML front matter, and its template and an index
+  lie beside them; the installer declared the kit's default name for the whole
+  folder, and the first `make lint` failed on every file in it. Now the front
+  matter is skipped, `index.md` and MADR's template files are not read as
+  records, and a numbered record may carry any title in its name, capitals
+  included. You get this by copying the scripts, upgrade step 2. A folder that
+  an earlier version declared with the wrong names needs
+  `registry_tool.py init --force`, or its entry in `registries.json` corrected.
+- One file without a number among numbered decision records no longer makes the
+  installer give up on the numbering of all the others. It names that file, and
+  the identifier gate reports it alone.
+- The installer asks of existing decision records only the sections that every
+  one of them has. It used to read a single record, and the gate then failed on
+  any other that lacked a section.
+- The documentation rule, the setup prompt and the README no longer call
+  `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
+  `NNNN-title-with-dashes.md`; the kit supports both.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
 
 <!-- category: Security -->

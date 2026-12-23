@@ -116,7 +116,7 @@ class Registry:
             )
         self.id_width = int(raw.get("id_width", cfg.get("id_width", 3)))
         # Literal text every fragment filename starts with, before the number
-        # or date — e.g. "adr-" for the MADR convention adr-NNNN-short-title.md.
+        # or date — e.g. "adr-" for records named adr-NNNN-short-title.md.
         # It is part of the filename only; it never appears in the identifier,
         # which already carries id_prefix.
         self.filename_prefix = raw.get("filename_prefix", "")
@@ -168,9 +168,8 @@ class Registry:
             return re.compile(
                 r"^%s(\d{4}-\d{2}-\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)$" % head
             )
-        return re.compile(
-            r"^%s(\d{%d})-([a-z0-9]+(?:-[a-z0-9]+)*)$" % (head, self.id_width)
-        )
+        # The number is the identifier; the rest of the name is the author's.
+        return re.compile(r"^%s(\d{%d})-(.+)$" % (head, self.id_width))
 
     def id_for(self, path: str) -> str:
         """Derive the identifier from the fragment filename.
@@ -221,7 +220,7 @@ class Registry:
         head = self.filename_prefix
         if self.id_scheme == "slug":
             return f"{head}YYYY-MM-DD-<lowercase-slug>.md"
-        return f"{head}<{self.id_width}-digit number>-<lowercase-slug>.md"
+        return f"{head}<{self.id_width}-digit number>-<slug>.md"
 
 
 def starts_with_date(text: str) -> bool:
@@ -271,9 +270,18 @@ def load_registries(args) -> tuple[list[Registry], str, dict]:
 # fragment discovery and parsing
 # --------------------------------------------------------------------------
 
-def _is_fragment(name: str) -> bool:
+# What a folder of decision records holds beside them: MADR's templates, under
+# the names it gives them, and the index a documentation site asks for.
+_BESIDE_RECORDS = re.compile(
+    r"index\.md|(?:[a-z]+[-_])?template(?:-bare)?(?:-minimal)?\.md", re.IGNORECASE
+)
+
+
+def _is_fragment(name: str, kind: str = "entries") -> bool:
     """Underscore-prefixed and README files are scaffolding, not entries."""
     if not name.endswith(".md"):
+        return False
+    if kind == "documents" and _BESIDE_RECORDS.fullmatch(name):
         return False
     return not name.startswith("_") and not name.upper().startswith("README")
 
@@ -284,7 +292,7 @@ def fragment_paths(reg: Registry) -> list[str]:
         return []
     found = []
     for name in os.listdir(base):
-        if _is_fragment(name):
+        if _is_fragment(name, reg.kind):
             found.append(os.path.join(base, name))
     return sorted(found)
 
@@ -416,13 +424,27 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     return sections
 
 
+def _after_front_matter(lines: list[str]) -> int:
+    """The index of the first line under a closed `---` block, else 0."""
+    if lines and lines[0].rstrip() == "---":
+        for index, line in enumerate(lines[1:], 1):
+            if line.rstrip() == "---":
+                return index + 1
+    return 0
+
+
+def _has_section(body: str, heading: str) -> bool:
+    return bool(re.search(rf"^##\s+{re.escape(heading)}", body, re.M))
+
+
 def read_fragment(reg: Registry, path: str) -> tuple[str, str]:
     """Return (title, body). The first level-1 heading is the title."""
     with open(path, encoding="utf-8") as fh:
         lines = fh.read().splitlines()
     title = None
     body_start = 0
-    for index, line in enumerate(lines):
+    start = _after_front_matter(lines) if reg.kind == "documents" else 0
+    for index, line in enumerate(lines[start:], start):
         if line.startswith("# "):
             title = line[2:].strip()
             body_start = index + 1
@@ -1003,7 +1025,7 @@ def cmd_check(args) -> int:
                         file=sys.stderr,
                     )
             for heading in reg.required_headings:
-                if not re.search(rf"^##\s+{re.escape(heading)}", body, re.M):
+                if not _has_section(body, heading):
                     failures += 1
                     print(
                         f"FAIL: {reg.rel(path)}:1 — missing required section "
@@ -1105,10 +1127,10 @@ def cmd_release(args) -> int:
 def _infer_numbered_convention(paths: list[str]) -> tuple[str, int] | None:
     """From existing filenames, the (filename_prefix, id_width) they all share.
 
-    Recognises the shapes real repositories use: adr-tools' 0001-title.md, the
-    MADR-style adr-0001-title.md, ADR-001-title.md, and 001-title.md. Returns
-    None when the files disagree with each other or none are numbered — the
-    caller then keeps the default rather than guessing.
+    Recognises the shapes real repositories use: 0001-title.md (adr-tools and
+    MADR), adr-0001-title.md, ADR-001-title.md, and 001-title.md. Returns None
+    when the files disagree with each other or none are numbered — the caller
+    then keeps the default rather than guessing.
     """
     seen: set[tuple[str, int]] = set()
     for path in paths:
@@ -1238,26 +1260,37 @@ def cmd_init(args) -> int:
     existing = [
         os.path.join(root, adr_dir, n) for n in
         (os.listdir(os.path.join(root, adr_dir)) if os.path.isdir(os.path.join(root, adr_dir)) else [])
-        if _is_fragment(n)
+        if _is_fragment(n, "documents")
     ]
     if existing:
-        inferred = _infer_numbered_convention(existing)
-        dated = _infer_dated_convention(existing)
+        # A record's name opens with its number or date. One glossary beside
+        # them must not cost the others their convention.
+        records = sorted(
+            p for p in existing if re.match(r"([A-Za-z]+[-_])?\d", os.path.basename(p))
+        ) or sorted(existing)
+        others = sorted(os.path.basename(p) for p in set(existing) - set(records))
+        beside = (
+            f". No number or date in the name of {', '.join(others)}: the identifier "
+            f"gate reports a file like that until it is moved, or opens with an underscore"
+            if others else ""
+        )
+        inferred = _infer_numbered_convention(records)
+        dated = _infer_dated_convention(records)
         if dated is not None:
             adr["filename_prefix"] = dated
             notes.append(
-                f"decision records: {len(existing)} existing files in {adr_dir}/ named "
+                f"decision records: {len(records)} existing files in {adr_dir}/ named "
                 f"{dated}YYYY-MM-DD-<slug>.md -> date-slug scheme, filename_prefix "
-                f"{dated!r}, cited as ADR-YYYY-MM-DD-<slug> (existing names preserved)"
+                f"{dated!r}, cited as ADR-YYYY-MM-DD-<slug> (existing names preserved){beside}"
             )
         elif inferred:
             adr["filename_prefix"], adr["id_width"] = inferred
             adr["id_scheme"] = "numeric"
             shown = f"{inferred[0]}{'N' * inferred[1]}-<slug>.md"
             notes.append(
-                f"decision records: {len(existing)} existing files in {adr_dir}/ named "
+                f"decision records: {len(records)} existing files in {adr_dir}/ named "
                 f"{shown} -> numeric, width {inferred[1]}, filename_prefix "
-                f"{inferred[0]!r} (existing names and identifiers preserved)"
+                f"{inferred[0]!r} (existing names and identifiers preserved){beside}"
             )
         else:
             notes.append(
@@ -1265,10 +1298,12 @@ def cmd_init(args) -> int:
                 f"numbering convention — declared with the kit default; the identifier "
                 f"gate will name each file that does not match"
             )
-        # Which section headings do they actually use?
-        with open(existing[0], encoding="utf-8") as fh:
-            heads = [l[3:].strip() for l in fh.read().splitlines() if l.startswith("## ")]
-        present = [h for h in adr["required_headings"] if any(x.lower().startswith(h.lower()) for x in heads)]
+        # Which sections do they all have? The gate asks every record for them.
+        bodies = []
+        for path in records:
+            with open(path, encoding="utf-8") as fh:
+                bodies.append(fh.read())
+        present = [h for h in adr["required_headings"] if all(_has_section(b, h) for b in bodies)]
         if len(present) < len(adr["required_headings"]):
             missing = [h for h in adr["required_headings"] if h not in present]
             adr["required_headings"] = present
@@ -1280,12 +1315,12 @@ def cmd_init(args) -> int:
     else:
         # Say what the config below actually produces. Nothing here sets a
         # scheme, so the registry takes the slug default — a note promising
-        # MADR numbers sent adopters looking for ADR-0001 in a repository
-        # whose first record would be ADR-<date>-<slug>.
+        # numbers sent adopters looking for ADR-0001 in a repository whose
+        # first record would be ADR-<date>-<slug>.
         notes.append(
             f"decision records: none found -> {adr_dir}/, files named "
             f"adr-YYYY-MM-DD-<slug>.md and cited as ADR-YYYY-MM-DD-<slug> "
-            f"(for MADR numbering, adr-NNNN-<slug>.md, add \"id_scheme\": "
+            f"(for numbered records, adr-NNNN-<slug>.md, add \"id_scheme\": "
             f"\"numeric\" to this registry before the first record; decisions "
             f"recorded elsewhere, in a form this tool cannot see? delete the "
             f"\"adr\" registry from {CONFIG_NAME} and say in the constitution "
