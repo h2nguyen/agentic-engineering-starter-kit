@@ -65,6 +65,9 @@ DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Sec
 # A version's heading in a changelog: "## [1.2.0]", "## 1.2.0", and the "# 1.2.0"
 # and "### 1.2.1" some release tools write.
 VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
+# The same with other marks: "**1.2.0**", "#### 1.2.0", "Version 1.2.0" underlined.
+VERSION_LINE = re.compile(r"\W*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
+RULE_LINE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -77,21 +80,30 @@ class RegistryError(Exception):
 # configuration
 # --------------------------------------------------------------------------
 
+def _read_config(path: str) -> dict:
+    with open(path, encoding="utf-8-sig") as fh:
+        try:
+            return json.load(fh)
+        except json.JSONDecodeError as exc:
+            raise RegistryError(
+                f"{os.path.relpath(path)}:{exc.lineno} — not valid JSON: {exc.msg}. A comma too many, or "
+                f"one missing on the line above, is the usual reason."
+            ) from None
+
+
 def find_config(explicit: str | None) -> tuple[dict, str]:
     """Locate registries.json by walking up from the working directory."""
     if explicit:
         path = os.path.abspath(explicit)
         if not os.path.isfile(path):
             raise RegistryError(f"config not found: {path}")
-        with open(path, encoding="utf-8") as fh:
-            return json.load(fh), os.path.dirname(path)
+        return _read_config(path), os.path.dirname(path)
 
     here = os.getcwd()
     while True:
         candidate = os.path.join(here, CONFIG_NAME)
         if os.path.isfile(candidate):
-            with open(candidate, encoding="utf-8") as fh:
-                return json.load(fh), here
+            return _read_config(candidate), here
         parent = os.path.dirname(here)
         if parent == here:
             raise RegistryError(
@@ -300,12 +312,62 @@ def read_text(path: str, encoding: str = "utf-8") -> str:
             line = exc.object[:exc.start].count(b"\n") + 1
             source, copy = shlex.quote(shown), shlex.quote(shown + ".utf8")
             wide = exc.object[:2] in (b"\xff\xfe", b"\xfe\xff")  # what PowerShell 5 redirects into
-            guess = "UTF-16" if wide else "ISO-8859-1"
+            guess = "UTF-16" if wide else "WINDOWS-1252"  # ISO-8859-1 and the typographic signs it lacks
             raise RegistryError(
                 f"{shown}:{line} — not UTF-8, the one encoding this tool reads.\n"
                 f"  Convert the file and run this again. From {guess}, for instance:\n"
                 f"      iconv -f {guess} -t UTF-8 {source} > {copy} && mv {copy} {source}"
             ) from None
+
+
+def write_text(path: str, text: str) -> None:
+    """Write an artifact in the line endings that it has."""
+    with open(path, "rb") as fh:
+        before = fh.read()
+    crlf = before.count(b"\r\n") * 2 > before.count(b"\n")
+    with open(path, "w", encoding="utf-8", newline="\r\n" if crlf else "\n") as fh:
+        fh.write(text)
+
+
+def split_lines(text: str) -> list[str]:
+    """Only a newline ends a line. str.splitlines cuts at U+2028 and U+0085 too,
+    which pasted text brings along."""
+    lines = text.split("\n")
+    return lines if lines[-1] else lines[:-1]
+
+
+def hidden_blocks(lines: list[str]) -> list[tuple[int, int, str]]:
+    """(first index, last index, "code" or "comment") of every closed code block
+    and HTML comment. Nothing in one is a heading or an entry."""
+    blocks: list[tuple[int, int, str]] = []
+    at = 0
+    while at < len(lines):
+        last, kind = None, "code"
+        fence = re.match(r"(\s*)(`{3,}|~{3,})[^`]*$", lines[at])
+        if fence:
+            for i in range(at + 1, len(lines)):
+                text = lines[i].strip()
+                if fence.group(1) and text and not lines[i][0].isspace():
+                    break  # the bullet it stands in ends here, and the block with it
+                if text.startswith(fence.group(2)) and not text.strip(fence.group(2)[0]):
+                    last = i
+                    break
+        elif lines[at].lstrip().startswith("<!--"):
+            kind = "comment"
+            if "-->" in lines[at].lstrip()[4:]:
+                last = at
+            else:
+                last = next((i for i in range(at + 1, len(lines)) if "-->" in lines[i]), None)
+        if last is None:
+            at += 1
+        else:
+            blocks.append((at, last, kind))
+            at = last + 1
+    return blocks
+
+
+def hidden_lines(lines: list[str]) -> set[int]:
+    return {i for first, last, _ in hidden_blocks(lines) for i in range(first, last + 1)}
 
 
 def _look_at(path: str) -> str:
@@ -363,18 +425,21 @@ def stray_fragment_paths(reg: Registry) -> list[str]:
     return sorted(stray)
 
 
-def fragment_lines(reg: Registry, path: str) -> list[str]:
-    """The lines of a fragment, without a byte-order mark. The end marker of
-    the region they go into is refused: the region would end there, and each
-    generate would add what follows once more."""
-    lines = read_text(path, "utf-8-sig").splitlines()
-    for number, line in enumerate(lines, 1):
-        if reg.output and f"END GENERATED: {reg.name}" in line:
-            raise RegistryError(
-                f"{reg.rel(path)}:{number} — quotes the end marker of the generated region this text "
-                f"goes into. Leave out the registry's name: 'the END GENERATED marker'.\n  See {reg.rule_pointer}."
-            )
-    return lines
+def fragment_lines(path: str) -> list[str]:
+    """The lines of a fragment, without a byte-order mark."""
+    return split_lines(read_text(path, "utf-8-sig"))
+
+
+def refuse_marker(reg: Registry, path: str, number: int, line: str, kinds: str = "BEGIN|END") -> None:
+    """The region would end at its own end marker, and each generate would add
+    what follows once more. In a changelog a second begin marker is damage."""
+    quoted = re.search(rf"({kinds}) GENERATED: {re.escape(reg.name)}", line)
+    if reg.output and quoted:
+        raise RegistryError(
+            f"{reg.rel(path)}:{number} — quotes the {quoted.group(1).lower()} marker of the generated region this "
+            f"text goes into. Leave out the registry's name: 'the {quoted.group(1)} GENERATED marker'.\n"
+            f"  See {reg.rule_pointer}."
+        )
 
 
 def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
@@ -390,19 +455,20 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     comment (one line or several), a blank line, or the next `## ` heading.
     Anything else would not reach the changelog, and used to vanish with every
     gate green — a `### Fixed` heading, an unindented second line of a bullet,
-    a stray paragraph — so it is an error naming the line. A code block in a
-    bullet is carried over as it stands, blank lines and comments included.
+    a stray paragraph — so it is an error naming the line. A bullet keeps its
+    blank lines, and a fenced code block in it its comments too.
     Before the first section, the title and notes for reviewers are allowed and
     never rendered.
     """
     known = {c.lower(): c for c in reg.categories}
-    lines = fragment_lines(reg, path)
+    lines = fragment_lines(path)
 
     sections: dict[str, list[str]] = {}
     current: str | None = None
     bullets: list[str] = []
     comment_from: int | None = None
     fence = ""
+    blank = ""
 
     def flush():
         if current and bullets:
@@ -412,6 +478,10 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
         match = re.match(r"(`{3,}|~{3,})[^`]*$", text)
         return match.group(1) if match else ""
 
+    def rendered(index: int, text: str) -> str:
+        refuse_marker(reg, path, index, text)
+        return text.rstrip()
+
     def dropped(index: int, why: str) -> RegistryError:
         return RegistryError(
             f"{reg.rel(path)}:{index} — {why}; as written it would never reach "
@@ -420,21 +490,25 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
 
     for index, raw in enumerate(lines, start=1):
         if fence and (raw[:1].isspace() or not raw):
-            bullets[-1] += "\n" + raw.rstrip()
+            bullets[-1] += "\n" + rendered(index, raw)
             if raw.strip().startswith(fence) and not raw.strip().strip(fence[0]):
                 fence = ""
             continue
         fence = ""  # as in Markdown, a line that is not indented ends the block
-        if comment_from is not None:
-            if "-->" in raw:
-                comment_from = None
-            continue
         stripped = raw.strip()
-        if stripped.startswith("<!--"):
-            if "-->" not in stripped[4:]:
-                comment_from = index  # authoring guidance spanning lines
-            continue  # authoring guidance in the template; never rendered
+        if comment_from is not None or stripped.startswith("<!--"):
+            # Authoring guidance, never rendered. What a bullet says behind it is.
+            if comment_from is None:
+                comment_from, stripped = index, stripped[4:]
+            while comment_from is not None and "-->" in stripped:
+                comment_from, stripped = None, stripped.split("-->", 1)[1].strip()
+                if stripped.startswith("<!--"):
+                    comment_from, stripped = index, stripped[4:]
+            if comment_from is not None or not (stripped and bullets and raw[:1].isspace()):
+                continue
+            raw = raw[:len(raw) - len(raw.lstrip())] + stripped
         if not stripped:
+            blank = "\n"
             continue
         if re.match(r"#{3,6}\s", stripped):
             raise dropped(
@@ -467,14 +541,14 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
                     f"({', '.join(reg.categories)}).\n"
                     f"  See {reg.rule_pointer}."
                 )
-            bullets.append(raw[2:].rstrip())
-            fence = opened(raw[2:].strip())
+            bullets.append(rendered(index, raw[2:]))
+            fence, blank = opened(raw[2:].strip()), ""
         elif bullets and raw[:1].isspace():
             # Only an INDENTED line continues the bullet above it. Anything
             # else — prose, a stray comment — is not swept into the changelog,
             # which is how the template's own guidance used to leak into it.
-            bullets[-1] += "\n" + raw.rstrip()
-            fence = opened(stripped)
+            bullets[-1] += blank + "\n" + rendered(index, raw)
+            fence, blank = opened(stripped), ""
         elif current is None:
             continue  # notes under the title, before the first section
         elif bullets:
@@ -511,7 +585,10 @@ def _has_section(body: str, heading: str) -> bool:
 
 def read_fragment(reg: Registry, path: str) -> tuple[str, str]:
     """Return (title, body). The first level-1 heading is the title."""
-    lines = fragment_lines(reg, path)
+    lines = fragment_lines(path)
+    if reg.kind != "changelog":  # of a changelog's file only the bullets are rendered
+        for number, line in enumerate(lines, 1):
+            refuse_marker(reg, path, number, line, "END")
     title = None
     body_start = 0
     start = _after_front_matter(lines) if reg.kind == "documents" else 0
@@ -613,7 +690,7 @@ def _render_changelog(reg: Registry, paths: list[str]) -> str:
 
 def extract_region(reg: Registry, text: str) -> str | None:
     """The lines between the BEGIN and END markers, or None if absent."""
-    lines = text.splitlines()
+    lines = split_lines(text)
     begin = end = None
     for index, line in enumerate(lines):
         if begin is None and f"BEGIN GENERATED: {reg.name}" in line:
@@ -660,9 +737,9 @@ def canonical(reg: Registry, region: str) -> list[tuple[str, str]]:
 
         def flush():
             for bullet in bullets:
-                items.append((category or "", _normalise(bullet.splitlines())))
+                items.append((category or "", _normalise(split_lines(bullet))))
 
-        for line in region.splitlines():
+        for line in split_lines(region):
             if line.startswith("<!-- category: "):
                 continue
             if line.startswith("### "):
@@ -676,7 +753,7 @@ def canonical(reg: Registry, region: str) -> list[tuple[str, str]]:
     else:
         heading = None
         body: list[str] = []
-        for line in region.splitlines():
+        for line in split_lines(region):
             if line.startswith("<!-- end: "):
                 continue
             if line.startswith("## "):
@@ -706,7 +783,9 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
 
     Each is reported with its line and what to delete.
     """
-    lines = text.splitlines()
+    lines = split_lines(text)
+    hidden = hidden_lines(lines)
+    versions = [i for i, l in enumerate(lines) if i not in hidden and VERSION_HEADING.match(l)]
     rel = reg.rel(reg.output_path)
     problems: list[str] = []
 
@@ -724,11 +803,11 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
 
     # [Unreleased] holds the generated region and nothing else.
     heading = next((i for i in range(begin - 1, -1, -1) if lines[i].startswith("## ")), None)
-    release = next((i for i in range(end + 1, len(lines)) if VERSION_HEADING.match(lines[i])), None)
+    release = next((i for i in versions if i > end), None)
     outside = list(range(heading + 1, begin)) if heading is not None else []
     outside += range(end + 1, release if release is not None else len(lines))
     for i in outside:
-        if lines[i][:2] in ("- ", "* ", "+ "):
+        if i not in hidden and lines[i][:2] in ("- ", "* ", "+ ") and not RULE_LINE.match(lines[i]):
             problems.append(
                 f"{rel}:{i + 1} — a bullet outside the generated region, where no "
                 f"fragment produces it: written by hand or left by a merge. Put it "
@@ -743,7 +822,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
             for bullets in parse_changelog_fragment(reg, path).values()
             for bullet in bullets
         }
-        stop = next((i for i in range(release + 1, len(lines)) if VERSION_HEADING.match(lines[i])), len(lines))
+        stop = next((i for i in versions if i > release), len(lines))
         heading_at, heading_bullets = None, 0
         # Only a section `release` wrote (it carries the category anchors) is
         # known never to hold an empty heading; a hand-written one may.
@@ -788,7 +867,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
 def splice(reg: Registry, existing: str, body: str) -> str:
     """Replace the managed region of `existing` with `body`."""
     begin, end = markers(reg)
-    lines = existing.splitlines()
+    lines = split_lines(existing)
     begin_index = end_index = None
     for index, line in enumerate(lines):
         if begin_index is None and f"BEGIN GENERATED: {reg.name}" in line:
@@ -805,7 +884,7 @@ def splice(reg: Registry, existing: str, body: str) -> str:
             f"    {begin}\n    {end}\n"
             f"  See {reg.rule_pointer}."
         )
-    inner = [begin] + ([""] + body.splitlines() + [""] if body else [""]) + [end]
+    inner = [begin] + ([""] + split_lines(body) + [""] if body else [""]) + [end]
     return "\n".join(lines[:begin_index] + inner + lines[end_index + 1:]) + "\n"
 
 
@@ -821,17 +900,17 @@ def lines_no_fragment_holds(reg: Registry, current: str, updated: str) -> list[s
     def bare(line: str) -> str:
         return re.sub(r"^[-*+] ", "", line.strip())
 
-    after = updated.splitlines()
+    after = split_lines(updated)
     end = next(i for i, line in enumerate(after) if f"END GENERATED: {reg.name}" in line)
     sections = [i for i in range(end, len(after)) if after[i].startswith("## ")]
     kept = {bare(line) for line in after[:sections[1] if len(sections) > 1 else len(after)]}
     kept |= {f"### {category}" for category in reg.categories}
     if reg.assemble == "at-release":  # the region holds this line, the files hold the entries
         entries = _render_changelog(reg, fragment_paths(reg))
-        kept |= {bare(line) for line in f"{waiting_line(reg)}\n{entries}".splitlines()}
+        kept |= {bare(line) for line in split_lines(f"{waiting_line(reg)}\n{entries}")}
 
     held_by_none, inside = [], False
-    for number, line in enumerate(current.splitlines(), start=1):
+    for number, line in enumerate(split_lines(current), start=1):
         if f"END GENERATED: {reg.name}" in line and inside:
             break
         if f"BEGIN GENERATED: {reg.name}" in line:
@@ -1047,8 +1126,7 @@ def cmd_generate(args) -> int:
                     file=sys.stderr,
                 )
         elif current != updated:
-            with open(reg.output_path, "w", encoding="utf-8") as fh:
-                fh.write(updated)
+            write_text(reg.output_path, updated)
             print(f"regenerated {reg.rel(reg.output_path)}")
             if unheld:
                 print(f"NOTE: these lines were in no file under {reg.fragments}/, and are gone now:\n"
@@ -1255,9 +1333,10 @@ def cmd_release(args) -> int:
     version = args.version.strip()
     if not version:
         raise RegistryError("--version is empty")
-    bare = re.escape(version.lstrip("vV"))
-    for number, line in enumerate(current.splitlines(), 1):
-        if re.match(rf"##?\s+\[?[vV]?{bare}(?![\w.+-])", line):
+    released = re.compile(rf"(?:##?\s+(?:\w+\s+)?|###\s+)\W*[vV]?{re.escape(version.lstrip('vV'))}(?![\w.+-])")
+    hidden = hidden_lines(split_lines(current))
+    for number, line in enumerate(split_lines(current), 1):
+        if number - 1 not in hidden and released.match(line):
             raise RegistryError(
                 f"{reg.rel(reg.output_path)}:{number} — '{line.strip()}' is released already. "
                 f"A release is not edited: pass the next version."
@@ -1268,7 +1347,7 @@ def cmd_release(args) -> int:
             "refusing to release on top of a damaged changelog — a release would "
             "make it permanent:\n  " + "\n  ".join(damage)
         )
-    lines = current.splitlines()
+    lines = split_lines(current)
     end_index = next(
         (i for i, line in enumerate(lines) if f"END GENERATED: {reg.name}" in line),
         None,
@@ -1288,10 +1367,8 @@ def cmd_release(args) -> int:
 
     dash = re.search(r"(?m)^##\s+\[?[vV]?\d[^\s\]]*\]?\s+([-–—])\s+\d{4}-\d\d-\d\d", current)
     heading = f"## [{version}] {dash.group(1) if dash else '—'} {date}"
-    section = [""] + heading.splitlines() + [""] + body.splitlines()
-    updated = "\n".join(lines[: end_index + 1] + section + lines[end_index + 1:]) + "\n"
-    with open(reg.output_path, "w", encoding="utf-8") as fh:
-        fh.write(updated)
+    section = ["", heading, ""] + split_lines(body)
+    write_text(reg.output_path, "\n".join(lines[: end_index + 1] + section + lines[end_index + 1:]) + "\n")
 
     # Promotion consumes the fragments. A branch that appended one in parallel
     # still holds its own file, so its bullet reappears under [Unreleased] on
@@ -1300,8 +1377,7 @@ def cmd_release(args) -> int:
         os.remove(path)
 
     current = read_text(reg.output_path)
-    with open(reg.output_path, "w", encoding="utf-8") as fh:
-        fh.write(splice(reg, current, render(reg)))
+    write_text(reg.output_path, splice(reg, current, render(reg)))
 
     print(f"released {version} ({len(paths)} entries promoted)")
     if re.search(r"(?mi)^\[unreleased\]:\s", current) and f"\n[{version}]:" not in current:
@@ -1381,7 +1457,10 @@ def cmd_init(args) -> int:
     }
     adoc = os.path.join(root, "docs/DEBUGGING-KNOWLEDGE-BASE.adoc")
     if os.path.isfile(os.path.join(root, kb_out)):
-        heads = re.findall(r"^#{2,3} ([A-Z]+)-(\d+)[:\s]", _look_at(os.path.join(root, kb_out)), re.M)
+        kb_lines = split_lines(_look_at(os.path.join(root, kb_out)))
+        hidden = hidden_lines(kb_lines)
+        heads = [found for i, line in enumerate(kb_lines) if i not in hidden
+                 for found in re.findall(r"^#{2,3} ([A-Z]+)-(\d+)[:\s]", f"{line} ")]
         if heads:
             prefix = heads[0][0]
             widths = {len(n) for _, n in heads}
@@ -1430,12 +1509,14 @@ def cmd_init(args) -> int:
     else:
         notes.append("changelog: none found -> install CHANGELOG.md.template, or let bootstrap do it")
 
-    others = sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n)) and n != "CHANGELOG.md"
-                    and re.fullmatch(r"(?:changelog|history|changes|news)(?:\.(?:md|markdown|rst|adoc|txt))?", n, re.I))
+    # A disk that ignores case has Changelog.md and CHANGELOG.md in one file.
+    others = sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n))
+                    and re.fullmatch(r"(?:changelog|history|changes|news)(?:\.(?:md|markdown|rst|adoc|txt))?", n, re.I)
+                    and not (os.path.isfile(changelog_path) and os.path.samefile(os.path.join(root, n), changelog_path)))
     if others:
         notes.append(
-            f"changelog: this repository also has {', '.join(others)}, which nothing here reads -> move its "
-            f"entries to CHANGELOG.md and run `adopt --registry changelog`, or keep yours: delete the "
+            f"changelog: this repository also has {', '.join(others)}, which nothing here reads -> put it in the "
+            f"place of CHANGELOG.md, as Markdown, and run `adopt --registry changelog`, or keep yours: delete the "
             f"changelog registry from {CONFIG_NAME}, CHANGELOG.md and changelog.d/"
         )
 
@@ -1578,7 +1659,8 @@ def cmd_adopt(args) -> int:
         return 0
 
     begin, end = markers(reg)
-    lines = text.splitlines()
+    lines = split_lines(text)
+    hidden = hidden_lines(lines)
     date = args.date or _dt.date.today().isoformat()
     # Written and said at the end: a refusal half-way must leave nothing behind.
     planned: list[tuple[str, str]] = []
@@ -1588,7 +1670,8 @@ def cmd_adopt(args) -> int:
         # Everything between "## [Unreleased]" and the next version's heading
         # becomes one migration fragment, category by category.
         rel = reg.rel(reg.output_path)
-        start = next((i for i, l in enumerate(lines) if re.match(r"##\s+\[?unreleased\b", l, re.I)), None)
+        start = next((i for i, l in enumerate(lines)
+                      if i not in hidden and re.match(r"##\s+\[?unreleased\b", l, re.I)), None)
         if start is None:
             raise RegistryError(
                 f"{rel}:1 — no '## [Unreleased]' (or '## Unreleased') heading to adopt under.\n"
@@ -1600,15 +1683,54 @@ def cmd_adopt(args) -> int:
         if re.fullmatch(r"##\s+\[?unreleased\]?\s*", lines[start], re.I) and lines[start].strip() != "## [Unreleased]":
             lines[start] = "## [Unreleased]"
             said.append("normalised the heading to '## [Unreleased]' (Keep a Changelog form)")
-        stop = next((i for i in range(start + 1, len(lines)) if VERSION_HEADING.match(lines[i])), len(lines))
+        stop = next((i for i in range(start + 1, len(lines))
+                     if i not in hidden and VERSION_HEADING.match(lines[i])), len(lines))
         known = {c.lower() for c in reg.categories}
+        if stop < len(lines) and lines[stop].strip("# ").lower() in known:
+            raise RegistryError(
+                f"{rel}:{stop + 1} — '{lines[stop].strip()}' has the marks of a version, so [Unreleased] "
+                f"would end there.\n"
+                f"  Write '### {lines[stop].strip('# ')}', and the other categories like it, then run adopt "
+                f"again. Nothing was changed."
+            )
         moved: list[str] = []
-        kept: list[str] = []
+        kept: list[str] = []   # stays in the changelog, below the region
         prose: list[int] = []
         category = None
+        in_bullet = False      # an indented line belongs to the bullet above
+        margin = ""            # what the bullets of this list are indented by
         after_bullet = False
-        for number, line in enumerate(lines[start + 1:stop], start + 2):
-            if line.startswith("### "):
+        blocks = {first: (last, kind) for first, last, kind in hidden_blocks(lines)}
+
+        def as_comment(line: str) -> str:
+            return f"<!-- {line.strip().replace('-->', '-- >')} -->"
+
+        at = start + 1
+        while at < stop:
+            line, (last, kind) = lines[at], blocks.get(at, (at, ""))
+            block, number, at = lines[at:last + 1], at + 1, last + 1
+            if in_bullet and margin:
+                block = [l[len(margin):] if l.startswith(margin) else l for l in block]
+                line = block[0]
+            elif not in_bullet and re.match(r"\s+[-*+] ", line):
+                margin = line[:len(line) - len(line.lstrip())]
+                line = line.lstrip()
+            in_it = in_bullet and line[:1].isspace()
+            if kind and in_it:
+                moved.extend(block)
+            elif kind == "code" and in_bullet:
+                moved.extend(f"  {l}".rstrip() for l in block)  # it shows what the bullet above says
+            elif kind == "code":
+                moved.extend(as_comment(l) for l in block if l.strip())
+                prose.append(number)
+            elif not in_it and (kind == "comment" or RULE_LINE.match(line) or re.match(r"\[[^\]]+\]:\s", line)):
+                # Not shown, a line between two sections, or a link definition
+                # that serves the whole file: not for one entry.
+                if kept and not lines[number - 2].strip():
+                    kept.append("")
+                kept.extend(block)
+                in_bullet = False
+            elif line.startswith("### "):
                 category = line[4:].strip()
                 if category.lower() not in known:
                     # Before anything is written: the generator refuses the
@@ -1620,7 +1742,8 @@ def cmd_adopt(args) -> int:
                         f"in {CONFIG_NAME}, and run adopt again. Nothing was changed."
                     )
                 moved.append(f"## {category}")
-            elif line[:2] in ("- ", "* ", "+ ") or (line[:1].isspace() and line.strip()):
+                in_bullet, margin = False, ""
+            elif line[:2] in ("- ", "* ", "+ "):
                 if category is None:
                     # Bullets with no category heading are common in changelogs
                     # that never used Keep a Changelog subsections. File them
@@ -1635,22 +1758,35 @@ def cmd_adopt(args) -> int:
                         f"fragment if another category fits"
                     )
                 moved.append(line)
+                in_bullet = after_bullet = True
+                continue
+            elif in_it and line.strip():
+                moved.append(line)
                 after_bullet = True
                 continue
+            elif VERSION_LINE.match(line) and (
+                    not after_bullet or re.match(r"(?:=+|-{2,})\s*$", "".join(lines[at:at + 1]))):
+                raise RegistryError(
+                    f"{rel}:{number} — '{line.strip()}' reads as the heading of a version, and what is "
+                    f"below it would be filed under [Unreleased].\n"
+                    f"  If it is one, write '## {line.strip('#*_ ')}'; the versions below it can stay as they "
+                    f"are. If it is an entry, start it with '- '. Then run adopt again. Nothing was changed."
+                )
             elif after_bullet and re.match(r"[^\s#>|`~]", line):
                 moved.append(f"  {line}")  # Markdown reads this as the bullet's next line
                 continue
-            elif re.match(r"\[[^\]]+\]:\s", line):
-                kept.append(line)  # a link definition serves the whole file
             elif line.strip():
                 # Prose is not a bullet, so the generator would not render it —
                 # and a fragment rejects what it cannot render. Kept verbatim as
                 # a comment: nothing is lost, and nothing is silently dropped.
-                moved.append(f"<!-- {line.strip().replace('-->', '-- >')} -->")
+                moved.append(as_comment(line))
                 prose.append(number)
+                in_bullet = False
             else:
-                moved.append("")  # it may stand in a bullet's code block
+                moved.append("")
             after_bullet = False
+        if kept and stop < len(lines):
+            kept.append("")
         fragment = os.path.join(reg.fragments_dir, f"{date}-migrated-from-changelog.md")
         count = sum(1 for l in moved if l[:2] in ("- ", "* ", "+ "))
         if prose and not count:
@@ -1674,7 +1810,7 @@ def cmd_adopt(args) -> int:
         pattern = re.compile(
             rf"^#{{2,3}} {re.escape(reg.id_prefix)}-(\S+?)\s*(?::|—|–|-)\s+(.+)$"
         )
-        heads = [i for i, l in enumerate(lines) if pattern.match(l)]
+        heads = [i for i, l in enumerate(lines) if i not in hidden and pattern.match(l)]
         if not heads:
             raise RegistryError(
                 f"{reg.rel(reg.output_path)} — no '## {reg.id_prefix}-<id>: <title>' entries to adopt"
@@ -1687,13 +1823,16 @@ def cmd_adopt(args) -> int:
                 f"re-run adopt."
             )
         level = lines[heads[0]].split(" ", 1)[0]
+        names_one = re.compile(rf"#{{1,6}}\s+\W*{re.escape(reg.id_prefix)}-\d", re.I)
         unread = [f"  {reg.rel(reg.output_path)}:{i + 1} — {l}" for i, l in enumerate(lines)
-                  if l.startswith(f"{level} {reg.id_prefix}-") and i not in heads]
+                  if names_one.match(l) and i not in heads and i not in hidden]
         if unread:
             raise RegistryError(
-                f"{reg.rel(reg.output_path)} — no ':' or dash between identifier and title, so these "
-                f"entries would be filed inside the ones above them:\n" + "\n".join(unread) + "\n"
-                f"  Write '{level} {reg.id_prefix}-<id>: <title>', then run adopt again. Nothing was changed."
+                f"{reg.rel(reg.output_path)} — these headings name an entry and are not written "
+                f"'{level} {reg.id_prefix}-<id>: <title>', so each would be filed inside the entry above it:\n"
+                + "\n".join(unread) + "\n"
+                f"  Write them that way. Where one is no entry, begin it with another word. Then run adopt "
+                f"again. Nothing was changed."
             )
         for n, head in enumerate(heads):
             stop = heads[n + 1] if n + 1 < len(heads) else len(lines)
@@ -1733,8 +1872,7 @@ def cmd_adopt(args) -> int:
         ours = any(reg.rel(path) in str(exc) for path, _ in planned)
         raise RegistryError(f"{exc}\n  Nothing was changed." + (
             f" The text is from {reg.rel(reg.output_path)}: mend it there, then run adopt again." if ours else ""))
-    with open(reg.output_path, "w", encoding="utf-8") as fh:
-        fh.write(adopted)
+    write_text(reg.output_path, adopted)
     for line in said:
         print(line)
     print(f"installed the generated region in {reg.rel(reg.output_path)} and regenerated")

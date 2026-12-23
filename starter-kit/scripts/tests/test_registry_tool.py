@@ -270,6 +270,36 @@ class TestGeneration(RegistryTestCase):
                 self.assertEqual(self.read("KB.md").count("something else."), 1)
                 self.assertEqual(self.run_tool("generate", "--check", "--registry", "kb"), 0)
 
+    def test_only_a_newline_ends_a_line(self):
+        # U+2028 and U+0085 come along when text is pasted. A released bullet
+        # that held one was cut in two by the next generate.
+        text = "# C\n\n## [Unreleased]\n\n<!-- BEGIN GENERATED: changelog -->\n\n<!-- END GENERATED: changelog -->\n"
+        released = "\n## [1.0.0]\n\n- One\u2028two\u0085three.\n"
+        self.write("CHANGELOG.md", text + released)
+        self.write("changelog.d/2026-08-29-one.md", "# One\n\n## Added\n\n- Four\u2028five.\n")
+        self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+        body = self.read("CHANGELOG.md")
+        self.assertTrue(body.endswith(released))
+        self.assertIn("\n- Four\u2028five.\n", body)
+
+    def test_an_artifact_keeps_the_line_endings_it_has(self):
+        path = os.path.join(self.root, "CHANGELOG.md")
+        for ending in (b"\r\n", b"\n"):
+            with self.subTest(ending):
+                self.setUp()
+                path = os.path.join(self.root, "CHANGELOG.md")
+                self.write("changelog.d/2026-08-29-one.md", "# One\n\n## Added\n\n- One.\n")
+                with open(path, "rb") as fh:
+                    text = fh.read()
+                with open(path, "wb") as fh:
+                    fh.write(text.replace(b"\r\n", b"\n").replace(b"\n", ending))
+                self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+                self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.0.0"), 0)
+                with open(path, "rb") as fh:
+                    text = fh.read()
+                self.assertIn(b"- One." + ending, text)
+                self.assertEqual(text.count(b"\n"), text.count(ending))
+
     def test_drift_check_fails_on_a_hand_edited_artifact(self):
         self.entry("2026-08-29-one.md")
         self.run_tool("generate")
@@ -387,8 +417,41 @@ class TestChangelog(RegistryTestCase):
         # that opened with ### was refused with advice for a heading.
         self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n" + self.CODE)
         self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
-        self.assertIn(self.CODE.replace("file:\n\n", "file:\n"), self.read("CHANGELOG.md"))
+        self.assertIn(self.CODE, self.read("CHANGELOG.md"))
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_the_paragraphs_and_the_indented_code_of_a_bullet_stay_apart(self):
+        # Without its blank lines an indented code block is ordinary text.
+        bullet = "- New settings:\n\n      [server]\n      port = 1\n\n      [client]\n\n  Restart after a change.\n"
+        self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n" + bullet + "\n\n- Next.\n")
+        self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+        self.assertIn(bullet + "- Next.\n", self.read("CHANGELOG.md"))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_text_behind_a_comment_is_not_lost_with_it(self):
+        self.write("changelog.d/2026-08-29-one.md",
+                   "# A change\n\n## Added\n\n- The limit is configurable.\n"
+                   "  <!-- internal --> Set `max_rows` to change it.\n"
+                   "  <!-- two\n  lines --> <!-- three --> Restart then.\n  <!-- four --> <!-- five -->\n")
+        self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+        self.assertIn("- The limit is configurable.\n  Set `max_rows` to change it.\n  Restart then.\n\n",
+                      self.read("CHANGELOG.md"))
+
+    def test_the_marker_is_refused_where_it_would_reach_the_changelog(self):
+        # A note above the sections and a comment are never rendered.
+        for text in ("# The END GENERATED: changelog marker\n\n## Added\n\n- One.\n",
+                     "# T\n\nAbout END GENERATED: changelog.\n\n## Added\n\n- One.\n",
+                     "# T\n\n## Added\n\n<!-- END GENERATED: changelog -->\n- One.\n"):
+            with self.subTest(text):
+                self.write("changelog.d/2026-08-29-one.md", text)
+                self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+                self.assertEqual(self.run_tool("check", "--registry", "changelog"), 0)
+        # In a bullet either marker breaks the file: the second BEGIN was named
+        # by the drift gate, whose advice, to delete it, lasted until the next generate.
+        for kind in ("BEGIN", "END"):
+            with self.subTest(kind):
+                self.assert_rejected_at(f"# T\n\n## Added\n\n- One:\n  `{kind} GENERATED: changelog`\n", 6)
 
     def test_a_code_block_may_open_on_the_bullets_own_line(self):
         self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n- ```\n  ### x\n  ```\n")
@@ -523,6 +586,13 @@ class TestChangelog(RegistryTestCase):
         self.fragment("2026-08-29-later.md", [("Fixed", ["Landed after the release"])])
         self.refuses_to_release("1.0.0", "'## [1.0.0] — 2026-08-28' is released already")
         self.refuses_to_release("v1.0.0", "is released already")
+        whole = self.read("CHANGELOG.md")
+        for heading in ("### 1.0.0", "### [1.0.0](https://example.invalid) (2024-01-01)", "## Version 1.0.0",
+                        "## ledger 1.0.0", "## **1.0.0**"):
+            with self.subTest(heading=heading):
+                self.write("CHANGELOG.md", whole.replace("## [1.0.0] — 2026-08-28", heading))
+                self.refuses_to_release("1.0.0", f"'{heading}' is released already")
+        self.write("CHANGELOG.md", whole)
         self.refuses_to_release(" ", "--version is empty")
 
     def test_release_accepts_what_only_looks_like_a_released_version(self):
@@ -643,6 +713,19 @@ class TestChangelog(RegistryTestCase):
         self.released()
         self.damage("<!-- END GENERATED: changelog -->\n", "<!-- END GENERATED: changelog -->\n\n- Written by hand.\n")
         self.assert_outside_damage_fails()
+
+    def test_what_a_code_block_or_a_comment_holds_is_no_heading_and_no_entry(self):
+        # A shell comment ended the search, so the typed bullet under it was not
+        # named; a hidden bullet is not one that somebody typed.
+        self.released()
+        whole = self.read("CHANGELOG.md")
+        typed = "```bash\n# move the file\n```\n\n- Typed below it.\n"
+        for below, named in ((typed, True), ("<!--\n- for new features\n-->\n", False)):
+            with self.subTest(below):
+                self.write("CHANGELOG.md", whole.replace("\n## [1.0.0]", f"\n{below}\n## [1.0.0]", 1))
+                reg = rt.load_registries(rt.build_parser().parse_args(["check", "--registry", "changelog"]))[0][0]
+                found = rt.changelog_layout_problems(reg, self.read("CHANGELOG.md"))
+                self.assertEqual(bool(found), named, found)
 
     def test_release_refuses_a_damaged_changelog(self):
         self.released()
@@ -1327,6 +1410,7 @@ class TestInit(unittest.TestCase):
                 self.write(name, "ours\n")
                 self.assertIn(name, self.init_output("--force")[1])
                 os.remove(name)
+        os.link("CHANGELOG.md", "History.md")  # one file under two names, as on a disk that ignores case
         self.write("CHANGELOG.d.txt", "")
         self.write("history.py", "")
         self.assertNotIn("also has", self.init_output("--force")[1])
@@ -1660,7 +1744,7 @@ class TestAdoptTolerance(RegistryTestCase):
         status, out = self.adopt()
         self.assertEqual(status, 1)
         self.assertIn("CHANGELOG.md:5", out)
-        self.assertIn("iconv", out)
+        self.assertIn("iconv -f WINDOWS-1252", out)  # ISO-8859-1 and the quotes, dashes and euro sign it lacks
         with open(path, "rb") as fh:
             self.assertEqual(fh.read(), before)
 
@@ -1686,6 +1770,75 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertEqual(self.adopt()[0], 0)
         self.assertTrue(self.read("CHANGELOG.md").endswith(before.split("# C\n\n")[1]))
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def refused(self, before, line, said):
+        self.write("CHANGELOG.md", before)
+        status, out = self.adopt()
+        self.assertEqual((status, self.read("CHANGELOG.md")), (1, before))
+        self.assertEqual(os.listdir(os.path.join(self.root, "changelog.d")), [])
+        self.assertIn(f"CHANGELOG.md:{line} — ", out)
+        self.assertIn(said, out)
+
+    def test_bullets_that_are_indented_are_moved_like_the_others(self):
+        # " * Export" is the style of many older changelogs. No such bullet was
+        # counted, so the section was replaced and its entries were nowhere.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n * Export, one row\n   per account.\n   * nested\n"
+                                   " * Import.\n\n### Fixed\n\n- Rounding.\n\n## [1.0.0]\n\n * Initial.\n")
+        status, out = self.adopt()
+        self.assertEqual(status, 0)
+        self.assertIn("moved 3 bullets", out)
+        text = self.read("CHANGELOG.md")
+        self.assertIn("- Export, one row\n  per account.\n  * nested\n- Import.\n", text)
+        self.assertIn("- Rounding.\n", text)
+        self.assertTrue(text.endswith("## [1.0.0]\n\n * Initial.\n"))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_a_version_under_another_kind_of_heading_is_named_not_moved(self):
+        # "The versions below it stay as they are", says the advice to add
+        # [Unreleased]; without a '## ' the whole history went into the fragment.
+        for shape in ("1.1.0 (2024-02-02)\n------------------", "**1.1.0**\n", "#### 1.1.0\n", "v1.1.0\n",
+                      "Version 1.1.0\n============="):
+            with self.subTest(shape):
+                self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n\n{shape}\n\n- Alpha.\n", 7, "'## ")
+        self.refused("# C\n\n## [Unreleased]\n\n- New.\n1.1.0\n-----\n\n- Alpha.\n", 6, "'## ")
+        # Control: a number that opens the second line of a bullet is text.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- Export is now\n1.5 times faster.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn("- Export is now\n  1.5 times faster.\n", self.read("CHANGELOG.md"))
+
+    def test_a_category_with_the_marks_of_a_version_is_named(self):
+        # It ended [Unreleased], so nothing was moved and adopt reported success.
+        self.refused("# C\n\n## [Unreleased]\n\n## Added\n\n- One.\n\n## [1.0.0]\n\n- Initial.\n", 5, "'### Added'")
+
+    def test_a_comment_line_in_a_code_block_does_not_end_the_section(self):
+        released = "## [1.0.0]\n\n- Initial.\n"
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- Renamed:\n\n```bash\n# move the file\n"
+                                   "mv old.toml new.toml\n```\n\n- Another change.\n\n" + released)
+        self.assertEqual(self.adopt()[0], 0)
+        text = self.read("CHANGELOG.md")
+        self.assertIn("- Renamed:\n\n  ```bash\n  # move the file\n  mv old.toml new.toml\n  ```\n- Another change.\n", text)
+        self.assertTrue(text.endswith("END GENERATED: changelog -->\n\n" + released))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_what_a_comment_hides_stays_hidden(self):
+        hidden = "<!--\n### Added\n- for new features\n-->"
+        self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n{hidden}\n\n### Fixed\n\n- One.\n  <!-- by sales -->\n\n"
+                                   "## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        text = self.read("CHANGELOG.md")
+        region, below = text.split("END GENERATED: changelog", 1)
+        self.assertNotIn("new features", region)
+        self.assertIn(hidden, below)
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+        self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.1.0"), 0)
+
+    def test_a_section_that_holds_only_a_comment_or_a_rule_is_empty(self):
+        for rest in ("<!-- add your bullet here -->", "---", "* * *"):
+            with self.subTest(rest):
+                self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n{rest}\n\n## [1.0.0]\n\n- Initial.\n")
+                self.assertEqual(self.adopt()[0], 0)
+                self.assertIn(f"\n{rest}\n\n## [1.0.0]", self.read("CHANGELOG.md"))
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
 
     def test_an_empty_unreleased_section_is_adopted(self):
         # Control for the refusal above: nothing there, nothing to refuse.
@@ -1738,6 +1891,27 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
         self.assertEqual(self.read("KB.md"), before)
         self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), [])
 
+    def test_every_other_form_of_an_entry_heading_is_refused_too(self):
+        # Filed inside the entry above, ISSUE-002 was gone, and the next entry
+        # was given its number.
+        for heading in ("## [ISSUE-002] Beta", "## [ISSUE-002](https://example.invalid): Beta", "## **ISSUE-002**: Beta",
+                        "## Issue-002: Beta", "#### ISSUE-002: Beta"):
+            with self.subTest(heading):
+                self.write("KB.md", f"# KB\n\n## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n\n{heading}\n\nText.\n")
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "kb")
+                self.assertIn(f"KB.md:9 — {heading}", str(caught.exception))
+        # Control: a heading of the entry's own that cites another one.
+        self.write("KB.md", "# KB\n\n## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n\n### After ISSUE-002\n\nText.\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+
+    def test_a_sample_in_the_introduction_is_no_entry(self):
+        sample = "# KB\n\nWrite an entry like this:\n\n```markdown\n## ISSUE-000: Title of the problem\n```\n\n"
+        self.write("KB.md", sample + "## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), ["001-first.md"])
+        self.assertTrue(self.read("KB.md").startswith(sample + "<!-- BEGIN GENERATED: kb"))
+
     def test_an_en_dash_separates_like_the_other_dashes(self):
         self.write("KB.md", "# KB\n\n## ISSUE-001 – First\n\n**Symptom:** a.\n\n**Fix:** b.\n")
         self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
@@ -1776,6 +1950,17 @@ class TestConfiguration(RegistryTestCase):
         nested = os.path.join(self.root, "a", "b")
         os.makedirs(nested, exist_ok=True)
         os.chdir(nested)
+        self.assertEqual(self.run_tool("check"), 0)
+
+    def test_a_slip_in_the_config_is_named_with_its_line(self):
+        # The upgrade steps have people edit this file. All they got back was a
+        # traceback that does not name it.
+        whole = json.dumps(json.loads(self.read("registries.json")), indent=2)
+        self.write("registries.json", whole[:-2] + ',\n  "graph": {},\n}\n')
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("check")
+        self.assertRegex(str(caught.exception), r"^registries\.json:\d+ — not valid JSON: ")
+        self.write("registries.json", "\ufeff" + whole)  # what some Windows editors put in front
         self.assertEqual(self.run_tool("check"), 0)
 
     def test_missing_config_explains_where_to_get_one(self):

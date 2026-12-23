@@ -447,7 +447,8 @@ with the kit's, whichever version you started from.
    On Codex, Cursor and GitHub Copilot an install made by kit 5.0.0 or earlier
    had no skills; step 1 added them to `.agents/skills/`. To have the typed-link
    gate and `make graph-impact` read that directory, your own skills there
-   included, add this entry to `registries.json`:
+   included, add this as the first entry of `registries.json`, or put its
+   patterns into the `graph` entry you have:
    ```json
    "graph": {"nodes": {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"], "AGENT": [".claude/agents/*.md", ".cursor/agents/*.md", ".github/agents/*.agent.md"]}},
    ```
