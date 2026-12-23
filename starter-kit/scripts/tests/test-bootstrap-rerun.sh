@@ -1113,10 +1113,18 @@ else
 fi
 [ -x "$R/scripts/python.sh" ] && ok "scripts/python.sh is installed, executable" || bad "scripts/python.sh was not installed"
 if ( cd "$R" && unset PYTHON && PATH="$SHADOW:$PATH" make lint > "$WORK/other-lint.log" 2>&1 ); then
-  ok "'make lint' passes there — every gate and every suite of a fresh install"
+  ok "'make lint' passes there — every gate of a fresh install"
 else
   bad "'make lint' fails where python3 is not Python:"; grep -E "FAIL|Error|not found" "$WORK/other-lint.log" | head -6 | sed 's/^/         /'
 fi
+# The kit's own suites test tools that change only with an upgrade. In every
+# lint they took 18 of 19 seconds, and most of what an agent reads each time.
+! grep -q ' passed, 0 failed ===' "$WORK/other-lint.log" && [ "$(wc -l < "$WORK/other-lint.log")" -lt 40 ] \
+  && ok "and what it prints is the project's own gates, not the kit's test suites" \
+  || bad "a fresh 'make lint' prints $(wc -l < "$WORK/other-lint.log" | tr -d ' ') lines, the kit's own test suites among them"
+( cd "$R" && unset PYTHON && PATH="$SHADOW:$PATH" make registry-test > "$WORK/other-suites.log" 2>&1 ) && grep -q ' passed, 0 failed ===' "$WORK/other-suites.log" \
+  && ok "'make registry-test' runs those suites, and they pass there" \
+  || { bad "'make registry-test' fails where python3 is not Python:"; grep -E "FAIL|Error|not found" "$WORK/other-suites.log" | head -4 | sed 's/^/         /'; }
 # Green, and not silent: this lint is what CI runs, and it ran none of the
 # project's own tests. The last line is the one a reader sees.
 case "$(tail -n 1 "$WORK/other-lint.log")" in
@@ -1134,11 +1142,11 @@ open(path, "w", encoding="utf-8").write(filled)
 EOF
 cp "$R/Makefile" "$WORK/filled.mk"
 printf 'exit 0\n' > "$R/own-tests.sh"
-( cd "$R" && make test && make -o registry-test lint ) > "$WORK/own.log" 2>&1 && ! grep -q "none of this project" "$WORK/own.log" \
+( cd "$R" && make test && make lint ) > "$WORK/own.log" 2>&1 && ! grep -q "none of this project" "$WORK/own.log" \
   && ok "with the project's command under 'test:', 'make test' and 'make lint' pass and the note is gone" \
   || { bad "a filled-in 'test:' does not pass:"; tail -n 3 "$WORK/own.log" | sed 's/^/         /'; }
 printf 'exit 1\n' > "$R/own-tests.sh"
-( cd "$R" && make test ) >/dev/null 2>&1; rc_test=$?; ( cd "$R" && make -o registry-test lint ) >/dev/null 2>&1; rc_lint=$?
+( cd "$R" && make test ) >/dev/null 2>&1; rc_test=$?; ( cd "$R" && make lint ) >/dev/null 2>&1; rc_lint=$?
 [ "$rc_test" -ne 0 ] && [ "$rc_lint" -ne 0 ] \
   && ok "control: a failing test of the project fails both" \
   || bad "a failing test of the project passed 'make test' ($rc_test) or 'make lint' ($rc_lint)"

@@ -89,7 +89,7 @@ instead: it works without the kit.
 7. **Do what the installer said it left to you**, as far as it applies:
    - The project had a Makefile: add the lines it printed. If `make lint` does
      not run the project's tests yet, put their target on the new `lint:` line
-     too (`registry-test` there is optional).
+     too.
    - The project had a changelog or a knowledge base: run the `adopt` command
      it printed. From then on nobody types into that file: run the search it
      printed as well, and correct, with the user's approval, every line that
@@ -118,9 +118,10 @@ instead: it works without the kit.
    template placeholder still in the constitution or in
    `project-annotations.md`, and every link to a file that does not exist.
    `make lint` does not check either, so it is not enough alone. It must show
-   an `OK:` line for each gate and no `FAIL`. If the project has tests, it must
-   run them: break one assertion, see `make lint` fail, and undo it. A failure
-   names the file, the line and the fix;
+   an `OK:` line for each gate and no `FAIL`. Run `make registry-test` once too:
+   the kit's own suites show that its tools work on this machine. If the project
+   has tests, `make lint` must run them: break one assertion, see it fail, and
+   undo it. A failure names the file, the line and the fix;
    [Troubleshooting](starter-kit/README.md#troubleshooting) lists the common ones.
    Then run the project's own format, lint and test commands. If one of them
    rejects a file of the kit, exclude that file, do not reformat it:

@@ -104,10 +104,11 @@ kit-status:
 	  echo "A checkout of the kit says which release its files match: make kit-status KIT=<path>"; \
 	fi
 
-## registry-test — the registry layer's own suites. -B: the kit does not edit
+## registry-test — the kit's own suites: run them after an install, an upgrade
+## or a change to one of the kit's scripts. -B: the kit does not edit
 ## your .gitignore, so its tools must not leave a __pycache__ in your repository.
 ## -b: the suites exercise the gates' failure paths, and a passing run must
-## not print their FAIL lines into a green `make lint`.
+## not print their FAIL lines.
 registry-test:
 	./scripts/python.sh -B -m unittest discover -b -s scripts/tests -p 'test_*.py'
 	./scripts/tests/test-ci-lint-coverage.sh

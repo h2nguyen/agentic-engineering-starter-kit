@@ -139,7 +139,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `agent-feedback-authors.template` | `.agent-feedback-authors` | Whose feedback counts: one commit email or comment login per line. **Ships naming nobody**, and the installer says so until you fill it in — until then every line is counted, but no one's text reaches the report |
 | `scripts/check-graph-links.sh` | `scripts/check-graph-links.sh` | Chained into `make lint`; fails when a typed link names an artifact that does not exist (guide § 3.12) |
 | `scripts/check-constitution.sh` | `scripts/check-constitution.sh` | `make constitution` — fails while the constitution links to a file that does not exist, or it or `project-annotations.md` still has a template `<placeholder>` in it. **Not** chained into `make lint`: run it after filling the constitution in and after editing it, or add `constitution` to your `lint:` line to hold it on every pull request ([below](#the-constitution-check)) |
-| `scripts/tests/` | `scripts/tests/` | Unit tests, the coverage-gate and constitution-check tests, and the parallel-merge and typed-link acceptance tests — the target `registry-test`, which the installed Makefile chains into `make lint`; with a Makefile of your own, add `registry-test` to its `lint:` line to run them. Five suites test the installer, the upgrade and the Claude Code hook, so they stay in the kit; by hand, leave them out: `test-bootstrap-rerun.sh`, `test-brownfield-adoption.sh`, `test-upgrade.sh`, `test-kit-status.sh`, `test-graph-hooks.sh` |
+| `scripts/tests/` | `scripts/tests/` | Unit tests, the coverage-gate and constitution-check tests, and the parallel-merge and typed-link acceptance tests — the target `registry-test`. Run it once after the install and after an upgrade; `make lint` does not run it. Five suites test the installer, the upgrade and the Claude Code hook, so they stay in the kit; by hand, leave them out: `test-bootstrap-rerun.sh`, `test-brownfield-adoption.sh`, `test-upgrade.sh`, `test-kit-status.sh`, `test-graph-hooks.sh` |
 | `skills/registry-entry/SKILL.md` | `.claude/skills/registry-entry/SKILL.md` (every skill: `.agents/skills/<name>/` on the other tools) | Authoring a registry entry (installed by bootstrap) |
 | `skills/registry-conflict-triage/SKILL.md` | `.claude/skills/registry-conflict-triage/SKILL.md` | Escalation only — resolving a registry conflict (installed by bootstrap) |
 | `skills/rule-load-check/SKILL.md` | `.claude/skills/rule-load-check/SKILL.md` | Claude Code only: which rules it really loaded, and when each arrives. Run it in a new session after installing, upgrading or editing a rule or its header |
@@ -373,8 +373,9 @@ with the kit's, whichever version you started from.
    `lint:` line without `kb-shape` or `ci-lint-coverage` passed and no longer
    does. `constitution` is the one target `registry.mk` defines that is yours
    to add or leave ([The constitution check](#the-constitution-check)).
-6. **Run `make lint` and fix what it reports.** Each failure names the file,
-   the line and the fix. If your repository had no `scripts/graph_tool.py`
+6. **Run `make lint` and `make registry-test`, and fix what they report.** Each
+   failure of the first names the file, the line and the fix; the second runs
+   the kit's own tests. If your repository had no `scripts/graph_tool.py`
    before step 1, expect one kind: a check script whose header still reads
    `# Enforces: <rule> — see <file>` must name its rule as a token,
    `# Enforces: RULE:<name> — <what it checks>`.

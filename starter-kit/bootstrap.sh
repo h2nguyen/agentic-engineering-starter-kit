@@ -973,7 +973,7 @@ say_makefile() {
   echo "         lint:$_unchained"
   echo "     The 'lint' line you have stays as it is: make runs what both lines name. If it does not"
   echo "     run your tests, put your own test target on the new line too: the installed workflow runs"
-  echo "     'make lint' and nothing else. Optional: 'registry-test' there runs the kit's own tests."
+  echo "     'make lint' and nothing else."
 }
 say_adopt() {
   local _file _reg
@@ -1148,6 +1148,7 @@ else
   echo "         make lint"
   echo "     The first names every template <placeholder> that is still open, and every link to a file"
   echo "     that does not exist. The second runs the kit's gates and looks at neither."
+  echo "     Once now, and after an upgrade: 'make registry-test', the kit's own tests."
   say_open_env
   step "Commit on a branch. Once its pull request is open, look at the CI run:"
   echo "         gh run list --workflow lint.yml --limit 5"
