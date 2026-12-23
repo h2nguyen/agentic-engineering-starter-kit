@@ -1065,6 +1065,11 @@ class TestLinesNoFragmentHolds(RegistryTestCase):
         lines = said.splitlines()
         return code, "\n".join(l for l in lines if l.startswith("  ") and l.strip()), said
 
+    def test_a_comment_that_begins_like_an_anchor_is_named(self):
+        self.type_into_region("<!-- category: Fixed, and not announced yet -->")
+        self.assertRegex(self.advice()[1], r"CHANGELOG\.md:\d+: <!-- category: Fixed, and not announced yet -->")
+        self.assertIn("not announced yet", self.say("generate")[1])
+
     def test_the_gate_says_to_move_a_typed_entry_before_regenerating(self):
         self.type_into_region("- INV-117 rounding error on credit notes.")
         code, advice, said = self.advice()
@@ -1381,6 +1386,33 @@ class TestAdopt(RegistryTestCase):
         self.assertEqual(self.read("CHANGELOG.md").count("\n- Export endpoint."), 1)
         self.assertIn("\n- Dark mode.\n  - Export endpoint.\n", self.read("CHANGELOG.md"))
 
+    def test_only_the_same_bullet_counts_as_held(self):
+        # The first line alone was compared, and the message then said to delete the others below it.
+        self.write("changelog.d/2026-12-20-cache.md", "# Cache\n\n## Fixed\n\n- Bug fixes:\n  - cache order\n")
+        text = "# C\n\n## [Unreleased]\n\n### Added\n\n- New.\n\n### Fixed\n\n{0}\n## [1.0.0]\n\n- First.\n"
+        for same in ("- Bug fixes:\n  - cache order\n", "* Bug fixes:\n  - cache order\n\n", "-  Bug fixes:\n  - cache order  \n"):
+            with self.subTest(same):
+                self.write("CHANGELOG.md", text.format(same))
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "changelog", "--date", "2026-12-23")
+                self.assertIn("CHANGELOG.md:11 — ", str(caught.exception))
+        self.write("CHANGELOG.md", text.format("- Bug fixes:\n  - login loop\n  - export crash\n"))
+        self.assertEqual(self.run_tool("adopt", "--registry", "changelog", "--date", "2026-12-23"), 0)
+        for entry in ("login loop", "export crash", "cache order"):
+            self.assertIn(f"  - {entry}\n", self.read("CHANGELOG.md"))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_a_comment_that_begins_like_a_line_of_the_tool_stays(self):
+        for comment in ("<!-- category: Added | Changed\nNot announced yet: the export. -->",
+                        "<!-- category: Added, not announced yet: the export -->",
+                        "<!-- end: of the sprint, not announced yet -->"):
+            with self.subTest(comment):
+                shutil.rmtree(os.path.join(self.root, "changelog.d"))
+                self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n{comment}\n\n### Added\n\n- One.\n\n## [1.0.0]\n\n- First.\n")
+                self.assertEqual(self.run_tool("adopt", "--registry", "changelog", "--date", "2026-12-23"), 0)
+                self.assertIn(comment + "\n", self.read("CHANGELOG.md"))
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
     def test_changelog_without_unreleased_heading_is_rejected(self):
         self.write("CHANGELOG.md", "# C\n\n## [1.0.0]\n\n- Old.\n")
         with self.assertRaises(rt.RegistryError) as raised:
@@ -1444,6 +1476,45 @@ class TestAdoptKnowledgeBase(RegistryTestCase):
                 self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
                 self.assertEqual(self.run_tool("check", "--registry", "kb"), 0)
                 self.assertEqual([self.read("KB.md").count(f"## ISSUE-{n}: ") for n in (one, two)], [1, 1])
+
+    def test_another_entry_with_the_same_number_is_not_called_held(self):
+        # `new` counts the files only, so before the adoption it hands out 001. The
+        # message said to delete the entry that has the number, and it was cited.
+        self.entry("001-cache.md", "Cache warms before config")
+        self.write("KB.md", "# KB\n\n## ISSUE-001: Hand one\n\n**Symptom:** a.\n\n**Fix:** b.\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        for title in ("Hand one", "Cache warms before config"):
+            self.assertIn(f"## ISSUE-001: {title}\n", self.read("KB.md"))
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            self.assertEqual(self.run_tool("check", "--registry", "kb"), 1)
+        self.assertIn("duplicate identifier ISSUE-001", said.getvalue())
+
+    def test_an_entry_that_says_more_than_its_file_is_not_called_held(self):
+        entry = "## ISSUE-{0}: Bug {0}\n\n**Symptom:** a {0}.\n\n**Fix:** b {0}.\n\n"
+        self.write("KB.md", "# KB\n\n" + "".join(entry.format(n) for n in ("001", "002", "003")))
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        whole = "".join(l for l in self.read("KB.md").splitlines(True) if "GENERATED: kb" not in l)
+        for old, new, not_held in (("b 002.\n", "b 002. Raise the timeout.\n", "002"),
+                                   ("b 003.\n", "b 003.\n\nOlder entries are in the wiki.\n", "003")):
+            with self.subTest(new):
+                self.write("KB.md", whole.replace(old, new))
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "kb")
+                self.assertNotIn(f"ISSUE-{not_held}", str(caught.exception))
+                self.assertEqual(str(caught.exception).count(" — ## ISSUE-"), 2)
+                self.assertIn(new, self.read("KB.md"))
+
+    def test_a_line_typed_below_the_first_marker_stays(self):
+        self.write("KB.md", "# KB\n\n## ISSUE-001: One\n\n**Symptom:** a.\n\n**Fix:** b.\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        begin = next(l for l in self.read("KB.md").splitlines(True) if "BEGIN GENERATED: kb" in l)
+        self.write("KB.md", "".join(l for l in self.read("KB.md").replace(begin, begin + "Older ones are in the wiki.\n").splitlines(True)
+                                    if "END GENERATED: kb" not in l))
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        self.assertIn("Older ones are in the wiki.\n", self.read("KB.md"))
+        self.assertEqual(self.read("KB.md").count("BEGIN GENERATED: kb"), 1)
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "kb"), 0)
 
     def test_entries_named_by_date_keep_their_names(self):
         # The kit's own default form: adopt sent people to "numeric", and there
@@ -2064,7 +2135,9 @@ class TestAdoptTolerance(RegistryTestCase):
                 self.refused(f"# C\n\n{opened}\nnever closed\n\n## [Unreleased]\n\n- New.\n\n{released}", 3, "'## [Unreleased]'")
         for heading in ("## Version 1.0.0", "## 2025-01-01", "## [2025-01-01]", "## ledger v1.0.0", "## **1.0.0**", "# 1.0.0", "### 1.0.0",
                         "## my-ledger 1.0.0", "## [my-ledger 1.0.0]", "## @acme/ledger 1.0.0", "## ledger@1.0.0",
-                        "## Release: 1.0.0", "# [1.0.0](https://example.invalid) (2025-01-01)"):
+                        "## Release: 1.0.0", "# [1.0.0](https://example.invalid) (2025-01-01)",
+                        "# 1.0.0 January 2025", "# v1.0.0 Phoenix", "# 1.0.0-rc.1 first candidate", "# 1.0.0, released 2025-01-01",
+                        "# 1.0.0: Phoenix", "# 2025-01-01 Phoenix", "# [1.0.0] January 2025"):
             with self.subTest(heading):
                 self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n```\nnever closed\n\n{heading}\n\n- Old:\n```\nx\n```\n", 6, heading)
         # Control: a sample, indented as the message says.

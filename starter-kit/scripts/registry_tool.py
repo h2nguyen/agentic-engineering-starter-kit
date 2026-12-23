@@ -67,9 +67,9 @@ DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Sec
 VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
 # The same with other marks: "**1.2.0**", "#### 1.2.0", "Version 1.2.0" underlined.
 VERSION_LINE = re.compile(r"[^\w|>]*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
-# One that a code block does not turn into a comment of the code, as "# 3.11 or newer" is.
+# One that a code block does not turn into a comment of the code, as "# 3.11 or newer" is and "# 3.11.0 Phoenix" is not.
 VERSION_NUMBER = re.compile(r"##\s+(?:\S+\s+\W*|\S*@)v?\d+[.-]\d|###?\s+\W*v?\d+[.-]\d"
-                            r"|#\s+\W*v?\d+[.-]\d\S*(?!\S|\s+[a-z])", re.I)
+                            r"|#\s+\W*v?\d+[.-](?:\d+[.-]\d|\d\S*(?!\S|\s+[a-z]))", re.I)
 RULE_LINE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -691,7 +691,9 @@ def waiting_line(reg: Registry) -> str:
 def own_line(reg: Registry, line: str) -> bool:
     """One that the tool writes around the entries, so nobody's text."""
     begin, end = markers(reg)
-    return line.startswith((begin.split("—")[0], end, "<!-- category: ", "<!-- end: ")) or line == waiting_line(reg)
+    anchors = [f"<!-- category: {category} -->" for category in reg.categories]
+    return (line.startswith((begin.split("—")[0], end)) or line.rstrip() in anchors + [waiting_line(reg)]
+            or bool(re.match(r"<!-- end: \S+ -->\s*$", line)))
 
 
 def _render_changelog(reg: Registry, paths: list[str]) -> str:
@@ -798,9 +800,9 @@ def canonical(reg: Registry, region: str) -> list[tuple[str, str]]:
 
 
 def held_bullets(reg: Registry) -> dict[str, str]:
-    """The first line of each unreleased bullet, and the fragment that holds it."""
+    """Each unreleased bullet, and the fragment that holds it."""
     return {
-        bullet.split("\n")[0].strip(): reg.rel(path)
+        bullet: reg.rel(path)
         for path in fragment_paths(reg)
         for bullets in parse_changelog_fragment(reg, path).values()
         for bullet in bullets
@@ -860,7 +862,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
     # heading such as "# Older releases" ends [Unreleased] and is no release.
     release = next((i for i in after if lines[i].startswith("##") or VERSION_LINE.match(lines[i])), None)
     if release is not None:
-        live = held_bullets(reg)
+        live = {bullet.split("\n")[0].strip(): path for bullet, path in held_bullets(reg).items()}
         stop = next((i for i in versions if i > release), len(lines))
         heading_at, heading_bullets = None, 0
         # Only a section `release` wrote (it carries the category anchors) is
@@ -952,8 +954,7 @@ def lines_no_fragment_holds(reg: Registry, current: str, updated: str) -> list[s
             break
         if f"BEGIN GENERATED: {reg.name}" in line:
             inside = True
-        elif inside and bare(line) and bare(line) not in kept \
-                and not line.startswith(("<!-- category: ", "<!-- end: ")):
+        elif inside and bare(line) and bare(line) not in kept and not own_line(reg, line):
             held_by_none.append(f"{reg.rel(reg.output_path)}:{number}: {line.rstrip()}")
     return held_by_none
 
@@ -1684,15 +1685,19 @@ def cmd_init(args) -> int:
     return 0
 
 
+def text_of(reg: Registry, lines: list[str]) -> str:
+    """What these lines say, without the lines that the tool writes around the entries."""
+    return _normalise([l for l in lines if not own_line(reg, l)])
+
+
 def markers_put_back(reg: Registry, lines: list[str], first: int, stop: int) -> bool:
     """Where these lines say what the files say, only the two marker lines are gone."""
-    def said(some: list[str]) -> str:
-        return _normalise([l for l in some if not own_line(reg, l)])
-
     body = render(reg)
-    if not fragment_paths(reg) or said(lines[first:stop]) != said(split_lines(body)):
+    if not fragment_paths(reg) or text_of(reg, lines[first:stop]) != text_of(reg, split_lines(body)):
         return False
-    above, below = "\n".join(lines[:first]).rstrip("\n"), "\n".join(lines[stop:]).strip("\n")
+    # A marker line that is still there goes, and what was typed below it stays.
+    above = "\n".join(l for l in lines[:first] if not own_line(reg, l)).rstrip("\n")
+    below = "\n".join(lines[stop:]).strip("\n")
     marked = "\n".join([above, "", *markers(reg), "", below]).rstrip("\n") + "\n"
     write_text(reg.output_path, splice(reg, marked, body))
     print(f"put the marker lines back around the entries in {reg.rel(reg.output_path)}; "
@@ -1701,7 +1706,7 @@ def markers_put_back(reg: Registry, lines: list[str], first: int, stop: int) -> 
 
 
 def refuse_twice(reg: Registry, lines: list[str], twice: dict[int, str]) -> None:
-    """Entries that a fragment holds, by the index of their line."""
+    """Entries that a fragment holds in the same words, by the index of their line."""
     if twice:
         rel = reg.rel(reg.output_path)
         raise RegistryError(
@@ -1815,8 +1820,7 @@ def cmd_adopt(args) -> int:
         margin = ""            # what the bullets of this list are indented by
         after_bullet = False
         blocks = {first: (last, kind) for first, last, kind in hidden_blocks(lines)}
-        held = held_bullets(reg)
-        twice: dict[int, str] = {}
+        starts: list[tuple[int, int]] = []  # of each bullet: its index in lines, and in moved
 
         def as_comment(line: str) -> str:
             return f"<!-- {line.strip().replace('-->', '-- >')} -->"
@@ -1864,8 +1868,6 @@ def cmd_adopt(args) -> int:
             elif re.fullmatch(r"[-*+]\s*", line) and not "".join(lines[at:at + 1])[:1].isspace():
                 in_bullet = False  # a list sign with nothing behind it, as templates have
             elif line[:2] in ("- ", "* ", "+ "):
-                if line[2:].strip() in held:
-                    twice[number - 1] = held[line[2:].strip()]
                 if category is None:
                     # Bullets with no category heading are common in changelogs
                     # that never used Keep a Changelog subsections. File them
@@ -1879,6 +1881,7 @@ def cmd_adopt(args) -> int:
                         f"heading — filed under {category}; move them in the "
                         f"fragment if another category fits"
                     )
+                starts.append((number - 1, len(moved)))
                 moved.append(line)
                 in_bullet = after_bullet = True
                 continue
@@ -1908,6 +1911,13 @@ def cmd_adopt(args) -> int:
             else:
                 moved.append("")
             after_bullet = False
+        held = {_normalise(split_lines(bullet)).strip(): holder for bullet, holder in held_bullets(reg).items()}
+        twice: dict[int, str] = {}
+        for (heading, first), (_, last) in zip(starts, starts[1:] + [(0, len(moved))]):
+            whole = re.split(r"\n(?=\S)", "\n".join(moved[first:last]), maxsplit=1)[0][2:]
+            holder = held.get(_normalise(split_lines(whole)).strip())
+            if holder:
+                twice[heading] = holder
         refuse_twice(reg, lines, twice)
         if kept and stop < len(lines):
             kept.append("")
@@ -1942,9 +1952,17 @@ def cmd_adopt(args) -> int:
             if markers_put_back(reg, lines, heads[0], len(lines)):
                 return 0
             numbers = {i: pattern.match(lines[i]).group(1) for i in heads}
-            held = {reg.id_for(path): reg.rel(path) for path in fragment_paths(reg)}
-            refuse_twice(reg, lines, {i: held[f"{reg.id_prefix}-{number}"] for i, number in numbers.items()
-                                      if f"{reg.id_prefix}-{number}" in held})
+            held = {}
+            for holder in fragment_paths(reg):
+                title, body = read_fragment(reg, holder)
+                held[reg.id_for(holder), title, text_of(reg, split_lines(body))] = reg.rel(holder)
+            twice = {}
+            for first, last in zip(heads, heads[1:] + [len(lines)]):
+                title = pattern.match(lines[first]).group(2).strip()
+                whole = (f"{reg.id_prefix}-{numbers[first]}", title, text_of(reg, lines[first + 1:last]))
+                if whole in held:
+                    twice[first] = held[whole]
+            refuse_twice(reg, lines, twice)
             refuse_misfit(reg, lines, numbers)
         level = lines[heads[0]].split(" ", 1)[0] if heads else "##"
         names_one = re.compile(rf"#{{1,6}}\s+[\W_]*{re.escape(reg.id_prefix)}-\d", re.I)

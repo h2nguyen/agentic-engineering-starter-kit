@@ -165,9 +165,9 @@ line is what holds before the rule arrives.
    For a brownfield repo with registries already in use, run
    `registry_tool.py adopt --registry <name>` on each existing artifact: it
    moves the current entries into fragments losslessly and installs the
-   generated region. It refuses to renumber — set the numeric scheme first to
-   freeze identifiers that are already cited, and apply the slug scheme only
-   to new registries.
+   generated region. It refuses to renumber: entries with numbers need the
+   numeric scheme, entries named by date the slug scheme. The installer has
+   set the one that fits.
 
 ## Phase 3 — Seed the guardrails (Level 2)
 
