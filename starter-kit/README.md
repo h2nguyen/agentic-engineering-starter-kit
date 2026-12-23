@@ -80,7 +80,8 @@ the project's root still works.
 `.cursor`/`.cursorrules`, `.github/copilot-instructions.md`, `AGENTS.md`). When it finds none,
 or the files of more than one, it asks which — and where there is no terminal
 to ask at (an agent, CI) it stops before writing anything and says to pass
-`--tool`. It never picks one of several for you. It then installs the constitution + the universal rule files (working
+`--tool`. It never picks one of several for you. A re-run uses the tool that the first install recorded in
+`.starter-kit-version`. It then installs the constitution + the universal rule files (working
 principles, documentation, comments & annotations, versioning & changelog,
 shared registries) + the
 knowledge-base and changelog skeletons in their fragment layout + the
@@ -221,11 +222,13 @@ with the kit's, whichever version you started from.
    it stays out from then on. Everything under "Skipped" was left as it was. If you keep your own Makefile, it also names
    any gate your `lint` target does not reach yet (step 5).
 
-   If your repository carries the files of more than one agent tool — a
-   `CLAUDE.md` beside an `AGENTS.md`, `.claude/` beside `.cursor/` — the
-   installer stops before writing and lists them: add `--tool <the one this
-   kit was installed for>` to the command. Earlier versions picked one
-   silently.
+   The installer takes your agent tool from `.starter-kit-version`. If you
+   installed the kit for a second tool as well, run this step once more with
+   `--tool <the other tool>`: the record names one. An install from before
+   3.1.0 has no record. If such a repository carries the files of more than
+   one tool — a `CLAUDE.md` beside an `AGENTS.md`, `.claude/` beside
+   `.cursor/` — the installer stops before writing and lists them: add
+   `--tool <the one this kit was installed for>`.
 2. **Replace the files the kit owns.** They hold nothing of your project, so
    copying is safe — unless you changed one yourself. The first command lists
    the commits that touched them; a file one of your own commits changed is

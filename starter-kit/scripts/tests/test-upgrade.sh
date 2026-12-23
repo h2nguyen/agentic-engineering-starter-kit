@@ -528,16 +528,22 @@ else
 fi
 
 echo "=== step 1 where the repository carries two tools' files ==="
-# The installer no longer picks a tool when it finds two. An upgrade is a
-# re-run, so step 1 has to say what to do about that.
+# The installer does not pick a tool when it finds the files of two. The
+# record a first install wrote says which one the kit was installed for, so
+# step 1 runs as written; an install without a record has to be told.
 R="$WORK/two-tools"; fresh_repo "$R"
 "$BOOTSTRAP" --tool claude --target "$R" >/dev/null 2>&1
 echo "# For the other agents" > "$R/AGENTS.md"
 git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "installed for Claude Code, with an AGENTS.md of our own"
 ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" ) > "$WORK/two.log" 2>&1 < /dev/null; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$(git -C "$R" status --porcelain)" ] && grep -q '=== bootstrap: claude ' "$WORK/two.log" \
+  && ok "step 1 as written runs for the recorded tool and changes nothing" \
+  || bad "step 1 on a two-tool repository did not run for the recorded tool (exit $rc): $(sed -n '1p' "$WORK/two.log")"
+git -C "$R" rm -q .starter-kit-version; git -C "$R" commit -q -m "an install from before the record"
+( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" ) > "$WORK/two.log" 2>&1 < /dev/null; rc=$?
 [ "$rc" -ne 0 ] && [ -z "$(git -C "$R" status --porcelain)" ] && grep -q -- '--tool' "$WORK/two.log" \
-  && ok "step 1 as written stops, writes nothing, and says to name the tool" \
-  || bad "step 1 on a two-tool repository did not stop cleanly (exit $rc)"
+  && ok "with no record, step 1 as written stops, writes nothing, and says to name the tool" \
+  || bad "step 1 on an unrecorded two-tool repository did not stop cleanly (exit $rc)"
 awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$README" | grep -- '--tool' >/dev/null \
   && ok "and the README's step 1 says so too" || bad "the README's upgrade steps never mention --tool"
 ( cd "$R" && "$BOOTSTRAP" --tool claude --target . ) > "$WORK/two-told.log" 2>&1 < /dev/null; rc=$?

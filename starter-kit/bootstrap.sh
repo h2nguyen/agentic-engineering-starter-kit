@@ -5,9 +5,10 @@
 # installs the kit's ready-to-use files to that tool's expected locations.
 # Never overwrites an existing file; safe to re-run.
 #
-# Which tool: --tool if given; else the one tool whose files the target has;
-# else it asks. A target with the files of several tools is asked about too —
-# and with no terminal to ask at, the run fails before it writes anything.
+# Which tool: --tool if given; else the one an earlier install recorded in
+# .starter-kit-version; else the one tool whose files the target has; else it
+# asks. A target with the files of several tools is asked about too — and with
+# no terminal to ask at, the run fails before it writes anything.
 #
 # Usage:
 #   ./bootstrap.sh [--tool claude|agents|cursor|copilot] [--target <repo-root>] [--with-meta]
@@ -158,16 +159,26 @@ detect_tools() {
   [ -f "$TARGET/.cursorrules" ] && found="$found .cursorrules"
   [ -n "$found" ] && echo "cursor $found"
   # Cursor's layout keeps its constitution in AGENTS.md, so beside Cursor's
-  # own files that file is Cursor's, not a second tool. This is also what
-  # lets a re-run on a Cursor install detect Cursor again.
+  # own files that file is Cursor's, not a second tool.
   if [ -z "$found" ] && [ -f "$TARGET/AGENTS.md" ]; then echo "agents  AGENTS.md"; fi
   [ -f "$TARGET/.github/copilot-instructions.md" ] && echo "copilot  .github/copilot-instructions.md"
   return 0
 }
 
-# Decided before anything is written: --tool, else the one tool detected, else
-# a question. Several detected tools are a question too, and with nobody at a
-# terminal to answer it the run ends here, with the repository as it was.
+# A first install records its tool (ADR-0024). The files alone do not say it:
+# an install for Cursor has no .cursor/ and looks like one for AGENTS.md, and a
+# second tool's file may have come since. kit-status.sh reads the same line.
+if [ -z "$TOOL" ] && [ -f "$TARGET/.starter-kit-version" ]; then
+  _recorded="$(sed -n 's/^tool:[[:space:]]*\([a-z]*\)[[:space:]]*$/\1/p' "$TARGET/.starter-kit-version" | sed -n '1p')"
+  case "$_recorded" in
+    claude|agents|cursor|copilot) TOOL="$_recorded"; echo "Tool recorded in .starter-kit-version: $TOOL" ;;
+  esac
+fi
+
+# Decided before anything is written: --tool, else the recorded tool, else the
+# one tool detected, else a question. Several detected tools are a question
+# too, and with nobody at a terminal to answer it the run ends here, with the
+# repository as it was.
 if [ -z "$TOOL" ]; then
   DETECTED="$(detect_tools)"
   CANDIDATES="$(printf '%s\n' "$DETECTED" | sed '/^$/d' | sed 's/ .*//' | tr '\n' '|' | sed 's/|$//')"

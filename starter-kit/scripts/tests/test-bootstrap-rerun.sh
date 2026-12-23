@@ -1103,12 +1103,26 @@ for case in "claude:CLAUDE.md:CLAUDE.md" "claude:.claude/:CLAUDE.md" "cursor:.cu
     && ok "one tool detected ($marker): $tool is used without asking" \
     || bad "a single $marker did not install for $tool (exit $rc): $(head -1 "$WORK/one.log")"
 done
-# The Cursor layout is .cursor/ beside an AGENTS.md the kit itself installed.
-# A re-run with no --tool — the first step of an upgrade — must not call that two tools.
-R="$WORK/one-cursor-_cursor_"
+# A re-run with no --tool is the first step of an upgrade. An install for
+# Cursor has no .cursor/ of its own, so its files say "agents": the re-run
+# takes the tool from the record the first install wrote. Without the record
+# there is nothing but the files.
+R="$WORK/recorded-cursor"; fresh_repo "$R"
+"$BOOTSTRAP" --tool cursor --target "$R" >/dev/null 2>&1 < /dev/null
+"$BOOTSTRAP" --target "$R" > "$WORK/recorded.log" 2>&1 < /dev/null; rc=$?
+[ "$rc" -eq 0 ] && grep -q '=== bootstrap: cursor ' "$WORK/recorded.log" && grep -q '.starter-kit-version: cursor$' "$WORK/recorded.log" \
+  && ok "a re-run on a Cursor install is one for Cursor, and says where it read that" \
+  || bad "a re-run on a Cursor install ran for: $(sed -n 's/^=== bootstrap: \([a-z]*\).*/\1/p' "$WORK/recorded.log") (exit $rc)"
+printf 'version: 5.0.0\ntool: windsurf\n' > "$R/.starter-kit-version"
+"$BOOTSTRAP" --target "$R" > "$WORK/recorded.log" 2>&1 < /dev/null; rc=$?
+[ "$rc" -eq 0 ] && grep -q '^Detected agentic tool: agents$' "$WORK/recorded.log" \
+  && ok "control — a record that names no tool of the kit is passed over, and the files decide" \
+  || bad "control: a record with an unknown tool was not passed over (exit $rc): $(sed -n '1p' "$WORK/recorded.log")"
+# .cursor/ beside an AGENTS.md is one tool, not two, in a repository with no record.
+R="$WORK/one-cursor-_cursor_"; rm -f "$R/.starter-kit-version"
 "$BOOTSTRAP" --target "$R" > "$WORK/one.log" 2>&1 < /dev/null; rc=$?
 [ "$rc" -eq 0 ] && grep -q '^Detected agentic tool: cursor$' "$WORK/one.log" \
-  && ok "a re-run on a Cursor install detects Cursor again" || bad "a re-run on a Cursor install was ambiguous (exit $rc)"
+  && ok "with no record, .cursor/ beside AGENTS.md is detected as Cursor alone" || bad "a re-run on an unrecorded Cursor install was ambiguous (exit $rc)"
 
 R="$WORK/claude-and-agents"; fresh_repo "$R"; echo "@AGENTS.md" > "$R/CLAUDE.md"; echo "# ours" > "$R/AGENTS.md"
 before="$(tree "$R")"
