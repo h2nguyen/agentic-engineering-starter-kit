@@ -295,8 +295,18 @@ out="$("$STATUS" --target "$R8" 2>&1)"
 printf '%s\n' "$out" | q '^Not compared: docs/agent-rules/' && printf '%s\n' "$out" | q -- '--tool agents' \
   && ok "with a second copy of the rules for another tool, the report names it and the command that compares it" \
   || bad "a second, older copy of the rules goes unsaid: $(printf '%s\n' "$out" | grep '^Verdict')"
-"$STATUS" --target "$R8" --record 2>&1 | q '^Not compared: docs/agent-rules/' \
+hint="$("$STATUS" --target "$R8" --record 2>&1)"
+printf '%s\n' "$hint" | q '^Not compared: docs/agent-rules/' \
   && ok "and so does --record" || bad "--record says nothing of the second copy"
+cmd="$(printf '%s\n' "$hint" | sed -n 's/^ *\([^ ]*kit-status\.sh .*--tool agents.*\)$/\1/p')"
+( cd "$R8" && eval "$cmd" ) >/dev/null 2>&1
+[ -n "$cmd" ] && q '^tool: claude$' "$R8/.starter-kit-version" \
+  && ok "whose command leaves the recorded tool as it is" \
+  || bad "after the command --record prints ('$cmd') the record says: $(grep '^tool:' "$R8/.starter-kit-version")"
+git clone -q "$K" "$WORK/Mein Kit" 2>/dev/null
+cmd="$("$WORK/Mein Kit/starter-kit/kit-status.sh" --target "$R8" 2>&1 | sed -n 's/^ *\(.*kit-status\.sh.*--tool agents\)$/\1/p')"
+( cd "$R8" && eval "$cmd" 2>&1 ) | q '^Verdict' \
+  && ok "and runs from a kit whose path has a space in it" || bad "the printed command does not run: $cmd"
 out="$("$STATUS" --target "$R8" --tool agents 2>&1)"
 [ "$(class "$out" "changed here")" = "    docs/agent-rules/working-principles.md" ] && printf '%s\n' "$out" | q '^Not compared: .claude/rules/' \
   && ok "that command lists the older rule and nothing else, and names the first copy" \

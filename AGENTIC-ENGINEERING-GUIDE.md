@@ -749,7 +749,7 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 
 **Cursor has been called Grok Build since 30 November 2026.** Its desktop app reads the places in the Cursor column as before. Its Terminal UI, by its documentation, reads `AGENTS.md` too, keeps its own configuration in `.grok/`, and looks for a project's skills in `.grok/skills/`: `starter-kit/README.md` § "Using two tools" has the command that links them.
 
-**One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way, and `starter-kit/README.md` § "Using two tools" has the commands, the skills included. Claude Code reads `AGENTS.md` by itself only while there is neither a `CLAUDE.md` nor somebody's own `CLAUDE.local.md` in the directory it was started in or above it. With one of them and without that line it leaves `AGENTS.md` out, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the line is missing.
+**One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way, and `starter-kit/README.md` § "Using two tools" has the commands, the skills included. Claude Code reads `AGENTS.md` by itself only while there is neither a `CLAUDE.md` nor somebody's own `CLAUDE.local.md` in the directory it was started in or above it. With one of them and without that line it leaves `AGENTS.md` out, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the project's `CLAUDE.md` lacks it. It looks at no `CLAUDE.local.md` and at no subdirectory.
 
 The starter kit's **`bootstrap.sh`** encodes this mapping: it detects which tool your repo uses, is told via `--tool`, or asks — when it finds none, and when it finds the files of several, which it never chooses between; with nobody to ask it stops before writing — then installs the constitution, the universal rule files, the day-1 skills and the knowledge-base skeleton to the right locations. The rows for your own rules, for subagents and for hooks say where your tool looks. The installer writes there on Claude Code only: the workspace-graph hook and, with `--with-meta`, the agent-coach subagent. Elsewhere it leaves these two and the rule-load-check skill out, with a note that says so.
 
@@ -778,7 +778,7 @@ Rank proposals against that sentence, not against how irritating the conflict is
 
 | Tier | Mechanism | Property | Verdict |
 |---|---|---|---|
-| **Eliminate** | one file per entry + a generator; identifiers derived from the filename | the conflict and the collision **cannot occur** | the real fix |
+| **Eliminate** | one file per entry + a generator; identifiers derived from the filename | the conflict and the collision **cannot occur** where git merges on a machine | the real fix |
 | **Automate** | `merge=union` + a gate that can still see the damage | the conflict resolves unattended; corruption is caught downstream | correct stopgap |
 | **Delegate** | an agent resolves conflicts mid-merge | non-deterministic, unauditable, fires at the worst moment | escalation only |
 
@@ -800,7 +800,7 @@ The third tier deserves its demotion for a specific reason. An agent resolving t
 
 **The rest is in the rule the kit installs** (`starter-kit/rules/shared-registries.md`) and in its reference (`starter-kit/rules/reference/shared-registries.md`): which identifier scheme to choose; why a file holds one change and not one bullet — with one bullet per file, 2.5 KB of text took 56 KB on disk; why a Makefile target is not a CI step, and a CI step is not a CI run; why union merge needs a gate behind it; and why a custom merge driver does not travel with the repository. The options that were weighed are in ADR-0002.
 
-**The acceptance test to write first.** Two branches each add a registry entry; both merge with zero conflicts and zero duplicate identifiers. Write it before the mechanism and watch it fail — and keep a control case in it that reproduces the defect on the shape you are replacing, because a test that cannot fail proves nothing. The kit ships this as `scripts/tests/test-parallel-merge.sh`.
+**The acceptance test to write first.** Two branches each add a registry entry; git merges both with zero conflicts and zero duplicate identifiers. Write it before the mechanism and watch it fail — and keep a control case in it that reproduces the defect on the shape you are replacing, because a test that cannot fail proves nothing. The kit ships this as `scripts/tests/test-parallel-merge.sh`.
 
 ### 3.12 The workspace graph
 

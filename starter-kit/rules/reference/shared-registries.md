@@ -193,7 +193,7 @@ fragment layout is fixed; the cost of not having it grows with parallelism.
 
 | Tier | Mechanism | Property | When |
 |---|---|---|---|
-| **Eliminate** | one file per entry + generator; identifiers derived from the filename | the conflict and the collision **cannot occur** | the default — everything below is a fallback |
+| **Eliminate** | one file per entry + generator; identifiers derived from the filename | the conflict and the collision **cannot occur** where git merges on a machine | the default — everything below is a fallback |
 | **Automate** | `merge=union` in `.gitattributes` **+ a gate that can still see the damage** | the conflict resolves unattended; corruption is caught downstream | registries not migrated yet |
 | **Delegate** | an agent resolves the conflict mid-merge | non-deterministic, unauditable, and it fires at the worst possible moment | escalation only, never routine |
 

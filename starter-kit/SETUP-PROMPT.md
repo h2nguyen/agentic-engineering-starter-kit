@@ -540,7 +540,8 @@ never there.
 **Three tiers, in order of preference:**
 
 1. **Eliminate** — one file per entry plus a generator; the identifier comes
-   from the filename. The conflict and the collision cannot occur.
+   from the filename. Where git merges on a machine, the conflict and the
+   collision cannot occur.
 2. **Automate** — `merge=union` in `.gitattributes`, *paired with a gate that
    can still see the damage*. Union alone removes the loud failure and leaves
    the quiet one, which is worse than no configuration at all.

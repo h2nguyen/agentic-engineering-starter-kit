@@ -23,8 +23,8 @@ a release and the release checklist are in
   breaking changes require MAJOR.
 - **Releases are immutable.** Never re-tag or edit a released version, its section
   in the changelog included: a correction is a new `Fixed` bullet under
-  `[Unreleased]`. One exception: a line that the drift check names there was left
-  by a merge, so delete it. A misversioned release is recovered by shipping the
+  `[Unreleased]`. One exception: a copy that a merge left there; the drift check
+  says when to delete it. A misversioned release is recovered by shipping the
   *next* version at the correct level and noting the misclassification there.
 - **Declare intent, don't infer it.** Use Conventional Commits in commit
   subjects / PR titles (`fix:` → PATCH, `feat:` → MINOR, `feat!:` or a
@@ -72,4 +72,4 @@ feat: add /api/export endpoint        → v1.5.0
 - *"Is anything in this diff new functionality?"* → the next release is at
   least MINOR.
 - *"Would `git diff` on a released changelog section ever be non-empty?"* → only
-  where it deletes a line the drift check named; released sections are immutable.
+  where it deletes a copy that a merge left there; released sections are immutable.

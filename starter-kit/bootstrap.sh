@@ -1395,7 +1395,7 @@ case "$TOOL" in
     echo "  there: the installer and the upgrade tools look for them only there. For a rule of your"
     echo "  own that Cursor loads by path, use .cursor/rules/<name>.mdc (see Cursor's docs)."
     echo "  Grok Build's Terminal UI looks for a project's skills in .grok/skills/. To link them"
-    echo "  there: mkdir -p .grok && ln -s ../.agents/skills .grok/skills"
+    echo "  there: mkdir -p .grok; [ -e .grok/skills ] || ln -s ../.agents/skills .grok/skills"
     ;;
 esac
 if [ "$TOOL" != claude ]; then

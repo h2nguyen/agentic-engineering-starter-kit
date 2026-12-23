@@ -45,7 +45,7 @@ git status --short                       # which files, and how they conflicted
 |---|---|---|
 | Conflict in a **generated artifact** (`CHANGELOG.md`, the assembled KB) | noise inside the generated region, which is derived; the released sections of a changelog lie outside it and are not | Phase 2 |
 | The **hosting platform** reports a conflict in one of these files, and git here reports none | it decides without `merge=union`, as GitHub does | Phase 2, its last part |
-| A clean merge, and the drift check names a line in a **released section** | union merge put a parallel branch's bullet into the section a release had just closed | Delete the lines it names, then `make registry-generate` |
+| A clean merge, and the drift check names a line in a **released section** | union merge put a parallel branch's bullet into the section a release had just closed | Do what the message says for the case you have: delete the line, or keep it and reword the new entry. Then `make registry-generate` |
 | The drift check says `BEFORE YOU REGENERATE` and names lines **in no file under …** | somebody typed an entry into the generated region, or a fragment changed | Move what was typed into a fragment (`registry_tool.py new`), then `make registry-generate`, which deletes those lines |
 | Conflict in a **fragment file** | two branches edited the same entry | Phase 3 |
 | **Duplicate identifier**, and one of the two entries is not on the default branch yet | an allocator handed both branches the same number | Phase 3 |

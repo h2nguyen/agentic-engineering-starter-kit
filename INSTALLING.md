@@ -134,10 +134,12 @@ instead: it works without the kit.
    template placeholder still in the constitution or in
    `project-annotations.md`, and every link to a file that does not exist.
    `make lint` does not check either, so it is not enough alone. It must show
-   an `OK:` line for each gate and no `FAIL`. Run `make registry-test` once too:
-   the kit's own suites show that its tools work on this machine. If the project
-   has tests, `make lint` must run them: break one assertion, see it fail, and
-   undo it. A failure names the file, the line and the fix;
+   an `OK:` line for each gate and no `FAIL`. (Where another platform than GitHub
+   runs the CI, `ci-lint-coverage` prints `SKIP:`, and that is right.) Run
+   `make registry-test` once too: the kit's own suites show that its tools work
+   on this machine. If the project has tests, `make lint` must run them: break
+   one assertion, see it fail, and undo it. A failure names the file, the line
+   and the fix;
    [Troubleshooting](starter-kit/README.md#troubleshooting) lists the common ones.
    Then run the project's own format, lint and test commands. If one of them
    rejects a file of the kit, exclude that file, do not reformat it:

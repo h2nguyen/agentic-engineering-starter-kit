@@ -264,7 +264,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - On a machine without `make`, Git Bash on Windows for one, the installer says that its steps need it. The first of them ended in "command not found".
 - No refusal prints a command with `claude|agents|cursor|copilot` in it any more. Pasted into a shell, that is a pipe, and it installed for the first name into the directory the shell was in.
 - The installer refuses to install into `starter-kit/` itself. Run from inside it, `./bootstrap.sh --tool claude` put a constitution and the gates among the templates.
-- The commands the installer prints quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
+- The commands that the installer and `kit-status.sh` print quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
 - A command that repeats the run has every option of it, `--with-meta` and `--source-paths` included. It named the tool and the target only.
 - `pytest`, started at the root of a project, no longer runs the kit's own tests as if they were the project's. A project without a test of its own used to get "208 passed"; now it gets "no tests ran".
 - Ruff, Black, isort, Flake8, mypy and pyright leave the kit's Python files alone. With their default settings they used to fail in a project that had passed before the install.

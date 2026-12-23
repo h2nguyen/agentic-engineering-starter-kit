@@ -93,7 +93,8 @@ platform you add one job that runs `make lint`:
   what is left to do, step by step.
 - **Copy by hand.** The table in [`starter-kit/README.md`](starter-kit/README.md)
   says which file goes where. You are done when `make lint` prints an `OK:` line
-  for each of its five gates; a `SKIP:` means a file is still missing.
+  for each of its five gates; a `SKIP:` means that a file is still missing, or
+  that another platform than GitHub runs your CI.
 
 **Your project has agent instructions, rules or skills of its own?** Then the
 installer stops before it writes anything. The harmonize track of
@@ -113,7 +114,8 @@ guessed. Read the constitution it filled in: every later session follows it.
    left in either file and every link in the constitution to a file that does
    not exist, and passes when there is none.
 3. Run `make lint`. A working install prints an `OK:` line for each of its five
-   gates and no `FAIL`. If your repository already had a Makefile, the
+   gates and no `FAIL`; where another platform than GitHub runs your CI, the
+   last one says `SKIP:`. If your repository already had a Makefile, the
    installer left it alone and printed what to add to it.
 4. Commit on a feature branch.
 5. Once the pull request is open, look at its CI run: it has to complete

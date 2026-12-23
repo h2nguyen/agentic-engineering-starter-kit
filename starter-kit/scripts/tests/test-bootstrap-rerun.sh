@@ -2007,6 +2007,19 @@ out="$(eval "$cmd" 2>&1)"
 [ -n "$cmd" ] && [[ "$out" != *"No such file"* ]] && [[ "$out" == *"/Mein Kit/starter-kit is a copy"* ]] \
   && ok "the kit-status command runs from paths with a space in them" \
   || bad "the printed command does not run from a path with a space: $(printf '%s' "$out" | head -1)"
+# The note is printed on every run, so its command is pasted on every run.
+X="$WORK/grok-link"; fresh_repo "$X"
+"$BOOTSTRAP" --tool cursor --target "$X" </dev/null > "$WORK/grok-link.log" 2>&1
+cmd="$(sed -n 's/^ *there: \(mkdir -p \.grok.*\)$/\1/p' "$WORK/grok-link.log")"
+( cd "$X" && eval "$cmd" ) >/dev/null 2>&1
+git -C "$X" add -A >/dev/null; git -C "$X" commit -q -m install
+[ -n "$cmd" ] && [ -f "$X/.grok/skills/semver/SKILL.md" ] \
+  && ok "the command for Grok Build's Terminal UI puts the skills where it looks" \
+  || bad "the printed command leaves no skill under .grok/skills/: '$cmd'"
+( cd "$X" && eval "$cmd" ) >/dev/null 2>&1
+[ -z "$(git -C "$X" status --short)" ] \
+  && ok "and changes nothing when it is pasted again" \
+  || bad "pasted a second time it left: $(git -C "$X" status --short | tr '\n' ' ')"
 echo "=== one project, two tools: one install, used by both ==="
 # The README's own commands, run as written. The control is the route they
 # replace: a second install, for the other tool.

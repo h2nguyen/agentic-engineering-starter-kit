@@ -100,7 +100,7 @@ have landed and both are cited, record the pair, with the reason, in
   `make registry-generate` restores them.
 - **A release moves the anchor other branches are appending to.** A parallel bullet
   reappears under `[Unreleased]`. A merge can leave a copy in the released section:
-  delete the line the drift check names there, and edit nothing else in it.
+  do what the drift check says about that line, and edit nothing else there.
 - **Assert the shape before asserting uniqueness.** `ISSUE-7` and `ISSUE-007` are one
   identifier to a reader and two to a number comparison.
 - **Key the duplicate allowlist on the filename pair, not the identifier.**
