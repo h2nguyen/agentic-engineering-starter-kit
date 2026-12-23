@@ -993,6 +993,14 @@ OBSERVE → DIAGNOSE → PROPOSE → [HUMAN APPROVES] → APPLY → MEASURE → 
 
 Guardrails: propose-never-silently-change, and prefer sharpening an existing agent over creating a new one (create only when a recurring task maps to a rule + gate no agent owns).
 
+**Did the change help?** You do not need the coach to find out. The words of a rule or a skill can only be tested by running them, and that is cheap if you keep one thing: the request that went wrong, word for word.
+
+1. Give it to a new session *before* you change anything. If the mistake does not come back, the artifact may not be the cause. Look further before you write a rule.
+2. Make the change, and give the same request to another new session.
+3. Do the same with a request the artifact is *not* meant for. If the answer changes there too, the text reaches too far.
+
+A model can answer the same request in two ways, so repeat each step three times for anything the whole team will load. After the merge, let the work tell you: `make agent-feedback SINCE=<day of the merge>`. If the same point is on that list again, the change did not help. That is the time to keep its requests in a file and to run them at every change to it. ADR-0016 leaves such fixed test cases out until then.
+
 **On a schedule, by choice.** A loop nobody runs does not turn. `bootstrap.sh --with-coach-schedule` installs a weekly workflow, asked for and never installed unasked (ADR-0021). It posts the week's `Agent-Feedback:` lines as a digest on an issue and, on an install for Claude Code with a secret set, the coach's proposals beside them. It holds read access to code and write access to issues only, so it proposes and a person changes.
 
 ### 5.4 Anti-patterns
