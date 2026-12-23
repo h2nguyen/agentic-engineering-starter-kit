@@ -91,9 +91,9 @@ instead: it works without the kit.
      `--ignore=scripts/tests`, or the kit's own tests count as the project's.
      Give its linter, its format check and its type check a target each, and
      name them on the `lint:` line: the constitution calls `make lint` every
-     check. Leave out one that
-     fails today, and tell the user. A CI run starts from a clean clone: add the
-     step that installs what the project needs (`npm ci`, for instance) to
+     check. Leave out one that fails today, and tell the user. A CI run starts
+     from a clean clone: add the step that installs what the project needs
+     (`npm ci`, for instance) to
      `.github/workflows/lint.yml`, above `make lint`. Where another platform
      runs the CI, the installer left that file out: add a job that runs
      `make lint` to the project's own
