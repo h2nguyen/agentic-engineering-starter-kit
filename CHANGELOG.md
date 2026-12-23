@@ -150,6 +150,14 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   the generated knowledge base every time, and so recorded a pair where one
   rename was enough. It now looks at what the branch itself adds. You get this by
   upgrade step 2.
+- `registry_tool.py release` writes the new heading with the dash that the newest
+  released one has: `## [1.2.0] - 2026-12-23` in a file that follows Keep a
+  Changelog. It always wrote a long dash, and a script that looks for the older
+  form did not find the section. Without a released heading it stays as it was.
+- After a release the tool says when the version links at the end of the changelog
+  need your hand: it leaves them alone, and no check noticed that the new version
+  had none. The release checklist has the step too. You get this by upgrade steps 2
+  and 3.
 - On Codex, Cursor and GitHub Copilot the link gate finds a reviewer agent in `.cursor/agents/` or `.github/agents/`. A skill that hands its work to one failed `make lint` with "resolves to nothing". An existing install gets this with the entry for `registries.json` in upgrade step 4.
 - The installer's note on these tools says that it adds the hook for Claude Code only. It used to say that the hook is Claude Code's, and two lines later how to add it to Codex and Copilot CLI.
 - `make agent-feedback` in a shallow clone says that older commits were not read, and how to fetch them. It used to report fewer points and nothing else. You get this by upgrade step 2.

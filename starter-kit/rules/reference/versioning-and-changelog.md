@@ -44,7 +44,9 @@ changelog with such damage.
 ## Release checklist (generic shape — adapt to your pipeline)
 
 1. Decide the bump level from the `[Unreleased]` content + declared commit intents.
-2. Promote the fragments with the command above.
+2. Promote the fragments with the command above. Where the changelog ends with a
+   link for each version, add the new one and let `[Unreleased]` start at it: the
+   command leaves those lines to you and says so.
 3. Bump the version literal(s) in one commit; tag on merge.
 4. Build/publish from the tag.
 5. Verify the deployed version reports the new number.

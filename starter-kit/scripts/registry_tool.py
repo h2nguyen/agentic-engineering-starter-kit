@@ -1051,8 +1051,11 @@ def cmd_generate(args) -> int:
                 fh.write(updated)
             print(f"regenerated {reg.rel(reg.output_path)}")
             if unheld:
-                print("WARNING: " + unheld_message(
-                    reg, unheld, "and regenerating has just deleted them"), file=sys.stderr)
+                print(f"NOTE: these lines were in no file under {reg.fragments}/, and are gone now:\n"
+                      + "".join(f"    {line}\n" for line in unheld)
+                      + "  The old text of an entry you changed or removed needs no saving. A line that\n"
+                      f"  somebody typed there does. Put it into a file under {reg.fragments}/:\n"
+                      f"    {TOOL_COMMAND} new --registry {reg.name} --title \"…\"", file=sys.stderr)
     if args.check and failures == 0 and noted == 0:
         print("OK: every generated registry artifact matches its fragments")
     return 1 if failures else 0
@@ -1283,7 +1286,9 @@ def cmd_release(args) -> int:
             + f"\n  Then run `{reg.regen_command}`, and release again."
         )
 
-    section = [""] + f"## [{version}] — {date}".splitlines() + [""] + body.splitlines()
+    dash = re.search(r"(?m)^##\s+\[?[vV]?\d[^\s\]]*\]?\s+([-–—])\s+\d{4}-\d\d-\d\d", current)
+    heading = f"## [{version}] {dash.group(1) if dash else '—'} {date}"
+    section = [""] + heading.splitlines() + [""] + body.splitlines()
     updated = "\n".join(lines[: end_index + 1] + section + lines[end_index + 1:]) + "\n"
     with open(reg.output_path, "w", encoding="utf-8") as fh:
         fh.write(updated)
@@ -1299,6 +1304,9 @@ def cmd_release(args) -> int:
         fh.write(splice(reg, current, render(reg)))
 
     print(f"released {version} ({len(paths)} entries promoted)")
+    if re.search(r"(?mi)^\[unreleased\]:\s", current) and f"\n[{version}]:" not in current:
+        print(f"NOTE: the version links at the end of {reg.rel(reg.output_path)} are yours to update: "
+              f"[Unreleased] starts at the version before, and [{version}] has none.")
     return 0
 
 

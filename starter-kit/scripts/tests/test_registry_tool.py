@@ -532,6 +532,38 @@ class TestChangelog(RegistryTestCase):
             self.fragment("2026-08-29-next.md", [("Fixed", [f"Shipped in {version}"])])
             self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", version), 0)
 
+    def release_onto(self, older):
+        """What a release says and writes on top of released sections."""
+        self.write("CHANGELOG.md", self.read("CHANGELOG.md").rstrip("\n") + "\n\n" + older)
+        self.fragment("2026-08-29-later.md", [("Fixed", ["Landed later."])])
+        self.run_tool("generate")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "2.0.0", "--date", "2026-09-01"), 0)
+        return out.getvalue(), self.read("CHANGELOG.md")
+
+    def test_a_release_heading_is_written_as_the_newest_one_is(self):
+        for older, dash in (("## [1.1.0] - 2026-08-01\n\n- B.\n\n## [1.0.0] — 2026-07-01\n\n- A.\n", "-"),
+                            ("## 1.1.0 – 2026-08-01\n\n- B.\n", "–"),
+                            ("## [1.1.0](https://example.invalid/c) (2026-08-01)\n\n- B.\n", "—"),
+                            ("## [Unreleased notes] - soon\n\n- B.\n", "—")):
+            with self.subTest(older=older.splitlines()[0]):
+                self.setUp()
+                _, body = self.release_onto(older)
+                self.assertIn(f"## [2.0.0] {dash} 2026-09-01\n", body)
+
+    def test_a_release_says_that_the_version_links_are_left_to_the_reader(self):
+        links = ("[Unreleased]: https://example.invalid/compare/v1.1.0...HEAD\n"
+                 "[1.1.0]: https://example.invalid/compare/v1.0.0...v1.1.0\n")
+        said, body = self.release_onto("## [1.1.0] - 2026-08-01\n\n- B.\n\n" + links)
+        self.assertIn("NOTE: the version links at the end of CHANGELOG.md are yours to update", said)
+        self.assertIn("[2.0.0]", said)
+        self.assertTrue(body.endswith(links))
+
+    def test_control_without_such_links_a_release_says_nothing_of_them(self):
+        said, _ = self.release_onto("## [1.1.0] - 2026-08-01\n\n- B, see [Unreleased].\n")
+        self.assertEqual(said, "released 2.0.0 (1 entries promoted)\n")
+
     def test_release_refuses_what_check_refuses(self):
         self.run_tool("new", "--registry", "changelog", "--title", "Unfinished", "--date", "2026-08-29")
         self.refuses_to_release("1.0.0", "placeholder")
@@ -939,6 +971,16 @@ class TestLinesNoFragmentHolds(RegistryTestCase):
         self.assertIn("- INV-117 rounding error on credit notes.", said)
         self.assertIn("Only for amounts below zero.", said)
         self.assertNotIn("INV-117", self.read("CHANGELOG.md"))
+
+    def test_rewording_an_entry_is_no_alarm(self):
+        # The most ordinary edit there is, and the tool cannot tell it from a
+        # typed line: the harmless case is explained first.
+        self.write("changelog.d/2026-08-29-export.md", "# Export\n\n## Fixed\n\n- The export has its last row again.\n")
+        code, said = self.say("generate")
+        self.assertEqual(code, 0)
+        self.assertNotIn("WARNING", said)
+        self.assertRegex(said, r"NOTE: .*\n    CHANGELOG\.md:\d+: - Export keeps the last row\.\n")
+        self.assertLess(said.index("needs no saving"), said.index("new --registry changelog"))
 
     def test_control_generate_is_silent_about_what_it_only_moves(self):
         # What a union merge leaves: the same bullet twice, a heading twice.
