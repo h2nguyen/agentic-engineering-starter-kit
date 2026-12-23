@@ -677,6 +677,20 @@ class TestChangelog(RegistryTestCase):
         self.damage("## [1.0.0]", "# Older releases\n\n## [1.0.0]")
         self.assert_outside_damage_fails()
 
+    def test_that_bullet_is_found_whatever_the_heading_of_the_release(self):
+        self.released()
+        self.fragment("2026-08-29-parallel.md", [("Fixed", ["From a parallel branch"])])
+        self.damage("- Shipped in 1.0.0", "- Shipped in 1.0.0\n- From a parallel branch")
+        whole = self.read("CHANGELOG.md")
+        for heading in ("# 1.0.0", "### 1.0.0", "## Nightly"):
+            with self.subTest(heading):
+                self.write("CHANGELOG.md", whole.replace("## [1.0.0] — 2026-08-28", heading))
+                problem, = self.layout_problems()
+                self.assertIn("'From a parallel branch' sits in the released section", problem)
+        # Control: what a code block there shows is no entry.
+        self.write("CHANGELOG.md", whole.replace("\n- From a parallel branch", "\n\n```\n- From a parallel branch\n```"))
+        self.assertEqual(self.layout_problems(), [])
+
     def layout_problems(self):
         args = rt.build_parser().parse_args(["generate", "--registry", "changelog"])
         reg = rt.load_registries(args)[0][0]
@@ -1317,6 +1331,56 @@ class TestAdopt(RegistryTestCase):
                 self.assertTrue(self.read("CHANGELOG.md").endswith(released))
                 self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
 
+    def test_a_region_that_lost_its_marker_lines_gets_them_back(self):
+        # The drift gate sends people to adopt here. It copied every entry into
+        # a second fragment, and each stood twice with all gates green.
+        self.write("changelog.d/2026-12-20-export.md", "# Export\n\n## Added\n\n- Export endpoint.\n\n  One row each.\n")
+        self.write("changelog.d/2026-12-21-login.md", "# Login\n\n## Fixed\n\n- Login loop.\n")
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n<!-- BEGIN GENERATED: changelog -->\n"
+                                   "<!-- END GENERATED: changelog -->\n\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+        whole = self.read("CHANGELOG.md")
+        for lost in ("GENERATED: changelog", "BEGIN GENERATED", "END GENERATED", "<!--"):  # both, one, or every comment
+            with self.subTest(lost):
+                self.write("CHANGELOG.md", "".join(l for l in whole.splitlines(True) if lost not in l))
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 1)
+                self.assertEqual(self.run_tool("adopt", "--registry", "changelog"), 0)
+                self.assertEqual(self.read("CHANGELOG.md"), whole)
+                self.assertEqual(len(os.listdir(os.path.join(self.root, "changelog.d"))), 2)
+
+    def test_a_region_without_entries_gets_its_marker_lines_back(self):
+        # The lines that the tool had written itself were kept as if somebody had typed
+        # them: the comments stood twice, and one marker line was a second one.
+        for assemble in ("always", "at-release"):
+            config = json.loads(self.read("registries.json"))
+            next(r for r in config["registries"] if r["name"] == "changelog")["assemble"] = assemble
+            self.write("registries.json", json.dumps(config))
+            self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n<!-- A note. -->\n\n## [1.0.0]\n\n- Initial.\n")
+            self.assertEqual(self.run_tool("adopt", "--registry", "changelog"), 0)
+            whole = self.read("CHANGELOG.md")
+            self.assertIn("<!-- END GENERATED: changelog -->\n\n<!-- A note. -->\n\n## [1.0.0]", whole)
+            for lost in ("GENERATED: changelog", "BEGIN GENERATED", "END GENERATED"):
+                with self.subTest(assemble=assemble, lost=lost):
+                    self.write("CHANGELOG.md", "".join(l for l in whole.splitlines(True) if lost not in l))
+                    self.assertEqual(self.run_tool("adopt", "--registry", "changelog"), 0)
+                    self.assertEqual(self.read("CHANGELOG.md"), whole)
+
+    def test_an_entry_that_a_file_holds_already_is_not_adopted_again(self):
+        # A conflict resolved with the side from before the adoption.
+        self.write("changelog.d/2026-12-20-export.md", "# Export\n\n## Added\n\n- Export endpoint.\n")
+        before = "# C\n\n## [Unreleased]\n\n### Added\n\n* Export endpoint.\n* Dark mode.\n  - Export endpoint.\n"
+        self.write("CHANGELOG.md", before)
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("adopt", "--registry", "changelog", "--date", "2026-12-23")
+        self.assertIn("CHANGELOG.md:7 — * Export endpoint. (changelog.d/2026-12-20-export.md)\n", str(caught.exception))
+        self.assertNotIn("CHANGELOG.md:8", str(caught.exception))
+        self.assertNotIn("CHANGELOG.md:9", str(caught.exception))  # a sub-bullet is no entry
+        self.assertEqual(self.read("CHANGELOG.md"), before)
+        self.write("CHANGELOG.md", before.replace("* Export endpoint.\n* D", "* D"))
+        self.assertEqual(self.run_tool("adopt", "--registry", "changelog", "--date", "2026-12-23"), 0)
+        self.assertEqual(self.read("CHANGELOG.md").count("\n- Export endpoint."), 1)
+        self.assertIn("\n- Dark mode.\n  - Export endpoint.\n", self.read("CHANGELOG.md"))
+
     def test_changelog_without_unreleased_heading_is_rejected(self):
         self.write("CHANGELOG.md", "# C\n\n## [1.0.0]\n\n- Old.\n")
         with self.assertRaises(rt.RegistryError) as raised:
@@ -1352,6 +1416,103 @@ class TestAdoptKnowledgeBase(RegistryTestCase):
         with self.assertRaises(rt.RegistryError) as caught:
             self.run_raw("adopt", "--registry", "kb")
         self.assertIn("FREEZE", str(caught.exception))
+
+    def test_entries_that_files_hold_already_are_not_adopted_again(self):
+        entry = "## ISSUE-{0}: {1}\n\n**Symptom:** a.\n\n**Fix:** b.\n"
+        for scheme, one, two in (("numeric", "001", "002"), ("slug", "2026-11-14-one", "2026-11-15-two")):
+            with self.subTest(scheme):
+                shutil.rmtree(os.path.join(self.root, "kb.d"))
+                config = json.loads(self.read("registries.json"))
+                config["id_scheme"] = scheme
+                self.write("registries.json", json.dumps(config))
+                self.entry(f"{one}-one.md" if scheme == "numeric" else f"{one}.md", "One", "")
+                held = self.read("kb.d/" + os.listdir(os.path.join(self.root, "kb.d"))[0]).split("\n\n", 1)[1].strip()
+                text = f"# KB\n\nSearch it.\n\n## ISSUE-{one}: One\n\n{held}\n\n<!-- end: ISSUE-{one} -->\n"
+                self.write("KB.md", text)  # the region without its two marker lines
+                self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "kb"), 0)
+                self.assertEqual(self.read("KB.md").count(f"## ISSUE-{one}: One"), 1)
+                self.assertEqual(len(os.listdir(os.path.join(self.root, "kb.d"))), 1)
+                both = text + "\n" + entry.format(two, "Two")  # and one that was typed there
+                self.write("KB.md", both)
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "kb")
+                self.assertIn(f"KB.md:5 — ## ISSUE-{one}: One (kb.d/", str(caught.exception))
+                self.assertNotIn(f"ISSUE-{two}", str(caught.exception))
+                self.assertEqual(self.read("KB.md"), both)
+                self.write("KB.md", "# KB\n\nSearch it.\n\n" + entry.format(two, "Two"))
+                self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+                self.assertEqual(self.run_tool("check", "--registry", "kb"), 0)
+                self.assertEqual([self.read("KB.md").count(f"## ISSUE-{n}: ") for n in (one, two)], [1, 1])
+
+    def test_entries_named_by_date_keep_their_names(self):
+        # The kit's own default form: adopt sent people to "numeric", and there
+        # is no width that fits a date.
+        config = json.loads(self.read("registries.json"))
+        config["id_scheme"] = "slug"
+        self.write("registries.json", json.dumps(config))
+        self.write("KB.md", "# KB\n\n## ISSUE-2026-11-14-flaky-fixture: Flaky fixture\n\n**Symptom:** a.\n\n**Fix:** b.\n\n"
+                            "## ISSUE-2026-11-15-login: The login, again\n\n**Symptom:** c.\n\n**Fix:** d.\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "kb.d"))),
+                         ["2026-11-14-flaky-fixture.md", "2026-11-15-login.md"])
+        self.assertIn("## ISSUE-2026-11-15-login: The login, again\n", self.read("KB.md"))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "kb"), 0)
+        self.assertEqual(self.run_tool("check", "--registry", "kb"), 0)
+
+    def test_the_setting_that_fits_the_entries_is_named(self):
+        # Each refusal used to name a setting under which the next one refused.
+        def told(scheme, *identifiers):
+            config = json.loads(self.read("registries.json"))
+            config["id_scheme"] = scheme
+            self.write("registries.json", json.dumps(config))
+            self.write("KB.md", "# KB\n\n" + "".join(
+                f"## ISSUE-{i}: A bug\n\n**Symptom:** a.\n\n**Fix:** b.\n\n" for i in identifiers))
+            before = self.read("KB.md")
+            with self.assertRaises(rt.RegistryError) as caught:
+                self.run_raw("adopt", "--registry", "kb")
+            self.assertEqual(self.read("KB.md"), before)
+            self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), [])
+            return str(caught.exception)
+
+        dated = "2026-11-14-flaky-fixture"
+        self.assertIn('Set id_scheme "slug"', told("numeric", dated))
+        self.assertIn('Set id_scheme "numeric" and id_width 4', told("slug", "0001", "0002"))
+        self.assertIn('Set id_scheme "numeric" and id_width 4', told("numeric", "0001"))
+        for identifiers, line in (((dated, "001"), 9), (("001", dated), 9), (("001", "0002"), 9), (("one",), 3)):
+            for scheme in ("slug", "numeric"):
+                with self.subTest(identifiers=identifiers, scheme=scheme):
+                    message = told(scheme, *identifiers)
+                    self.assertNotIn("Set id_", message)
+                    self.assertIn("no setting holds them", message)
+
+    def test_a_chapter_between_the_entries_is_named(self):
+        # It became text of the entry above it, and the generated file put the
+        # entries in another order: the grouping was gone, and nothing said so.
+        entry = "## ISSUE-00{0}: E{0}\n\n**Symptom:** a.\n\n**Fix:** b.\n\n"
+        for level, chapter in (("##", "# Frontend"), ("##", "## Symptom"), ("###", "## Frontend")):
+            with self.subTest(level=level, chapter=chapter):
+                before = ("# KB\n\n# Backend\n\n" + entry.format(1) + f"{chapter}\n\nWhat the browser shows.\n\n"
+                          + entry.format(2)).replace("## ISSUE", f"{level} ISSUE")
+                self.write("KB.md", before)
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "kb")
+                self.assertIn(f"KB.md:11 — {chapter}\n", str(caught.exception))
+                self.assertNotIn("Backend", str(caught.exception))
+                self.assertEqual(self.read("KB.md"), before)
+        # Control: a heading below the entries' own level, and one in a sample.
+        self.write("KB.md", "# KB\n\n# Backend\n\n" + entry.format(1) + "### Notes\n\n```\n# a comment\n```\n\n" + entry.format(2))
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+
+    def test_line_breaks_and_blank_lines_of_an_entry_stay(self):
+        # Two blanks at the end of a line are a line break: six fields on six
+        # lines became one paragraph.
+        body = "**Symptom:** a.  \n**Fix:** b:\n\n```\none\n\n\ntwo\n```"
+        self.write("KB.md", f"# KB\n\n## ISSUE-001: One\n\n{body}\n\n\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        self.assertEqual(self.read("kb.d/001-one.md"), f"# One\n\n{body}\n")
+        self.assertIn(f"\n{body}\n", self.read("KB.md"))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "kb"), 0)
 
     def test_wrong_width_is_reported_with_the_fix(self):
         self.write("KB.md", "# KB\n\n## ISSUE-0001: A bug\n\n**Symptom:** a.\n\n**Fix:** b.\n")
@@ -1609,7 +1770,8 @@ class TestInit(unittest.TestCase):
         # entries out. Before the first entry it is all that says how one is to be named.
         for opened, closed in (("```markdown", "```"), ("<!--", "-->")):
             for entry, expected in (("", ("BUG", "numeric", 4)), ("## ISSUE-042: Real\n", ("ISSUE", "numeric", 3)),
-                                    ("## ISSUE-2026-11-14-flaky: Real\n", ("ISSUE", "slug", None))):
+                                    ("## ISSUE-2026-11-14-flaky: Real\n", ("ISSUE", "slug", None)),
+                                    ("## INC-2026-11-14-flaky: Real\n", ("INC", "slug", None))):
                 with self.subTest(opened=opened, entry=entry):
                     self.write("docs/DEBUGGING-KNOWLEDGE-BASE.md",
                                f"# KB\n\n{opened}\n## BUG-0001: Title\n{closed}\n\n{entry}")
@@ -1839,6 +2001,7 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertEqual(os.listdir(os.path.join(self.root, "changelog.d")), [])
         self.assertIn(f"CHANGELOG.md:{line} — ", out)
         self.assertIn(said, out)
+        return out
 
     def test_bullets_that_are_indented_are_moved_like_the_others(self):
         # " * Export" is the style of many older changelogs. No such bullet was
@@ -1879,7 +2042,7 @@ class TestAdoptTolerance(RegistryTestCase):
                 self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n{heading}\n\n* New.\n\n## [1.0.0]\n\n- Old.\n")
                 status, out = self.adopt()
                 self.assertEqual(status, 0)
-                self.assertEqual("ends above '## Features' in line 5" in out, named, out)
+                self.assertEqual(f"ends above '{heading}' in line 5" in out, named, out)
 
     def test_a_comment_line_in_a_code_block_does_not_end_the_section(self):
         released = "## [1.0.0]\n\n- Initial.\n"
@@ -1899,13 +2062,64 @@ class TestAdoptTolerance(RegistryTestCase):
             with self.subTest(opened):
                 self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n\n{opened}\nnever closed\n\n{released}", 7, "'## [1.0.0]'")
                 self.refused(f"# C\n\n{opened}\nnever closed\n\n## [Unreleased]\n\n- New.\n\n{released}", 3, "'## [Unreleased]'")
-        for heading in ("## Version 1.0.0", "## 2025-01-01", "## [2025-01-01]", "## ledger v1.0.0", "## **1.0.0**", "# 1.0.0", "### 1.0.0"):
+        for heading in ("## Version 1.0.0", "## 2025-01-01", "## [2025-01-01]", "## ledger v1.0.0", "## **1.0.0**", "# 1.0.0", "### 1.0.0",
+                        "## my-ledger 1.0.0", "## [my-ledger 1.0.0]", "## @acme/ledger 1.0.0", "## ledger@1.0.0",
+                        "## Release: 1.0.0", "# [1.0.0](https://example.invalid) (2025-01-01)"):
             with self.subTest(heading):
                 self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n```\nnever closed\n\n{heading}\n\n- Old:\n```\nx\n```\n", 6, heading)
         # Control: a sample, indented as the message says.
         self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- New form:\n\n  ```\n  ## [1.0.0]\n  ```\n\n## [0.9.0]\n\n- Old.\n")
         self.assertEqual(self.adopt()[0], 0)
         self.assertIn("- New form:\n\n  ```\n  ## [1.0.0]\n  ```\n", self.read("CHANGELOG.md"))
+
+    def test_a_comment_in_the_code_that_begins_with_a_number_is_no_version(self):
+        for comment in ("# 3.11 is the oldest supported", "# 10-20 MB of memory", "# 2.5 GB is enough"):
+            with self.subTest(comment):
+                shutil.rmtree(os.path.join(self.root, "changelog.d"))
+                self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n- Needs:\n\n```bash\nrun\n{comment}\n```\n\n"
+                                           "- Another.\n\n## [1.0.0]\n\n- Initial.\n")
+                status, out = self.adopt()
+                self.assertEqual(status, 0)
+                self.assertIn("moved 2 bullets", out)
+
+    def test_a_sample_outside_the_unreleased_section_stops_nothing(self):
+        sample = "```\n## [0.1.0]\n\n- A sample.\n```\n\n"
+        for above, below in ((sample, ""), ("", sample)):
+            with self.subTest(above=bool(above)):
+                shutil.rmtree(os.path.join(self.root, "changelog.d"))
+                self.write("CHANGELOG.md", f"# C\n\n{above}## [Unreleased]\n\n- New.\n\n## [1.0.0]\n\n{below}- Initial.\n")
+                self.assertEqual(self.adopt()[0], 0)
+                self.assertIn(sample, self.read("CHANGELOG.md"))
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_what_the_built_fragment_is_refused_for_is_named_in_the_changelog(self):
+        # The message named a file that was gone again, and the rule for it:
+        # followed in CHANGELOG.md, the fixes became text of an addition.
+        before = ("# C\n\n## [Unreleased]\n\n### Added\n\n- New shape:\n\n  ```yaml\n  port: 1\n```\n- Second.\n\n"
+                  "### Fixed\n\n- Fix one:\n\n  ```\n  x\n```\n- Fix two.\n\n## [1.0.0]\n\n- Initial.\n")
+        out = self.refused(before, 11, "past '### Fixed' in line 14")
+        self.assertNotIn("migrated", out)
+        self.assertIn("indent it like the line that opened", out)
+        self.write("CHANGELOG.md", before.replace("\n```\n", "\n  ```\n"))  # as the message says
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertEqual(self.read("changelog.d/2026-09-03-migrated-from-changelog.md").count("\n- "), 4)
+        # Control: a sample with such a heading, in a block that is closed.
+        shutil.rmtree(os.path.join(self.root, "changelog.d"))
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- Form:\n\n```\n### Fixed\n```\n\n- Two.\n")
+        self.assertEqual(self.adopt()[0], 0)
+
+    def test_a_list_sign_with_nothing_behind_it_is_no_entry(self):
+        # Changelog templates have them, and the last one stopped the adoption.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Added\n\n- One.\n- \n\n### Fixed\n\n- \n\n## [1.0.0]\n\n-\n")
+        status, out = self.adopt()
+        self.assertEqual(status, 0, out)
+        self.assertIn("moved 1 bullets", out)
+        self.assertTrue(self.read("CHANGELOG.md").endswith("## [1.0.0]\n\n-\n"))
+        # Control: its text may begin in the next line.
+        shutil.rmtree(os.path.join(self.root, "changelog.d"))
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Added\n\n- \n  Two.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn("  Two.\n", self.read("CHANGELOG.md"))
 
     def test_what_a_comment_hides_stays_hidden(self):
         hidden = "<!--\n## [0.1.0] - yyyy-mm-dd\n### Added\n- for new features\n-->"
@@ -2056,6 +2270,14 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
             self.run_raw("adopt", "--registry", "kb")
         self.assertIn("a sample: '## ISSUE-042: Title' in line 4", str(caught.exception))
         self.assertIn("add these two lines", str(caught.exception))
+        # The scheme that the installer declares where there is no entry: it asked for another one.
+        config = json.loads(self.read("registries.json"))
+        config["id_scheme"] = "slug"
+        self.write("registries.json", json.dumps(config))
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("adopt", "--registry", "kb")
+        self.assertIn("add these two lines", str(caught.exception))
+        self.assertNotIn("id_scheme", str(caught.exception))
 
     def test_a_sample_in_the_introduction_is_no_entry(self):
         sample = "# KB\n\nWrite an entry like this:\n\n```markdown\n## ISSUE-000: Title of the problem\n```\n\n"

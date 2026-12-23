@@ -67,8 +67,9 @@ DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Sec
 VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
 # The same with other marks: "**1.2.0**", "#### 1.2.0", "Version 1.2.0" underlined.
 VERSION_LINE = re.compile(r"[^\w|>]*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
-# One that a code block does not turn into a comment of the code, as "# python 3.11" is.
-VERSION_NUMBER = re.compile(r"(?:#{1,3}|##\s+\w+)\s+\W*v?\d+[.-]\d", re.I)
+# One that a code block does not turn into a comment of the code, as "# 3.11 or newer" is.
+VERSION_NUMBER = re.compile(r"##\s+(?:\S+\s+\W*|\S*@)v?\d+[.-]\d|###?\s+\W*v?\d+[.-]\d"
+                            r"|#\s+\W*v?\d+[.-]\d\S*(?!\S|\s+[a-z])", re.I)
 RULE_LINE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -378,11 +379,14 @@ def refuse_hidden(rel: str, lines: list[str], heading: re.Pattern, start: int = 
         at = next((i for i in range(first, last) if heading.match(lines[i])), None)
         inside = "\n".join(lines[first:last + 1]).lstrip()[4:].split("-->")[0]
         if first >= start and at is not None and (kind == "code" or "<!--" in inside):
+            bare = kind == "code" and not lines[first].strip().strip("`~")
             raise RegistryError(
                 f"{rel}:{first + 1} — the {'code block' if kind == 'code' else kind} that begins here goes on past "
                 f"'{lines[at].strip()}' in line {at + 1}, so that heading is not read.\n"
-                f"  Close it above the heading. Where the heading is a sample, indent it by two spaces. Then run "
-                f"adopt again. Nothing was changed."
+                f"  Where line {at + 1} is a sample, or a comment in the code, indent it by two spaces. Otherwise close "
+                f"the block above it"
+                + (f"; if line {first + 1} was to end a block, indent it like the line that opened that one" if bare else "")
+                + ". Then run adopt again. Nothing was changed."
             )
 
 
@@ -684,6 +688,12 @@ def waiting_line(reg: Registry) -> str:
     return f"Changes since the last release are in `{reg.fragments}/`, one file each."
 
 
+def own_line(reg: Registry, line: str) -> bool:
+    """One that the tool writes around the entries, so nobody's text."""
+    begin, end = markers(reg)
+    return line.startswith((begin.split("—")[0], end, "<!-- category: ", "<!-- end: ")) or line == waiting_line(reg)
+
+
 def _render_changelog(reg: Registry, paths: list[str]) -> str:
     by_category: dict[str, list[str]] = {}
     for path in paths:
@@ -787,6 +797,16 @@ def canonical(reg: Registry, region: str) -> list[tuple[str, str]]:
     return sorted(items)
 
 
+def held_bullets(reg: Registry) -> dict[str, str]:
+    """The first line of each unreleased bullet, and the fragment that holds it."""
+    return {
+        bullet.split("\n")[0].strip(): reg.rel(path)
+        for path in fragment_paths(reg)
+        for bullets in parse_changelog_fragment(reg, path).values()
+        for bullet in bullets
+    }
+
+
 def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
     """What a merge (or a hand edit) left OUTSIDE a changelog's generated region.
 
@@ -840,12 +860,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
     # heading such as "# Older releases" ends [Unreleased] and is no release.
     release = next((i for i in after if lines[i].startswith("##") or VERSION_LINE.match(lines[i])), None)
     if release is not None:
-        live = {
-            bullet.split("\n")[0].strip(): reg.rel(path)
-            for path in fragment_paths(reg)
-            for bullets in parse_changelog_fragment(reg, path).values()
-            for bullet in bullets
-        }
+        live = held_bullets(reg)
         stop = next((i for i in versions if i > release), len(lines))
         heading_at, heading_bullets = None, 0
         # Only a section `release` wrote (it carries the category anchors) is
@@ -1508,6 +1523,9 @@ def cmd_init(args) -> int:
                     f"{sorted(widths)} — left at the default; fix the headings, then re-run init --force"
                 )
         else:
+            dated = re.match(r"#{2,3} ([A-Z]+)-\d{4}-\d{2}-\d{2}-", kb_lines[real[0]]) if real else None
+            if dated:
+                kb["id_prefix"] = dated[1]
             notes.append(f"knowledge base: {'entries named by date' if real else 'no entries yet'} -> slug scheme (default)")
     elif os.path.isfile(adoc):
         notes.append(
@@ -1664,6 +1682,60 @@ def cmd_init(args) -> int:
     return 0
 
 
+def markers_put_back(reg: Registry, lines: list[str], first: int, stop: int) -> bool:
+    """Where these lines say what the files say, only the two marker lines are gone."""
+    def said(some: list[str]) -> str:
+        return _normalise([l for l in some if not own_line(reg, l)])
+
+    body = render(reg)
+    if not fragment_paths(reg) or said(lines[first:stop]) != said(split_lines(body)):
+        return False
+    above, below = "\n".join(lines[:first]).rstrip("\n"), "\n".join(lines[stop:]).strip("\n")
+    marked = "\n".join([above, "", *markers(reg), "", below]).rstrip("\n") + "\n"
+    write_text(reg.output_path, splice(reg, marked, body))
+    print(f"put the marker lines back around the entries in {reg.rel(reg.output_path)}; "
+          f"{reg.fragments}/ holds them already, so nothing was moved")
+    return True
+
+
+def refuse_twice(reg: Registry, lines: list[str], twice: dict[int, str]) -> None:
+    """Entries that a fragment holds, by the index of their line."""
+    if twice:
+        rel = reg.rel(reg.output_path)
+        raise RegistryError(
+            f"{rel} — files under {reg.fragments}/ hold these already, and adopting them would write each one twice:\n"
+            + "".join(f"  {rel}:{i + 1} — {lines[i].strip()} ({path})\n" for i, path in twice.items())
+            + "  Delete them from this file, with the text below each, and run adopt again. Nothing was changed."
+        )
+
+
+def refuse_misfit(reg: Registry, lines: list[str], numbers: dict[int, str]) -> None:
+    """Identifiers that are cited keep their form, so the setting has to fit them."""
+    def dated(number: str) -> bool:
+        return starts_with_date(number) and bool(SLUG_RE.match(number))
+
+    def fits(number: str) -> bool:
+        return dated(number) if reg.id_scheme == "slug" else number.isdigit() and len(number) == reg.id_width
+
+    odd = next((i for i, number in numbers.items() if not fits(number)), None)
+    if odd is None:
+        return
+    widths = {len(number) if number.isdigit() else 0 for number in numbers.values()}
+    if all(map(dated, numbers.values())):
+        way = f'Set id_scheme "slug" for {reg.name} in {CONFIG_NAME}'
+    elif len(widths) == 1 and 0 not in widths:
+        way = (f'Set id_scheme "numeric" and id_width {widths.pop()} for {reg.name} in {CONFIG_NAME}, to FREEZE them '
+               f"(never renumber what is cited)")
+    else:
+        way = (f"All entries need one form, a date or a number of one width, and no setting holds them as they are. Give "
+               f"them one here and wherever they are cited, with the id_scheme and id_width for it in {CONFIG_NAME}")
+    raise RegistryError(
+        f"{reg.rel(reg.output_path)}:{odd + 1} — identifier {reg.id_prefix}-{numbers[odd]} is not {reg.id_pattern}, "
+        f"which {CONFIG_NAME} declares for this file.\n"
+        f"  {way}. Then run adopt again. Nothing was changed."
+    )
+
+
 def cmd_adopt(args) -> int:
     """Bring an existing hand-maintained artifact under the fragment layout.
 
@@ -1671,7 +1743,8 @@ def cmd_adopt(args) -> int:
     under [Unreleased], or a knowledge base full of entries, and no generated
     region. This moves the existing content into fragments, installs the
     markers, and regenerates — losslessly, and only once: if the markers are
-    already present there is nothing to do.
+    already present there is nothing to do, and where only they are missing it
+    puts them back.
     """
     registries, _, _ = load_registries(args)
     if len(registries) != 1:
@@ -1688,6 +1761,7 @@ def cmd_adopt(args) -> int:
         return 0
 
     begin, end = markers(reg)
+    rel = reg.rel(reg.output_path)
     lines = split_lines(text)
     hidden = hidden_lines(lines)
     date = args.date or _dt.date.today().isoformat()
@@ -1698,7 +1772,6 @@ def cmd_adopt(args) -> int:
     if reg.kind == "changelog":
         # Everything between "## [Unreleased]" and the next version's heading
         # becomes one migration fragment, category by category.
-        rel = reg.rel(reg.output_path)
         unreleased = re.compile(r"##\s+\[?unreleased\b", re.I)
         start = next((i for i, l in enumerate(lines) if i not in hidden and unreleased.match(l)), None)
         if start is None:
@@ -1716,6 +1789,8 @@ def cmd_adopt(args) -> int:
         stop = next((i for i in range(start + 1, len(lines))
                      if i not in hidden and VERSION_HEADING.match(lines[i])), len(lines))
         refuse_hidden(rel, lines[:stop], VERSION_NUMBER, start)
+        if markers_put_back(reg, lines, start + 1, stop):
+            return 0
         known = {c.lower() for c in reg.categories}
         if stop < len(lines) and lines[stop].strip("# ").lower() in known:
             raise RegistryError(
@@ -1737,6 +1812,8 @@ def cmd_adopt(args) -> int:
         margin = ""            # what the bullets of this list are indented by
         after_bullet = False
         blocks = {first: (last, kind) for first, last, kind in hidden_blocks(lines)}
+        held = held_bullets(reg)
+        twice: dict[int, str] = {}
 
         def as_comment(line: str) -> str:
             return f"<!-- {line.strip().replace('-->', '-- >')} -->"
@@ -1745,6 +1822,8 @@ def cmd_adopt(args) -> int:
         while at < stop:
             line, (last, kind) = lines[at], blocks.get(at, (at, ""))
             block, number, at = lines[at:last + 1], at + 1, last + 1
+            if own_line(reg, line):
+                continue
             own = re.match(r"(\s*)[-*+] ", line)
             if own and (not in_bullet or own[1] != margin and margin.startswith(own[1])):
                 margin, line = own[1], line[len(own[1]):]  # a list that begins, or one further left
@@ -1779,7 +1858,11 @@ def cmd_adopt(args) -> int:
                     )
                 moved.append(f"## {category}")
                 in_bullet, margin = False, ""
+            elif re.fullmatch(r"[-*+]\s*", line) and not "".join(lines[at:at + 1])[:1].isspace():
+                in_bullet = False  # a list sign with nothing behind it, as templates have
             elif line[:2] in ("- ", "* ", "+ "):
+                if line[2:].strip() in held:
+                    twice[number - 1] = held[line[2:].strip()]
                 if category is None:
                     # Bullets with no category heading are common in changelogs
                     # that never used Keep a Changelog subsections. File them
@@ -1822,6 +1905,7 @@ def cmd_adopt(args) -> int:
             else:
                 moved.append("")
             after_bullet = False
+        refuse_twice(reg, lines, twice)
         if kept and stop < len(lines):
             kept.append("")
         fragment = os.path.join(reg.fragments_dir, f"{date}-migrated-from-changelog.md")
@@ -1851,29 +1935,39 @@ def cmd_adopt(args) -> int:
         above = lines[:heads[0]] if heads else lines
         samples = ", ".join(f"'{l}' in line {i + 1}" for i, l in enumerate(above) if pattern.match(l))
         if heads:
-            refuse_hidden(reg.rel(reg.output_path), lines, pattern, heads[0])
-        if heads and reg.id_scheme == "slug":
-            raise RegistryError(
-                f"{reg.name} uses the slug scheme, but existing entries carry "
-                f"allocated identifiers. Set id_scheme \"numeric\" for this "
-                f"registry to FREEZE them (never renumber what is cited), then "
-                f"re-run adopt."
-            )
+            refuse_hidden(rel, lines, pattern, heads[0])
+            if markers_put_back(reg, lines, heads[0], len(lines)):
+                return 0
+            numbers = {i: pattern.match(lines[i]).group(1) for i in heads}
+            held = {reg.id_for(path): reg.rel(path) for path in fragment_paths(reg)}
+            refuse_twice(reg, lines, {i: held[f"{reg.id_prefix}-{number}"] for i, number in numbers.items()
+                                      if f"{reg.id_prefix}-{number}" in held})
+            refuse_misfit(reg, lines, numbers)
         level = lines[heads[0]].split(" ", 1)[0] if heads else "##"
         names_one = re.compile(rf"#{{1,6}}\s+[\W_]*{re.escape(reg.id_prefix)}-\d", re.I)
-        unread = [f"  {reg.rel(reg.output_path)}:{i + 1} — {l}" for i, l in enumerate(lines)
+        unread = [f"  {rel}:{i + 1} — {l}" for i, l in enumerate(lines)
                   if names_one.match(l) and i not in heads and i not in hidden]
         if unread:
             raise RegistryError(
-                f"{reg.rel(reg.output_path)} — these headings name an entry and are not written "
+                f"{rel} — these headings name an entry and are not written "
                 f"'{level} {reg.id_prefix}-<id>: <title>', so each would be filed inside the entry above it:\n"
                 + "\n".join(unread) + "\n"
                 f"  Write them that way. Where one is no entry, begin it with another word. Then run adopt "
                 f"again. Nothing was changed."
             )
+        chapters = [f"  {rel}:{i + 1} — {l}" for i, l in enumerate(lines) if heads and i > heads[0]
+                    and i not in heads and i not in hidden and re.match(rf"#{{1,{len(level)}}}\s", l)]
+        if chapters:
+            raise RegistryError(
+                f"{rel} — these headings stand between the entries. The entries are written in the order of their "
+                f"identifiers, so each heading would become text of the entry above it:\n"
+                + "\n".join(chapters) + "\n"
+                f"  Move a chapter with its text above the first entry. Where the heading belongs to an entry, write it "
+                f"'{level}# …'. Then run adopt again. Nothing was changed."
+            )
         if not heads:
             raise RegistryError(
-                f"{reg.rel(reg.output_path)} — no '## {reg.id_prefix}-<id>: <title>' entries to adopt\n"
+                f"{rel} — no '## {reg.id_prefix}-<id>: <title>' entries to adopt\n"
                 + (f"  In a code block or comment, so taken for a sample: {samples}. If one is an entry, close the "
                    f"block above it and run adopt again.\n" if samples else "")
                 + f"{region_to_add(reg)}  Then run `{reg.regen_command}`."
@@ -1886,22 +1980,10 @@ def cmd_adopt(args) -> int:
             )
         for n, head in enumerate(heads):
             stop = heads[n + 1] if n + 1 < len(heads) else len(lines)
-            match = pattern.match(lines[head])
-            if not match:
-                raise RegistryError(
-                    f"{reg.rel(reg.output_path)}:{head + 1} — heading does not "
-                    f"match '## {reg.id_prefix}-<id>: <title>': {lines[head]}"
-                )
-            number, title = match.group(1), match.group(2).strip()
-            if not number.isdigit() or len(number) != reg.id_width:
-                raise RegistryError(
-                    f"{reg.rel(reg.output_path)}:{head + 1} — identifier "
-                    f"{reg.id_prefix}-{number} is not {reg.id_width} digits; "
-                    f"set id_width to match the existing entries"
-                )
-            body = _normalise(lines[head + 1:stop])
-            slug = slugify(title) or "entry"
-            fragment = os.path.join(reg.fragments_dir, f"{reg.filename_prefix}{number}-{slug}.md")
+            title = pattern.match(lines[head]).group(2).strip()
+            body = "\n".join(lines[head + 1:stop]).lstrip("\n").rstrip()
+            stem = numbers[head] if reg.id_scheme == "slug" else f"{numbers[head]}-{slugify(title) or 'entry'}"
+            fragment = os.path.join(reg.fragments_dir, f"{reg.filename_prefix}{stem}.md")
             if os.path.exists(fragment) or fragment in (path for path, _ in planned):
                 raise RegistryError(f"{reg.rel(fragment)} already exists — adopt would overwrite it")
             planned.append((fragment, f"# {title}\n\n{body}\n" if body else f"# {title}\n"))
@@ -1920,6 +2002,9 @@ def cmd_adopt(args) -> int:
         for path, _ in planned:
             os.remove(path)
         ours = any(reg.rel(path) in str(exc) for path, _ in planned)
+        if ours and reg.kind == "changelog":  # a category that a block hides, named in the file the person has
+            named = "|".join(map(re.escape, reg.categories))
+            refuse_hidden(rel, split_lines(text), re.compile(rf"###\s+(?:{named})\s*$", re.I), start)
         raise RegistryError(f"{exc}\n  Nothing was changed." + (
             f" The text is from {reg.rel(reg.output_path)}: mend it there, then run adopt again." if ours else ""))
     write_text(reg.output_path, adopted)
