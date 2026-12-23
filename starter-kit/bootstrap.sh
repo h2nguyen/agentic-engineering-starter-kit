@@ -905,6 +905,8 @@ say_adopt() {
     # the generated region.
     kept "$_file" && ! grep -q 'BEGIN GENERATED:' "$TARGET/$_file" 2>/dev/null || continue
     _reg=changelog; [ "$_file" = CHANGELOG.md ] || _reg=debugging-kb
+    # A registry the project took out of registries.json has nothing to adopt.
+    grep -q "\"name\"[[:space:]]*:[[:space:]]*\"$_reg\"" "$TARGET/registries.json" 2>/dev/null || continue
     step "Move the entries of your $_file into files of their own, one per entry:"
     echo "         ./scripts/python.sh scripts/registry_tool.py adopt --registry $_reg"
     echo "     No entry is lost and every identifier stays. The drift gate fails until this is done."

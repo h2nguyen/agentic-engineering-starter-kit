@@ -1325,6 +1325,15 @@ def cmd_init(args) -> int:
     else:
         notes.append("changelog: none found -> install CHANGELOG.md.template, or let bootstrap do it")
 
+    others = sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n)) and n != "CHANGELOG.md"
+                    and re.fullmatch(r"(?:changelog|history|changes|news)(?:\.(?:md|markdown|rst|adoc|txt))?", n, re.I))
+    if others:
+        notes.append(
+            f"changelog: this repository also has {', '.join(others)}, which nothing here reads -> move its "
+            f"entries to CHANGELOG.md and run `adopt --registry changelog`, or keep yours: delete the "
+            f"changelog registry from {CONFIG_NAME}, CHANGELOG.md and changelog.d/"
+        )
+
     # --- decision records --------------------------------------------------
     adr_dir = next(
         (d for d in ("docs/adr", "docs/decisions", "doc/adr", "adr", "docs/architecture/decisions")
@@ -1473,8 +1482,10 @@ def cmd_adopt(args) -> int:
         if start is None:
             raise RegistryError(
                 f"{rel}:1 — no '## [Unreleased]' (or '## Unreleased') heading to adopt under.\n"
-                f"  Add the line '## [Unreleased]' above the newest version and run this "
-                f"again. The versions below it stay as they are."
+                f"  Add the line '## [Unreleased]' above the newest version and run this again. The\n"
+                f"  versions below it stay as they are. Or, where a release tool writes this file, leave\n"
+                f"  it to the tool: delete the \"{reg.name}\" registry from {CONFIG_NAME}, and the\n"
+                f"  directory {reg.fragments}/."
             )
         if re.fullmatch(r"##\s+\[?unreleased\]?\s*", lines[start], re.I) and lines[start].strip() != "## [Unreleased]":
             lines[start] = "## [Unreleased]"

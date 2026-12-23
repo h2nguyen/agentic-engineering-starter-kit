@@ -1476,6 +1476,23 @@ grep -q $'\r' "$R2-clone/notes.txt" \
   && ok "control — it is a CRLF checkout, and the project's own files are left to git's setting" \
   || bad "control: the clone has no CRLF file, so this measures nothing"
 
+echo "=== a changelog the project keeps out of the layout ==="
+X="$WORK/own-changelog"; fresh_repo "$X"; printf '# Changelog\n\n## [1.2.3](https://example.invalid/c) (2026-01-02)\n\n### Bug Fixes\n\n* retry\n' > "$X/CHANGELOG.md"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/own1.log" 2>&1
+"$PY" - "$X/registries.json" <<'PYT'
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+cfg["registries"] = [r for r in cfg["registries"] if r["name"] != "changelog"]
+json.dump(cfg, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+PYT
+rm -rf "$X/changelog.d"; echo "changelog.d  # the release tool writes CHANGELOG.md" > "$X/.starter-kit-declined"
+( cd "$X" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage ) >/dev/null 2>&1; rc=$?
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/own2.log" 2>&1
+grep -q 'adopt --registry changelog' "$WORK/own1.log" && ! grep -q 'adopt --registry changelog' "$WORK/own2.log" \
+  && [ "$rc" -eq 0 ] && [ -z "$(ls -A "$X/changelog.d" 2>/dev/null)" ] \
+  && ok "with the changelog registry deleted the gates pass, and a re-run does not ask to adopt the file" \
+  || bad "a project without the changelog registry: gates exit $rc, and a re-run brings it back or asks to adopt the file"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

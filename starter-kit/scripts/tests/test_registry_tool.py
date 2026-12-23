@@ -1060,6 +1060,20 @@ class TestInit(unittest.TestCase):
         _, out = self.init_output()
         self.assertIn("adopt --registry changelog", out)
 
+    def test_a_changelog_under_another_name_is_mentioned(self):
+        # The installer adds an empty CHANGELOG.md beside it, and nobody was
+        # told that there are two.
+        generated = "# Changelog\n\n## [Unreleased]\n\n<!-- BEGIN GENERATED: changelog -->\n\n<!-- END GENERATED: changelog -->\n"
+        self.write("CHANGELOG.md", generated)
+        for name in ("HISTORY.md", "CHANGES.rst", "CHANGELOG.adoc", "NEWS"):
+            with self.subTest(name):
+                self.write(name, "ours\n")
+                self.assertIn(name, self.init_output("--force")[1])
+                os.remove(name)
+        self.write("CHANGELOG.d.txt", "")
+        self.write("history.py", "")
+        self.assertNotIn("also has", self.init_output("--force")[1])
+
     def test_rule_pointer_names_the_rules_directory_this_layout_has(self):
         os.makedirs("docs/agent-rules")
         self.assertEqual(self.init()["rule_pointer"], "docs/agent-rules/shared-registries.md")
@@ -1345,6 +1359,21 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertIn("iconv", out)
         with open(path, "rb") as fh:
             self.assertEqual(fh.read(), before)
+
+    def test_a_changelog_a_release_tool_writes_is_told_both_ways_on(self):
+        # It has no [Unreleased] section and never will: the installer said to
+        # adopt it, adopt said only that the heading is missing.
+        before = "# C\n\n## [1.2.3](https://example.invalid/c) (2026-01-02)\n\n### Bug Fixes\n\n* retry\n"
+        self.write("CHANGELOG.md", before)
+        status, out = self.adopt()
+        self.assertEqual((status, self.read("CHANGELOG.md")), (1, before))
+        self.assertIn("release tool", out)
+        self.assertIn("registries.json", out)
+        # The first way: the heading, above the newest release.
+        self.write("CHANGELOG.md", before.replace("## [1.2.3]", "## [Unreleased]\n\n## [1.2.3]"))
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertTrue(self.read("CHANGELOG.md").endswith(before.split("# C\n\n")[1]))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
 
     def test_an_empty_unreleased_section_is_adopted(self):
         # Control for the refusal above: nothing there, nothing to refuse.
