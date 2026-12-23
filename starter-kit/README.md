@@ -150,7 +150,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `skills/workspace-graph/SKILL.md` | `.claude/skills/workspace-graph/SKILL.md` | Level-4 skill — impact-before-edit and coverage over the typed links, for the audit and the coach — via `--with-meta` |
 | `workspace-changelog/README.md` | `.claude/workspace-changelog/README.md` | The workspace's own history, one file per setup pass, audit or coach cycle; the README has the entry format — via `--with-meta`. An install with a single `WORKSPACE_CHANGELOG.md` keeps it as the archive |
 | `commands/_command-template.md` | `docs/agent-templates/_command-template.md` | Template — copy to `.claude/commands/<name>.md` per new command (Claude Code only) |
-| `settings.json.template` | `.claude/settings.json` | Registers the workspace-graph hook for its two events ([below](#the-workspace-graph-hook-claude-code)) |
+| `settings.json.template` | `.claude/settings.json` | Registers the workspace-graph hook for its two events ([below](#the-workspace-graph-hook-claude-code)), and keeps Claude Code from reading `.env` files; `.env.example` stays readable. Guide § 3.7 says what still gets past that, and how to add an exception |
 | `hooks/workspace-graph.py` | `.claude/hooks/workspace-graph.py` | Ready to use — after an edit it tells the agent who cites the file; at the end of a turn it holds the turn once if a typed link broke. See [The workspace-graph hook](#the-workspace-graph-hook-claude-code) |
 | `hooks/session-start.sh.template` | `docs/agent-templates/session-start.sh.template` | Template (Claude Code) — nothing runs it. Copy it to `.claude/hooks/session-start.sh` when sessions need environment setup; its header has the steps and the `settings.json` entry |
 | `scripts/check-kb-shape.sh` | `scripts/check-kb-shape.sh` | Ready to run; already chained into the installed `make lint` (guards the KB's graph-ready shape) |
@@ -617,14 +617,15 @@ nothing. A submodule that carries the kit keeps its own `make lint` as the gate.
 |---|---|
 | Switch it off for one run | `WORKSPACE_GRAPH_HOOK=off` in the environment |
 | Remove it | Delete the `PostToolUse` and `Stop` entries that name `workspace-graph.py` from `.claude/settings.json` |
+| Have it in every session | Start Claude Code in the repository's root. A session started in a subfolder does not read the root's `.claude/settings.json`, so the hook does not run there |
 | See why it said nothing | `WORKSPACE_GRAPH_HOOK_DEBUG=1`; the reason goes to the hook's stderr |
 | Run it on a machine where Python is not `python3` | Nothing: both entries start it through `scripts/python.sh` |
 | Use it where the kit's scripts are not in `scripts/` | Add `--tool <path to graph_tool.py>` after the event in both entries: `… workspace-graph.py post-edit --tool tools/kit/graph_tool.py`. The path is relative to the repository and must stay inside it |
 | Add it to a repository installed before it existed | Re-run `bootstrap.sh`: it adds the hook file and prints the two entries to put in your `settings.json`, which it never edits |
 
-Claude Code asks you to approve an edit to a file under `.claude/` — a rule,
-for instance — before it happens; the hook runs after the edit, so it runs
-after your approval. The other three tools get the same answer on demand, from
+In its manual mode Claude Code asks you before it edits a file under
+`.claude/`, a rule for instance. In auto mode a second model decides instead
+of you. The hook runs after the edit, so after that decision. The other three tools get the same answer on demand, from
 `./scripts/python.sh scripts/graph_tool.py note <file>`; a hook for them waits until their
 hook formats are verified (ADR-0006 in the kit's repository).
 

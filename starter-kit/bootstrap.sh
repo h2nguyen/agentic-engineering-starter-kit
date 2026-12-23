@@ -855,14 +855,31 @@ say_adopt() {
   done
 }
 say_settings() {
-  [ "$TOOL" = claude ] && [ -f "$TARGET/.claude/settings.json" ] \
-    && ! grep -q 'workspace-graph.py' "$TARGET/.claude/settings.json" || return 0
+  local _own="$TARGET/.claude/settings.json"
+  [ "$TOOL" = claude ] && [ -f "$_own" ] || return 0
+  if ! grep -q 'Read(.*\.env' "$_own"; then
+    step "Keep Claude Code from reading .env files, if the user agrees: .claude/settings.json is theirs"
+    echo "     and was left untouched. Add this entry to it. Where the file has a \"deny\" list already, add"
+    echo "     only the rules, in this order (guide § 3.7 says what gets past them):"
+    echo '         "permissions": {"deny": ["Read(.env)", "Read(.env.*)", "Read(!.env.example)", "Read(!.env.sample)", "Read(!.env.template)"]}'
+  fi
+  grep -q 'workspace-graph.py' "$_own" && return 0
   step "Register the workspace-graph hook in .claude/settings.json, if the user agrees: the file is"
   echo "     theirs and was left untouched. The hook tells the agent what cites a file it edits, and"
   echo "     holds a turn once when a typed link broke. Add these two entries inside \"hooks\""
   echo "     (the whole file to compare with: $KIT_DIR/settings.json.template):"
   echo '         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit", "timeout": 20}]}],'
   echo '         "Stop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop", "timeout": 30}]}]'
+}
+say_open_env() {
+  # One 'git add -A' puts such a file into the history, and no gate would say so.
+  local _env
+  _env="$(git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*' 2>/dev/null \
+    | grep -vE '\.env\.(example|sample|template)$' || true)"
+  [ -n "$_env" ] || return 0
+  step "Before you commit, add these files to .gitignore if they hold real values. git does not"
+  echo "     ignore them, so 'git add -A' would commit them:"
+  printf '%s\n' "$_env" | sed 's/^/         /'
 }
 say_agents_md() {
   local _nested
@@ -918,6 +935,7 @@ if [ "$RERUN" -eq 1 ]; then
   _open="$(say_agents_md; say_authors)"
   if [ -n "$_open" ]; then step "Fill in what only this project can supply:"; echo "$_open"; fi
   step "Run 'make lint'."
+  say_open_env
 else
   if [ -f "$_kit_repo/INSTALLING.md" ]; then
     echo "  Installed by an agent? Go on after step 5, 'Run the installer', of"
@@ -979,6 +997,7 @@ else
   echo "         make lint"
   echo "     The first names every template <placeholder> that is still open, and every link to a file"
   echo "     that does not exist. The second runs the kit's gates and looks at neither."
+  say_open_env
   step "Commit on a branch. Once its pull request is open, look at the CI run:"
   echo "         gh run list --workflow lint.yml --limit 5"
   echo "     It must show a completed run that succeeded. No run, or one that ends within seconds,"
@@ -1086,8 +1105,9 @@ case "$TOOL" in
 esac
 if [ "$TOOL" != claude ]; then
   echo "  Note ($TOOL): the skills are in $SKILLS_DIR/, which Codex, Cursor and GitHub Copilot load"
-  echo "  themselves. Left out, because they are Claude Code's: the rule-load-check skill and the"
-  echo "  workspace-graph hook. Here 'make graph-impact NODE=…' answers what the hook would have said."
+  echo "  themselves. Left out, because they are Claude Code's: the rule-load-check skill, the"
+  echo "  workspace-graph hook ('make graph-impact NODE=…' answers what it would have said) and the"
+  echo "  deny rules for .env files in settings.json (here the constitution's Secrets row is all there is)."
   if [ "$WITH_META" -eq 1 ]; then
     echo "  Of the Level-4 layer the agent-coach subagent and the audit command are left out for the"
     echo "  same reason; run the ai-engineering-workspace-audit skill by name instead."

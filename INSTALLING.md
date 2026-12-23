@@ -100,9 +100,11 @@ instead: it works without the kit.
      delete the `adr` registry it declared from the target's `registries.json`,
      and say in the constitution where decisions live. The documentation rule
      defers to that.
-   - The project had a `.claude/settings.json`: show the user the two hook
-     entries it printed, and add them only with their approval. That file is
-     theirs.
+   - The project had a `.claude/settings.json`: show the user what it printed
+     for that file (the two hook entries, the rules for `.env` files), and add
+     it only with their approval. That file is theirs.
+   - It named `.env` files that git does not ignore: show them to the user
+     before the commit in step 9.
    - It added a `CLAUDE.md` beside an `AGENTS.md` of the project's own: keep the
      last line of the new file, `@AGENTS.md`. Claude Code reads `AGENTS.md` by
      itself only while there is no `CLAUDE.md`. Leave out of `CLAUDE.md` what

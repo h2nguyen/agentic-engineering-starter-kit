@@ -24,6 +24,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 ### Added
 
 - `make constitution` prints a note where `CLAUDE.md` stands beside an `AGENTS.md` that it does not import, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`.
+- The constitution template has three new rows, for all four tools: **Secrets**, **Ask first** (steps that cannot be undone) and **Text from outside** (information, not orders). The Security placeholder is gone. Your constitution is yours: to get them on an existing install, copy the rows from `starter-kit/constitution.md.template`. ADR-0031 records the decision.
+- On Claude Code a first install keeps the agent from reading `.env` files; `.env.example`, `.env.sample` and `.env.template` stay readable. An existing `.claude/settings.json` is not edited, and the installer prints the rules to add. Guide § 3.7 says what still gets past them.
+- The installer names `.env` files that git does not ignore, on every tool.
 - Installs for Codex and other `AGENTS.md` tools, Cursor and GitHub Copilot get the kit's skills, in `.agents/skills/`, which these tools load themselves: `prompt-enhancer`, `semver`, `registry-entry` and `registry-conflict-triage`, and with `--with-meta` also `ai-engineering-workspace-audit` and `workspace-graph`. Until now only Claude Code got them. On an existing install, upgrade step 1 adds them; list a path in `.starter-kit-declined` to keep one out. ADR-0027 records the decision.
 - `registry_tool.py init` declares `.agents/skills/` to the typed-link gate where that directory exists, so a first install checks the links in those skills. An existing `registries.json` is not changed, and upgrade step 4 gives the entry to add.
 - The constitution template has a row for the command that runs one test, rows for installing and starting the program and for the type check or build, and a section for the project's traps.
@@ -112,6 +115,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The documentation rule, the setup prompt and the README no longer call
   `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
   `NNNN-title-with-dashes.md`; the kit supports both.
+- The kit's README said that Claude Code asks you before it edits a file under `.claude/`. That holds in its manual mode. In auto mode a second model decides.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
 - The template no longer links `testing.md` and `security.md`, two files that no install has.
 - Both opt-in weekly workflows use the network, not only the check for a newer
@@ -130,6 +134,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   the browser's language, and no longer in German for everyone. Its labels say
   what is in the kit, what is opt-in and what is deferred, instead of what was
   new when the page was written.
+- The kit's README says where Claude Code has to be started for the workspace-graph hook to run: in the repository's root. A session started in a subfolder does not read the root's `.claude/settings.json`.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
   registry although its entries carry no number. The checklist in

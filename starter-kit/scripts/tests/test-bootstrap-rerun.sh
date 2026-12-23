@@ -628,6 +628,77 @@ for tool in claude agents cursor copilot; do
   cp "$WORK/constitution-$tool.orig" "$c"; cp "$WORK/annotations-$tool.orig" "$pa"
 done
 
+echo "=== secrets, steps that cannot be undone, text from outside (ADR-0031) ==="
+# On Codex, Cursor and Copilot the constitution is all of the kit that is in
+# every session, so each row has to be finished and say everything by itself.
+whole_row() { # $1 = constitution, $2 = row — it is there, with no placeholder and no pointer to another file
+  local row; row="$(grep -F "| **$2** |" "$1")"
+  [ -n "$row" ] && ! printf '%s\n' "$row" | grep -qE '<[^>]* [^>]*>|\]\(|see rule file'
+}
+for tool in claude agents cursor copilot; do
+  case "$tool" in
+    claude)  c="$WORK/claude/CLAUDE.md" ;;
+    copilot) c="$WORK/copilot/.github/copilot-instructions.md" ;;
+    *)       c="$WORK/$tool/AGENTS.md" ;;
+  esac
+  unsaid=""
+  for row in "Secrets" "Ask first" "Text from outside"; do whole_row "$c" "$row" || unsaid="$unsaid '$row'"; done
+  [ -z "$unsaid" ] && ok "$tool: the constitution has the three safety rows, each complete by itself" \
+    || bad "$tool: missing or unfinished in the constitution:$unsaid"
+done
+printf '| **Secrets** | <what counts as a secret here> — see rule file |\n' > "$WORK/unfinished-row.md"
+! whole_row "$WORK/unfinished-row.md" "Secrets" && ok "control — a row that is still a placeholder does not count" \
+  || bad "control: an unfinished row passes"
+
+# For a pattern that is a bare file name, Claude Code and .gitignore agree, so
+# git can say which paths the list covers. A pattern with a folder in it is read
+# differently: try that one with Claude Code itself.
+git init -q "$WORK/deny"
+denied() { # $1 = settings.json, $2 = path — do its deny rules cover the path?
+  "$PY" -c '
+import json, sys
+for rule in json.load(open(sys.argv[1])).get("permissions", {}).get("deny", []):
+    if rule.startswith("Read(") and rule.endswith(")"): print(rule[5:-1])' "$1" > "$WORK/deny/.git/info/exclude"
+  git -C "$WORK/deny" check-ignore -q --no-index "$2"
+}
+S="$WORK/claude/.claude/settings.json"
+readable=""; for f in .env .env.local .env.production services/api/.env services/api/.env.staging; do denied "$S" "$f" || readable="$readable $f"; done
+[ -z "$readable" ] && ok "claude: settings.json keeps Claude Code from reading .env files, in every folder" \
+  || bad "claude: settings.json does not deny reading:$readable"
+blocked=""; for f in .env.example .env.sample services/api/.env.template src/env.py; do ! denied "$S" "$f" || blocked="$blocked $f"; done
+[ -z "$blocked" ] && ok "control — example files and source files stay readable" || bad "claude: settings.json also denies reading:$blocked"
+for tool in agents cursor copilot; do
+  grep -q 'deny rules for .env files in settings.json' "$WORK/boot-$tool.out" \
+    && ok "$tool: the run says that the .env rules are Claude Code's" || bad "$tool: the run does not say that the .env rules were left out"
+done
+
+# A settings.json that was there is not edited; the run prints what to add.
+want="$("$PY" -c 'import json,sys; print(", ".join(json.dumps(r) for r in json.load(open(sys.argv[1])).get("permissions", {}).get("deny", ["none"])))' "$KIT_DIR/settings.json.template")"
+X="$WORK/own-settings"; fresh_repo "$X"; mkdir -p "$X/.claude"
+printf '{"permissions": {"allow": ["Bash(make test)"]}}\n' > "$X/.claude/settings.json"; before="$(cat "$X/.claude/settings.json")"
+"$BOOTSTRAP" --tool claude --target "$X" > "$WORK/own-settings.out" 2>&1
+[ "$before" = "$(cat "$X/.claude/settings.json")" ] && grep -qF "$want" "$WORK/own-settings.out" \
+  && ok "an existing settings.json is left as it is, and the run prints the template's deny rules to add" \
+  || bad "an existing settings.json was edited, or the run does not print the deny rules"
+printf '{"permissions": {"deny": ["Read(./.env)"]}}\n' > "$X/.claude/settings.json"
+"$BOOTSTRAP" --tool claude --target "$X" > "$WORK/own-deny.out" 2>&1
+! grep -q 'Read(!.env' "$WORK/own-deny.out" && ! grep -q 'Read(!.env' "$WORK/boot-claude.out" \
+  && ok "control — it says nothing where the project has a rule of its own for .env, nor on a fresh install" \
+  || bad "the run prints deny rules that the settings.json already has"
+
+# One 'git add -A' puts such a file into the history, and no gate would say so.
+X="$WORK/open-env"; fresh_repo "$X"; mkdir -p "$X/services/api"
+echo K=1 > "$X/.env"; echo K=1 > "$X/services/api/.env.local"; echo K= > "$X/.env.example"
+"$BOOTSTRAP" --tool agents --target "$X" > "$WORK/open-env.out" 2>&1
+grep -qE '^ +\.env$' "$WORK/open-env.out" && grep -qE '^ +services/api/\.env\.local$' "$WORK/open-env.out" \
+  && ! grep -qE '^ +\.env\.example$' "$WORK/open-env.out" \
+  && ok "a .env that git does not ignore is named, in a subfolder too, and .env.example is not" \
+  || bad "the run does not name the .env files that git does not ignore"
+printf '.env\n.env.local\n' > "$X/.gitignore"
+"$BOOTSTRAP" --tool agents --target "$X" > "$WORK/open-env2.out" 2>&1
+! grep -q 'git does not ignore' "$WORK/open-env2.out" && ok "control — once git ignores them, the run says nothing" \
+  || bad "the run names .env files that git ignores"
+
 echo "=== every skill the kit ships is one all four tools accept ==="
 # The Agent Skills format allows a name 64 characters and a description 1024.
 # GitHub Copilot refuses a longer description and loads nothing of the skill:

@@ -304,7 +304,9 @@ Appendix A.7 — the sequence:
    environment. The installer does install the workspace-graph hook
    (`.claude/hooks/workspace-graph.py`, two entries in `settings.json`), which
    needs nothing filled in: leave it registered, and say in the handoff that
-   the agent is now told what cites a file it edits.
+   the agent is now told what cites a file it edits. The same `settings.json`
+   keeps Claude Code from opening `.env` files. Say that too: whoever works
+   with a committed `.env.development` needs an exception for it.
 7. On Claude Code, the handoff says which rules are bound to which paths, and
    that what really loads must be checked **in a new session** — the
    `rule-load-check` skill where the kit is present. This session cannot do
@@ -365,7 +367,7 @@ table, the documentation wins.
 2. Working Principles — the five from A.3, one line each, linked to the rule file
 3. Commands — install, start, all tests, one test, type check or build, lint (each verified to run)
 4. Traps — one line each: where the code misleads, which command fails without a clear reason
-5. Non-Negotiable Rules table — one row per rule: the imperative, complete in its row, + link (git discipline, TDD stance, security defaults, docs-with-the-change, comments and annotations, versioning discipline first)
+5. Non-Negotiable Rules table — one row per rule: the imperative, complete in its row, + link (git discipline, TDD stance, secrets, steps to ask before, text from outside, docs-with-the-change, comments and annotations, versioning discipline first)
 6. Detailed Rules index — one line per rule file: the link, and the work it is for
 7. Debugging protocol — search the KB before investigating; write an entry after any non-obvious bug (A.4)
 ```
