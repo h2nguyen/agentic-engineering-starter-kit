@@ -87,9 +87,11 @@ instead: it works without the kit.
      names, and add it when they agree;
    - the project's own checks, in the `Makefile` the installer added. Replace
      the two lines under `test:` with the command that runs all its tests: until
-     then `make test` fails, and CI runs none of them. Give its linter, its
-     format check and its type check a target each, and name them on the `lint:`
-     line: the constitution calls `make lint` every check. Leave out one that
+     then `make test` fails, and CI runs none of them. With pytest, add
+     `--ignore=scripts/tests`, or the kit's own tests count as the project's.
+     Give its linter, its format check and its type check a target each, and
+     name them on the `lint:` line: the constitution calls `make lint` every
+     check. Leave out one that
      fails today, and tell the user. A CI run starts from a clean clone: add the
      step that installs what the project needs (`npm ci`, for instance) to
      `.github/workflows/lint.yml`, above `make lint`. Where another platform

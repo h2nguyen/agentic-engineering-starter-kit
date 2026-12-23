@@ -54,6 +54,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The constitution template has a row for the command that runs one test, rows for installing and starting the program and for the type check or build, and a section for the project's traps.
 - It names the skill that does the work where the rule stands: `registry-entry`, `registry-conflict-triage` and `semver`. Codex shows its model only the names of skills, and off Claude Code no tool loads the rule files.
 - `starter-kit/README.md` shows how to add the workspace-graph hook in Codex and in Copilot CLI by hand: one command and one file, both run in the two tools. The installer still registers the hook on Claude Code alone, and its closing note names the section. ADR-0034 records why.
+- The kit's README and the install instructions say how to leave the kit's own tests out of a `pytest` run at the root of a project: `pytest --ignore=scripts/tests`. Without it they count as the project's, and a project without a test of its own passes.
 - The kit's README says how to exclude the kit's Markdown and JSON files from Prettier, Biome and markdownlint, and why not to reformat them. The install instructions have the project's own format, lint and test commands run before the commit.
 - The guide names the commands with which Claude Code and GitHub Copilot say whether they can read a skill (§ 3.4), and the one mistake that only Copilot shows: a colon in a one-line description. The workspace audit runs these commands first. You get the audit's new step by upgrade step 2.
 - The guide says what a custom subagent loads at its start on Claude Code, and how a reviewer leaves it out (§ 3.5).
@@ -279,7 +280,6 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The commands that the installer and `kit-status.sh` print quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
 - The commands that `kit-status.sh` prints name the project they are about. Pasted in another folder, they stopped or spoke of that folder.
 - A command that repeats the run has every option of it, `--with-meta` and `--source-paths` included. It named the tool and the target only.
-- `pytest`, started at the root of a project, no longer runs the kit's own tests as if they were the project's. A project without a test of its own used to get "208 passed"; now it gets "no tests ran".
 - Ruff, Black, isort, Flake8, mypy and pyright leave the kit's Python files alone. With their default settings they used to fail in a project that had passed before the install.
 - The `rule-load-check` skill finds a test file for a pattern without a slash, such as `*.md`, for one with a leading slash, and for one with braces. It used to find none and reported the rule as impossible to test. You get this by upgrade step 2.
 - The skill no longer says that nothing else reports which rules are loaded. Claude Code does, through the hook event `InstructionsLoaded` and in `/context all`.

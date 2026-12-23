@@ -15,8 +15,6 @@ one, writes Agent-Feedback lines into commit messages or an export file, and
 reads the report the collector prints.
 """
 
-__test__ = False  # for pytest: these are not your project's tests
-
 import contextlib
 import io
 import json

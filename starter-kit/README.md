@@ -702,7 +702,10 @@ from the list `ignores` in `.markdownlint-cli2.jsonc`, a directory as
 files: format them like the rest of your project.
 
 The kit's Python files need nothing: they carry the lines that make Ruff,
-Black, isort, Flake8, mypy, pyright and pytest leave them out.
+Black, isort, Flake8, mypy and pyright leave them out. pytest is the exception:
+started at the root, it runs the kit's own tests too, and a project without a
+test of its own passes. `pytest --ignore=scripts/tests` leaves them out, and a
+coverage figure then counts your code alone.
 
 ## The constitution check
 

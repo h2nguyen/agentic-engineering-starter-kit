@@ -11,8 +11,6 @@ Stdlib unittest, so they run wherever the kit's Python does:
     ./scripts/python.sh -m unittest discover -s scripts/tests -p 'test_*.py'
 """
 
-__test__ = False  # for pytest: these are not your project's tests
-
 import contextlib
 import io
 import json

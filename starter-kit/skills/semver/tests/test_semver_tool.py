@@ -15,8 +15,6 @@ Run from the skill root:
     python -m unittest discover tests/
 """
 
-__test__ = False  # for pytest: these are not your project's tests
-
 import json
 import os
 import subprocess

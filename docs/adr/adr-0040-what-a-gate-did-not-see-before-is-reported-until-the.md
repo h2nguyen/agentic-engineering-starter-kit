@@ -28,6 +28,8 @@ We will let a gate that learns to see something it overlooked print it as a `NOT
 | `graph_tool.py check` | A dangling token on a further line of a `Related:` list |
 | `bootstrap.sh` | A target that is not the top of its git repository: a warning, and no stop |
 
+One thing outside the gates waits with them. `pytest`, started at the root of a project, runs the kit's own tests in `scripts/tests/`. Hiding them ends a project's run that has no test of its own with "no tests ran" and exit status 5, so until then the kit's README says how to leave them out.
+
 Two records have a step of their own for that release: ADR-0009 chains `make constitution`, and ADR-0027 adds `.agents/skills/` to what the link gate reads.
 
 ## Consequences

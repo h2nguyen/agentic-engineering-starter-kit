@@ -14,8 +14,6 @@ The acceptance test (test-graph-links.sh) proves the contract end to end
 through the gate script; these pin the parsing and resolution rules it rests on.
 """
 
-__test__ = False  # for pytest: these are not your project's tests
-
 import contextlib
 import io
 import json

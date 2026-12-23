@@ -1133,17 +1133,15 @@ found() { ( cd "$L" && bash -c "${lookup//<pattern>/$1}" 2>/dev/null ); }
   && ok "control — it finds a file for docs/*.md, and none where the pattern matches none" \
   || bad "control: 'docs/*.md' -> '$(found 'docs/*.md')', '/*.md' -> '$(found '/*.md')', 'docs/*.txt' -> '$(found 'docs/*.txt')'"
 
-echo "=== the project's linters and its test runner leave the kit's Python alone ==="
+echo "=== the project's linters leave the kit's Python alone ==="
 # A project that runs its tools over the whole repository had red CI on the day
-# of the install, and pytest counted the kit's 208 tests as the project's: a
-# project without a single test of its own passed. The tools are not installed
-# here, so this holds the lines they read: Ruff and Flake8 the first, isort the
-# second, Black and Ruff's formatter the third, mypy and pyright the fourth.
+# of the install. The tools are not installed here, so this holds the lines they
+# read: Ruff and Flake8 the first, isort the second, Black and Ruff's formatter
+# the third, mypy and pyright the fourth.
 opted_out() { # $1 = a Python file of the kit
   for marker in '# flake8: noqa' '# isort: skip_file' '# fmt: off' '# type: ignore'; do
     head -n 6 "$1" | grep -qxF "$marker" || return 1
   done
-  case "${1##*/}" in test_*) grep -q '^__test__ = False' "$1" || return 1 ;; esac
 }
 for tool in claude agents; do
   R="$WORK/python-$tool"; fresh_repo "$R"
@@ -1164,9 +1162,13 @@ while IFS= read -r f; do
 done < <(find "$R" -type f -not -path '*/.git/*')
 [ -z "$unmarked" ] && ok "every installed file with a shebang is executable" || bad "a shebang and no executable bit:$unmarked"
 [ -z "$blanks" ] && ok "no installed file has a blank at the end of a line" || bad "blanks at the end of a line:$blanks"
-f="$R/scripts/tests/test_graph_tool.py"; grep -v '^__test__' "$f" > "$WORK/test_seen.py"; grep -v '^# fmt: off$' "$f" > "$WORK/test_formatted.py"
-! opted_out "$WORK/test_seen.py" && ! opted_out "$WORK/test_formatted.py" \
+grep -v '^# fmt: off$' "$R/scripts/tests/test_graph_tool.py" > "$WORK/test_formatted.py"
+! opted_out "$WORK/test_formatted.py" \
   && ok "control: a file without one of the lines is reported" || bad "the check passes a file that lacks one of the lines"
+# pytest has such a line too, and it fails projects that passed: one without a test of its
+# own ("no tests ran"), and one that runs pytest --doctest-modules. See ADR-0040.
+hidden="$(grep -rl '^__test__' "$R" --include='*.py' | sed "s|^$R/||")"
+[ -z "$hidden" ] && ok "and the kit's own tests are not hidden from pytest" || bad "hidden from pytest: $(echo $hidden)"
 
 echo "=== the kit's own tools leave no bytecode behind in the repository ==="
 # The installer does not edit the project's .gitignore, so a __pycache__ the tools create shows
