@@ -356,7 +356,9 @@ with the kit's, whichever version you started from.
    the comparison is of the text under it, so a rule is not reported for a
    header you or the installer gave it, and taking the kit's text keeps it.
    (In the commands below, `docs/agent-rules/` takes the place of
-   `.claude/rules/` on the other tools.)
+   `.claude/rules/` on the other tools. Where both hold kit rules, the script
+   stops and asks for one: do this step once with `--rules-dir .claude/rules`
+   and once with `--rules-dir docs/agent-rules`.)
    - **`comments-and-annotations.md`: move your rows out, once — or keep
      merging it by hand.** Kits up to 3.0.1 had you fill a table and four
      pointers inside this rule, so it could never be copied. Your half now
@@ -426,6 +428,7 @@ with the kit's, whichever version you started from.
    diff -u changelog.d/README.md "$KIT"/starter-kit/changelog.d/README.md
    diff -u docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md "$KIT"/starter-kit/docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md
    diff -u Makefile "$KIT"/starter-kit/Makefile.template
+   diff -u .gitattributes "$KIT"/starter-kit/gitattributes.template
    diff -u .claude/hooks/session-start.sh "$KIT"/starter-kit/hooks/session-start.sh.template
    diff -u .claude/settings.json "$KIT"/starter-kit/settings.json.template
    diff -u .claude/workspace-changelog/README.md "$KIT"/starter-kit/workspace-changelog/README.md

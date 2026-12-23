@@ -268,7 +268,7 @@ EOF
 <!-- END GENERATED: changelog -->
 EOF
 
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "seed: registry scaffolding"
 }
 
@@ -290,7 +290,7 @@ add_on_branch() { # $1 = repo, $2 = branch, $3... = registry_tool args
   while IFS= read -r frag; do
     sed_i 's/^- <what an operator.*/- Recorded by the acceptance test./' "$frag"
   done < <(find "$repo/changelog.d" -maxdepth 1 -name '*.md' ! -name 'README*')
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "registry: entry from $branch"
 }
 
@@ -314,7 +314,7 @@ contract_kb() { # $1 = id_scheme
   fi
 
   # Regenerating after the merge must pick up both entries and stay clean.
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   local entries; entries="$(grep -c '^## ISSUE-' "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md" || echo 0)"
   if [ "$entries" -eq 2 ]; then
     ok "[$scheme] both entries survive the merge (no silent loss)"
@@ -369,12 +369,12 @@ contract_no_round_trip_after_merge() {
       --title "Zulu entry sorts last" --date 2026-08-29
   sed_i 's/^\*\*Symptom:\*\* .*/**Symptom:** Stale config is served for thirty seconds after a deploy./; s/^\*\*Fix:\*\* .*/**Fix:** Warm the cache after the config has loaded, not before./' \
       "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-08-29-zulu-entry-sorts-last.md"
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "a: real body"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "a: real body"
   add_on_branch "$repo" branch-b new --registry debugging-kb \
       --title "Alpha entry sorts first" --date 2026-08-29
   sed_i 's/^\*\*Symptom:\*\* .*/**Symptom:** A request hangs instead of failing fast on timeout./; s/^\*\*Fix:\*\* .*/**Fix:** Propagate the timeout error out of the retry loop./' \
       "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-08-29-alpha-entry-sorts-first.md"
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "b: real body"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "b: real body"
   add_on_branch "$repo" branch-c new --registry changelog --category added \
       --title "Zulu change" --date 2026-08-29
   cat > "$repo/changelog.d/2026-08-29-zulu-change.md" <<'EOF'
@@ -388,7 +388,7 @@ contract_no_round_trip_after_merge() {
 
 - The zulu leak.
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "c: two categories"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "c: two categories"
   add_on_branch "$repo" branch-d new --registry changelog --category added \
       --title "Alpha change" --date 2026-08-29
   cat > "$repo/changelog.d/2026-08-29-alpha-change.md" <<'EOF'
@@ -402,7 +402,7 @@ EOF
 
 - The alpha leak.
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "d: two categories"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "d: two categories"
 
   git -C "$repo" checkout -q branch-a
   for b in branch-b branch-c branch-d; do
@@ -454,7 +454,7 @@ contract_union_boundary_is_loud() {
 
 **Fix:** Identical boilerplate line two.
 EOF
-    ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null ); commit_all "$repo" "$b"
+    ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 ); commit_all "$repo" "$b"
   done
   git -C "$repo" checkout -q branch-a
   [ "$(merge_result "$repo" branch-b)" = "clean" ] || { bad "[union-boundary] unexpected conflict"; return; }
@@ -490,7 +490,7 @@ contract_changelog() {
     return
   fi
 
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   local bullets; bullets="$(grep -c '^- ' "$repo/CHANGELOG.md" || echo 0)"
   if [ "$bullets" -eq 2 ]; then
     ok "[changelog] both bullets survive the merge (no silent loss)"
@@ -520,7 +520,7 @@ contract_one_fragment_many_categories() {
 
 - Retry loop no longer swallows the timeout error.
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "changelog: one fragment, two categories"
 
   local added fixed files
@@ -561,7 +561,7 @@ contract_append_vs_release() {
     return
   fi
 
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   # The appended bullet must land in Unreleased, and the released section must
   # keep its own bullet. Losing either is the silent-loss failure mode.
   local unreleased released
@@ -585,7 +585,7 @@ contract_append_vs_release_populated() { # $1 = category the parallel branch add
   local category="$1" repo="$WORK/fragment-release-populated-$1"
   scaffold_fragment_repo "$repo" slug
   printf '# Base\n\n## Fixed\n\n- Base fix, already on main.\n' > "$repo/changelog.d/2026-08-20-base.md"
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   commit_all "$repo" "changelog: a pending bullet on main"
 
   add_on_branch "$repo" branch-append new --registry changelog --category "$category" \
@@ -629,7 +629,7 @@ contract_triage_keeps_released_sections() { # $1 = merge | rebase | into-main | 
   printf 'registry-generate:\n\t@"%s" scripts/registry_tool.py generate\n' "$PY" > "$repo/Makefile"
   commit_all "$repo" "no union merge for the changelog"
   bullet() { mkdir -p "$repo/changelog.d"; printf '# %s\n\n## Added\n\n- %s\n' "$1" "$1" > "$repo/changelog.d/2026-08-2$2.md"
-             ( cd "$repo" && make -s registry-generate >/dev/null ); commit_all "$repo" "$1"; }
+             ( cd "$repo" && make -s registry-generate >/dev/null 2>&1 ); commit_all "$repo" "$1"; }
   release() { ( cd "$repo" && "$PY" scripts/registry_tool.py release --registry changelog --version 1.0.0 --date 2026-08-28 >/dev/null )
               commit_all "$repo" "release 1.0.0"; }
   if [ "$how" = release-branch ]; then

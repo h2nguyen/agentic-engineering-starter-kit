@@ -186,7 +186,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - `.starter-kit-declined` holds for `.gitattributes` and `registries.json` as well. The installer appended its block to the one, and wrote the other, although they were listed.
 - A code block under a bullet in a changelog fragment reaches `CHANGELOG.md` as it was written. Its blank lines and every line that opened with `<!--` were left out, and a line that opened with `###` was refused with advice about headings. The blank line between two paragraphs of a bullet, and what a bullet says behind a comment on the same line, arrive too. `registry_tool.py adopt` keeps the blank lines as well. After upgrade step 2, run `make registry-generate` once before `make lint`; step 6 now says so.
 - The `semver` skill says where its commands run: its script's path is relative to the skill's directory, and from the project's root the commands failed. You get this by upgrade step 2.
-- Every installed file that starts with `#!` is executable, and none has a blank at the end of a line. Two of the usual pre-commit hooks stopped the commit of a fresh install.
+- In a fresh install every file that starts with `#!` is executable, and none has a blank at the end of a line. Two of the usual pre-commit hooks stopped the commit of one. In an existing install a file you copy over keeps its mode: `chmod +x scripts/tests/test_*.py`, if such a hook asks for it.
 - The `registry-conflict-triage` skill no longer drops a released section of the
   changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
   starting point. The generator rebuilds its own region only, so a rebase over a
@@ -284,7 +284,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   a display number in the generated index, and `merge=union` for AsciiDoc files.
 - Commands in the rules and in the `registry-entry` skill that could not be typed
   as written now start through `scripts/python.sh` or a make target.
-- The kit's scripts keep LF line endings in a checkout made with `core.autocrlf=true`, where bash started none of them (`env: 'bash\r': No such file or directory`). So does a check or a SessionStart hook made from the kit's templates. An existing install adds the five lines of the kit's `gitattributes.template` that end in `eol=lf` to its `.gitattributes`.
+- The kit's scripts keep LF line endings in a checkout made with `core.autocrlf=true`, where bash started none of them (`env: 'bash\r': No such file or directory`). So does a check or a SessionStart hook made from the kit's templates. An existing install adds the five lines of the kit's `gitattributes.template` that end in `eol=lf` to its `.gitattributes` (upgrade step 4).
 - `upgrade-rules.sh` started from such a checkout of the kit no longer lists every rule as different, also right after it replaced them.
 - `make kb-shape` no longer takes a `## ` or `**Related:**` line inside a code block for part of an entry, nor a heading of your own above or below the generated region, "How to use this file" for example. A malformed heading among the entries fails as before.
 - On the Bash of macOS (3.2) the check stopped with `toks[@]: unbound variable` at an entry whose `**Related:**` line was still empty.
