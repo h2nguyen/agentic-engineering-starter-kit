@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Supersedes the default in ADR-0039 ("The default stays as it was") and, for the changelog, what ADR-0002 made the default for everybody: a file assembled with every change.
+Accepted. Supersedes two sentences of ADR-0039: "The default stays as it was", and the one that asks whoever installs the kit. For the changelog it also supersedes what ADR-0002 made the default for everybody, a file assembled with every change.
 
 **Related:** ADR-0002, ADR-0008, ADR-0039, RULE:shared-registries, RULE:versioning-and-changelog, SCRIPT:registry_tool.py
 
@@ -32,6 +32,6 @@ A project without releases has two ways, and the install names both: a release n
 
 **Harder.** Between two releases a reader has to open `changelog.d/` to see what is new. A project that neither releases nor takes the line out has a `CHANGELOG.md` that never says anything.
 
-**Two kinds of install.** The rules, skills and references hold for both, and name the setting where it makes a difference. Existing installs, this repository's own changelog among them, keep what their `registries.json` says.
+**Two kinds of install.** The rules, skills, references and the two files in the project that explain the changelog hold for both, and name the setting where it makes a difference. Existing installs, this repository's own changelog among them, keep what their `registries.json` says.
 
 **Not covered.** The knowledge base is still assembled with every change, because it has no release. Two open pull requests with an entry there still conflict on GitHub.

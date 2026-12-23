@@ -289,6 +289,10 @@ git -C "$R" checkout -q -b feat-a
 git -C "$R" checkout -q main; git -C "$R" checkout -q -b feat-b
 ( cd "$R" && "$PY" scripts/registry_tool.py new --registry changelog --title "Feature B" --date 2026-09-04 >/dev/null 2>&1
   sed_i 's/^- <what an operator.*/- Feature B shipped./' changelog.d/2026-09-04-feature-b.md
+  # Both change the assembled knowledge base; the allocator would hand out 003 again.
+  "$PY" scripts/registry_tool.py new --registry debugging-kb --title "Feature B bug" >/dev/null 2>&1
+  mv docs/DEBUGGING-KNOWLEDGE-BASE.d/003-feature-b-bug.md docs/DEBUGGING-KNOWLEDGE-BASE.d/004-feature-b-bug.md
+  sed_i 's/<fill in>/Specific to feature B./g' docs/DEBUGGING-KNOWLEDGE-BASE.d/004-feature-b-bug.md
   make registry-generate >/dev/null 2>&1 ); git -C "$R" add -A; git -C "$R" commit -q -m "feat b"
 git -C "$R" checkout -q feat-a
 if git -C "$R" merge --no-edit -q feat-b >/dev/null 2>&1; then

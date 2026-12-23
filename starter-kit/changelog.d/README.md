@@ -3,7 +3,9 @@
 **One file per change, not one per bullet.** A pull request adds a single file
 here describing everything it changed, with one `## <category>` section per
 Keep a Changelog category it touches. The file waits here until
-[a release](#releasing) writes it into `../CHANGELOG.md`.
+[a release](#releasing) writes it into `../CHANGELOG.md`. Where `registries.json`
+does not say `"assemble": "at-release"` for the changelog, run
+`make registry-generate` too: `[Unreleased]` there then holds every entry at once.
 
 ```bash
 ./scripts/python.sh scripts/registry_tool.py new --registry changelog \
@@ -42,11 +44,11 @@ so every pull request adding an `### Added` bullet inserts at the same line.
 Two such pull requests do not *sometimes* conflict — they always do. Separate
 files are separate paths, and git merges those without being asked.
 
-The `CHANGELOG.md` assembled from them would be one shared file again, so no pull
-request touches it: `"assemble": "at-release"` in `registries.json`. Until the
-release, what is new stands here and not in `CHANGELOG.md`. A project that never
-releases can name its releases by date, or take the setting out:
-`docs/rule-reference/shared-registries.md` has both.
+The `CHANGELOG.md` assembled from them is one shared file again. With
+`"assemble": "at-release"` no pull request touches it, and until the release what is
+new stands here and not there. Without the setting, two open pull requests with an
+entry each conflict in it on GitHub. `docs/rule-reference/shared-registries.md`
+says what to do then, and what suits a project that never releases.
 
 `merge=union` on `CHANGELOG.md` looks like a cheaper fix and is not: it removes
 the conflict and keeps a worse failure. A bullet landing while a release is

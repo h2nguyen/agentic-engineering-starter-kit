@@ -115,7 +115,7 @@ have landed and both are cited, record the pair, with the reason, in
 ## PR Checklist
 
 - [ ] Every registry entry in this PR is a new file under a fragment directory,
-      committed with the artifact that `make registry-generate` rebuilt from it?
+      committed with whatever `make registry-generate` changed?
 - [ ] `make lint` passes locally — drift check, identifier gate, shape check?
 - [ ] No identifier renamed that was already on the default branch?
 - [ ] A new registry is declared in `registries.json`, with its fragment directory and

@@ -6,17 +6,18 @@
   says where the entries wait, and `registry_tool.py release` writes them into the
   new version. A pull request then carries its entry file and leaves
   `CHANGELOG.md` alone, so two of them cannot conflict in it (ADR-0039). Without
-  the setting nothing changes. You get it by upgrade step 2, and switch it on with
-  that line and `make registry-generate`.
+  the setting nothing changes. You get it by upgrade step 2, and switch it on by
+  adding it to the changelog's entry and running `make registry-generate`.
 
 ## Changed
 
-- A new install declares its changelog that way (ADR-0041). Between two releases,
-  what is new is then in `changelog.d/` and not in `CHANGELOG.md`. A project
-  without releases names them by date, or takes the line out of `registries.json`.
-  The text at the top of a new `CHANGELOG.md` and `changelog.d/README.md` say so.
-  Your project keeps assembling with every change: no upgrade step changes your
-  `registries.json`.
+- In a new install the release assembles the changelog: `registries.json` says
+  `"assemble": "at-release"` for it, and two open pull requests no longer conflict
+  in `CHANGELOG.md` on GitHub (ADR-0041). Between two releases, what is new is then
+  only in `changelog.d/`. A project without releases names them by date, or takes
+  the setting out. A new `CHANGELOG.md` and `changelog.d/README.md` describe both
+  ways. Your project keeps assembling with every change: no upgrade step adds the
+  setting.
 
 ## Fixed
 

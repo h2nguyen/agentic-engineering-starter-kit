@@ -41,7 +41,8 @@ released section fails the drift check, which names the line to delete.
 `release` refuses to run on a changelog with such damage.
 
 A project without version numbers passes the date as one, `--version 2026-08-29`,
-whenever the readers of `CHANGELOG.md` should see what is new.
+whenever the readers of `CHANGELOG.md` should see what is new. A second one on
+the same day is `2026-08-29.2`.
 
 ## Release checklist (generic shape — adapt to your pipeline)
 

@@ -454,7 +454,8 @@ with the kit's, whichever version you started from.
    writes them into `CHANGELOG.md`, and two open pull requests no longer conflict in
    it on GitHub. Yours goes on as before. To have the same, add that line to the
    changelog's entry in `registries.json` and take the newer
-   `changelog.d/README.md`, which describes it; step 6 does the rest.) Three more came from a kit template:
+   `changelog.d/README.md`, which describes it; step 6 does the rest. The pull
+   requests open at that time conflict there one last time.) Three more came from a kit template:
    the constitution, and the hand-written preamble above the generated region
    of `CHANGELOG.md` and of the knowledge base. A change to one of those is
    named in the kit's changelog.

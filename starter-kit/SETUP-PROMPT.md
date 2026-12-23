@@ -165,7 +165,8 @@ line is what holds before the rule arrives.
    For a brownfield repo with registries already in use, run
    `registry_tool.py adopt --registry <name>` on each existing artifact: it
    moves the current entries into fragments losslessly and installs the
-   generated region. It refuses to renumber: entries with numbers need the
+   generated region. Those of a changelog then wait in `changelog.d/` until a
+   release writes them into `CHANGELOG.md`. It refuses to renumber: entries with numbers need the
    numeric scheme, entries named by date the slug scheme. The installer has
    set the one that fits.
 
@@ -249,6 +250,9 @@ Appendix A.7 — the sequence:
       identifiers. Never renumber an existing record to fit a convention;
       change this file to fit the record.
    2. Run `registry_tool.py adopt --registry <name>` for each existing artifact.
+      The plan has to say what that does to a changelog: its unreleased entries
+      move to `changelog.d/`, and `CHANGELOG.md` gets them back at the next
+      release (`"assemble": "at-release"` in `registries.json`).
    3. Add the lines the installer printed for the existing Makefile.
    4. Confirm that `make lint` **runs** the gates (`make -n lint | grep
       check-registry`): a gate the lint target never reaches is green and
@@ -326,6 +330,10 @@ Appendix A.7 — the sequence:
    the agent is now told what cites a file it edits. The same `settings.json`
    keeps Claude Code from opening `.env` files. Say that too: whoever works
    with a committed `.env.development` needs an exception for it.
+   Say on every tool that changelog entries wait in `changelog.d/` until a
+   release writes them into `CHANGELOG.md`. Ask a project that cuts no releases:
+   a section by date now and then, or the `"assemble": "at-release"` line deleted
+   from `registries.json` and `make registry-generate` with every change?
 7. On Claude Code, the handoff says which rules are bound to which paths, and
    that what really loads must be checked **in a new session** — the
    `rule-load-check` skill where the kit is present. This session cannot do
@@ -588,8 +596,8 @@ never there.
   legacy pair unnoticed.
 - **Release promotion** consumes the fragment files. That is what makes a
   release safe while other branches are open: a branch that appended in
-  parallel still holds its own file, so its entry reappears in the new
-  unreleased section instead of merging into a section that has moved.
+  parallel still holds its own file, so its entry belongs to the next release
+  instead of merging into a section that has moved.
 - **Pull requests.** GitHub decides without `merge=union` whether one can be
   merged, so two with an entry each conflict in the assembled file. Assemble the
   changelog at the release only and let a pull request carry its fragment alone

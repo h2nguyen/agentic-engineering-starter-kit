@@ -69,7 +69,7 @@ alone, so no two of them change it. `[Unreleased]` says where the entries wait, 
 `registry_tool.py release` writes them into the new version's section. A project
 that is new to this layout starts with the setting. One that was set up before it
 existed adds the line to its changelog's entry and runs `make registry-generate`
-once.
+once; the pull requests open at that time conflict there one last time.
 
 The price: between two releases, `CHANGELOG.md` does not say what is new, and
 without a release nothing ever writes it down there. A project that has no releases

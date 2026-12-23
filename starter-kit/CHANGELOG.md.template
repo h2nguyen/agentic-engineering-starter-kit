@@ -12,7 +12,9 @@ All notable changes to this project are documented here, following
 ```
 
 The release writes the files that wait there into this one, as the section of
-the new version:
+the new version. Where `registries.json` does not say `"assemble": "at-release"`
+for this file, run `make registry-generate` with every change: it keeps the
+entries under `[Unreleased]` until then.
 
 ```bash
 ./scripts/python.sh scripts/registry_tool.py release --registry changelog --version 1.0.0

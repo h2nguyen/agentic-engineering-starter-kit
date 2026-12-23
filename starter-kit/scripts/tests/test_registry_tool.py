@@ -1625,12 +1625,6 @@ class TestInit(unittest.TestCase):
         cfg, out = self.init_output(*extra)
         return self.registry(cfg, "changelog").get("assemble"), out
 
-    def drift(self):
-        out = io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
-            code = rt.main(["generate", "--check"])
-        return code, out.getvalue()
-
     def test_the_release_assembles_the_changelog_of_a_new_project(self):
         setting, out = self.declared()
         self.assertEqual(setting, "at-release")
@@ -1655,7 +1649,8 @@ class TestInit(unittest.TestCase):
             rt.main(["generate", "--registry", "changelog"])
         setting, _ = self.declared("--force")
         self.assertIsNone(setting)
-        self.assertNotIn("CHANGELOG.md is out of date", self.drift()[1])
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(rt.main(["generate", "--check", "--registry", "changelog"]), 0)
 
     def test_and_one_that_waits_for_the_release_stays_that_too(self):
         self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n<!-- BEGIN GENERATED: changelog -->\n<!-- END GENERATED: changelog -->\n")
