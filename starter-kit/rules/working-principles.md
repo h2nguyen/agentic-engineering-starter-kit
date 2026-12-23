@@ -98,8 +98,9 @@ bigger.
   sit in the architecture. A change map makes scope visible and reviewable before any
   of it is real.
 - **Publish the plan where the work is tracked.** Put the checkpointed task list on the
-  ticket/PR — not only in chat — so progress is observable and survives the session.
-  With no tracker, or nobody's leave to write to it, chat is the place.
+  ticket/PR — not only in chat — and keep it true: what is done and the command that shows
+  it, what was decided and why, what comes next. A new session must be able to go on from
+  that text alone. With no tracker, or nobody's leave to write to it, chat is the place.
 - **Then implement** under the normal quality gates: principles 1–4 apply unchanged,
   including TDD from principle 4.
 
