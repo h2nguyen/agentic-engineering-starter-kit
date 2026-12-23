@@ -188,6 +188,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The commands the installer prints quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
 - `pytest`, started at the root of a project, no longer runs the kit's own tests as if they were the project's. A project without a test of its own used to get "208 passed"; now it gets "no tests ran".
 - Ruff, Black, isort, Flake8, mypy and pyright leave the kit's Python files alone. With their default settings they used to fail in a project that had passed before the install.
+- The `rule-load-check` skill finds a test file for a pattern without a slash, such as `*.md`, for one with a leading slash, and for one with braces. It used to find none and reported the rule as impossible to test. You get this by upgrade step 2.
+- The skill no longer says that nothing else reports which rules are loaded. Claude Code does, through the hook event `InstructionsLoaded` and in `/context all`.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
   registry although its entries carry no number. The checklist in

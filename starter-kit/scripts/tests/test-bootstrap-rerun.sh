@@ -45,6 +45,7 @@ fresh_repo() { # $1 = dir
   git -C "$1" config user.email t@example.invalid; git -C "$1" config user.name t
   git -C "$1" config commit.gpgsign false
 }
+flat() { tr '\n' ' ' < "$1" | tr -s ' '; }   # a text without its line breaks: they move with every edit
 
 echo "=== greenfield: a second bootstrap run is a no-op ==="
 R="$WORK/greenfield"; fresh_repo "$R"
@@ -133,8 +134,7 @@ guide="$(sed -n '/Installed by an agent/{n;s/^ *\(.*\):$/\1/p;}' "$WORK/run1.log
 # A workflow file is not a run. An install was "finished" with lint green and
 # every CI run aborted before its first step, on an unprotected default
 # branch. The installer cannot see a run; it can say that one has to be seen.
-grep -q 'gh run list --workflow lint.yml' "$WORK/run1.log" && grep -q 'required status check' "$WORK/run1.log" \
-  && grep -q 'pull request is open' "$WORK/run1.log" \
+flat "$WORK/run1.log" | grep 'pull request is open.* gh run list --workflow lint.yml .*required status check' >/dev/null \
   && ok "the next steps say to see a completed run of the lint workflow once the pull request is open, and to make lint a required status check" \
   || bad "a first install does not name the workflow's run on the pull request, or the required status check"
 ! grep -q 'gh run list' "$WORK/run2.log" \
@@ -144,7 +144,7 @@ grep -q "under 'test:'" "$WORK/run1.log" \
   || bad "the next steps never say that the installed Makefile runs none of the project's tests"
 # Green on the machine that installed it, red on the pull request: a CI run has
 # the repository and not what the project's tests need to start.
-tr '\n' ' ' < "$WORK/run1.log" | tr -s ' ' | grep 'installs what your project needs for its tests' >/dev/null \
+flat "$WORK/run1.log" | grep 'installs what your project needs for its tests' >/dev/null \
   && grep -B 6 'run: make lint' "$R/.github/workflows/lint.yml" | grep '#   - run: npm ci' >/dev/null \
   && ok "the next steps and the workflow say where the project's dependencies are installed in CI" \
   || bad "neither the next steps nor the workflow say that CI starts without the project's dependencies"
@@ -481,7 +481,7 @@ echo "=== the setup texts say which commands not to run ==="
 # Each of them asks for a command to be run before it is written down. Without
 # the exception that asks an agent to try the project's deploy or reset as well.
 names_exception() { # $1 = file — it names the kinds not to run, and how to write such a command down
-  tr '\n' ' ' < "$1" | tr -s ' ' | grep 'deploys, publishes, deletes data or changes a database.*not run, ask first' >/dev/null
+  flat "$1" | grep 'deploys, publishes, deletes data or changes a database.*not run, ask first' >/dev/null
 }
 for text in "$WORK/run1.log" "$KIT_DIR/SETUP-PROMPT.md" "$KIT_DIR/../INSTALLING.md"; do
   name="$(basename "$text")"; [ "$name" = run1.log ] && name="the installer's next steps"
@@ -788,7 +788,7 @@ readable=""; for f in .env .env.local .env.production services/api/.env services
 blocked=""; for f in .env.example .env.sample services/api/.env.template src/env.py; do ! denied "$S" "$f" || blocked="$blocked $f"; done
 [ -z "$blocked" ] && ok "control — example files and source files stay readable" || bad "claude: settings.json also denies reading:$blocked"
 for tool in agents cursor copilot; do
-  grep -q 'deny rules for .env files in settings.json' "$WORK/boot-$tool.out" \
+  flat "$WORK/boot-$tool.out" | grep 'deny rules for .env files in settings.json' >/dev/null \
     && ok "$tool: the run says that the .env rules are Claude Code's" || bad "$tool: the run does not say that the .env rules were left out"
 done
 
@@ -996,6 +996,19 @@ grep -q ':(glob)' "$WORK/claude/.claude/skills/rule-load-check/SKILL.md" \
   && grep -q 'exclude-standard' "$WORK/claude/.claude/skills/rule-load-check/SKILL.md" \
   && ok "the load check finds its test file with the tool's glob meaning, among untracked files too" \
   || bad "the skill lists candidate files with git's default pathspec, or only tracked ones"
+# The lookup, run as the skill prints it, on the forms Claude Code documents: a
+# name without a slash matches at any depth, a leading slash only at the top.
+L="$WORK/lookup"; fresh_repo "$L"; mkdir -p "$L/docs" "$L/packages/a"
+touch "$L/docs/x.md" "$L/packages/a/CHANGELOG.md" "$L/top.txt"
+lookup="$(awk '/^ *```bash/ {code = 1; text = ""; next} /^ *```/ {if (code && text ~ /:\(glob\)/) {printf "%s", text; exit} code = 0} code {text = text $0 "\n"}' \
+  "$WORK/claude/.claude/skills/rule-load-check/SKILL.md")"
+found() { ( cd "$L" && bash -c "${lookup//<pattern>/$1}" 2>/dev/null ); }
+[ "$(found '*.md')" = docs/x.md ] && [ "$(found 'CHANGELOG.md')" = packages/a/CHANGELOG.md ] && [ "$(found '/*.txt')" = top.txt ] \
+  && ok "its lookup finds a file for a name without a slash in a subdirectory, and for a pattern with a leading slash" \
+  || bad "the skill's lookup: '*.md' -> '$(found '*.md')', 'CHANGELOG.md' -> '$(found 'CHANGELOG.md')', '/*.txt' -> '$(found '/*.txt')'"
+[ "$(found 'docs/*.md')" = docs/x.md ] && [ -z "$(found '/*.md')" ] && [ -z "$(found 'docs/*.txt')" ] \
+  && ok "control — it finds a file for docs/*.md, and none where the pattern matches none" \
+  || bad "control: 'docs/*.md' -> '$(found 'docs/*.md')', '/*.md' -> '$(found '/*.md')', 'docs/*.txt' -> '$(found 'docs/*.txt')'"
 
 echo "=== the project's linters and its test runner leave the kit's Python alone ==="
 # A project that runs its tools over the whole repository had red CI on the day

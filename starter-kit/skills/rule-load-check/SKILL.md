@@ -18,10 +18,15 @@ when the session started or arrived later, and whether that is what its
 header says. Done means a table with one row per rule and every row backed by
 a quote that was compared with the file.
 
-Nothing else reports this. A `paths:` header Claude Code cannot parse is
-ignored without a message, and the rule then loads into every session. A
-pattern that matches no file is a rule that never arrives. Neither turns a
-gate red.
+No gate reports this. A `paths:` header Claude Code cannot parse is ignored
+without a message, and the rule then loads into every session. A pattern that
+matches no file is a rule that never arrives.
+
+Claude Code can show it. A hook on the event `InstructionsLoaded` is told
+every rule file as it loads, with the reason, and with the pattern for a rule
+that has `paths:`. In a new session the user can also type `/context all` and
+look under "Memory files". Where you have one of the two, trust it over your
+own quotes.
 
 The method is evidence, not recall: for each rule you say is in context you
 quote its last line, and only afterwards compare the quote with the file.
@@ -69,12 +74,16 @@ For each distinct `paths:` list:
 1. Find one existing file that a pattern matches, by listing, not reading:
 
    ```bash
-   git ls-files -co --exclude-standard ':(glob)<pattern>' | grep -v '^\.claude/rules/' | head -1
+   p='<pattern>'
+   case "$p" in /*) p="${p#/}" ;; */*) ;; *) p="**/$p" ;; esac
+   git ls-files -co --exclude-standard ":(glob)$p" | grep -v '^\.claude/rules/' | head -1
    ```
 
-   `:(glob)` gives the pattern the meaning it has in the header — `*` stays
-   inside one directory, `**` crosses them — and `-co` includes files that
-   are not committed yet, which on the day of an install is all of them.
+   The second line gives the pattern the meaning it has in the header: `*.md`
+   is any `.md` file in the project, `/*.md` only one at the top. Git does not
+   know braces, so write them out: for `src/*.{ts,tsx}` run it with `src/*.ts`
+   and with `src/*.tsx`. `-co` includes files that are not committed yet, which
+   on the day of an install is all of them.
    Never pick a file under `.claude/rules/`: reading a rule file puts that
    rule in context and spoils its row.
 2. Read that one file with the Read tool.
