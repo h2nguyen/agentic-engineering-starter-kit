@@ -700,6 +700,12 @@ for tool in claude agents cursor copilot; do
   stale="$(grep -rl 'Copy to' "$R" --exclude-dir=.git --exclude-dir=agent-templates 2>/dev/null | sed "s|^$R/||" | tr '\n' ' ')"
   [ -z "$stale" ] && ok "$tool: no installed file tells its reader to copy it to where it already is" \
     || bad "$tool: installed and still saying 'Copy to': $stale"
+  # An agent runs the commands its constitution names. The template once named a
+  # target that no install had.
+  targets="$(grep -oE '(^|`)make [a-z][a-z-]*' "$c" | sed 's/.*make //' | sort -u)"; absent=""
+  for t in $targets; do ( cd "$R" && make -n "$t" ) >/dev/null 2>&1 || absent="$absent $t"; done
+  [ -n "$targets" ] && [ -z "$absent" ] \
+    && ok "$tool: every make target the constitution names is there" || bad "$tool: the constitution names make targets an install does not have:$absent"
   # Installed is not onboarded. The link gate above is green on a constitution
   # that still has every template placeholder — which is how one was committed
   # that way. The constitution check is what reads it: every such line, in
