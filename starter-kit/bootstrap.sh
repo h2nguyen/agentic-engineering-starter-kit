@@ -946,6 +946,11 @@ if [ "$RERUN" -eq 0 ] && [ -n "$UNFINISHED" ]; then
   _more=$(( $(printf '%s\n' "$UNFINISHED" | wc -l) - 10 ))
   if [ "$_more" -gt 0 ]; then echo "      and $_more more"; fi
 fi
+if ! command -v make >/dev/null 2>&1; then
+  echo ""
+  echo "WARNING: there is no 'make' on this machine, and the steps below run through it. Install"
+  echo "  it first. Git Bash on Windows comes without it."
+fi
 echo ""
 echo "Next steps:"
 # Numbered as they apply here, in an order that works from top to bottom: a

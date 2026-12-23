@@ -542,6 +542,9 @@ for tool in claude agents cursor copilot; do
   if [ "$tool" = copilot ]; then rule_href="../$rule_href"; fi
   grep -qF "($rule_href/project-annotations.md)" "$c" && [ -f "$(dirname "$c")/$rule_href/project-annotations.md" ] \
     && ok "$tool: the constitution's rule index links it, at this layout's path" || bad "$tool: the constitution does not link ${rules_dir#"$R"/}/project-annotations.md"
+  # Off Claude Code nothing loads a rule file: the agent has to open it.
+  sed -n '/^## Detailed Rules/,/^## /p' "$c" | grep 'Open a file before you do the work named beside it' >/dev/null \
+    && ok "$tool: the constitution says when to open a rule file" || bad "$tool: nothing in the constitution tells an agent to open a rule file"
   # The documentation rule prescribed docs/adr/ and `--registry adr` whether
   # or not the repository keeps decision records there. A project that
   # records decisions elsewhere had to overrule it in its constitution.
@@ -1713,6 +1716,18 @@ out="$(PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev
 PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 0 ] && ok "control — a re-run that has no registries.json to write is not stopped" \
   || bad "control: a re-run on a finished install was stopped (exit $rc)"
+
+echo "=== no make on the machine ==="
+# Every step the installer prints runs through make, and Git Bash on Windows
+# comes without it. The first of them ended in "command not found".
+X="$WORK/no-make"; fresh_repo "$X"; mkdir "$WORK/path-without-make"
+( IFS=:; for d in $PATH; do ln -s "$d"/* "$WORK/path-without-make/" 2>/dev/null; done ); rm -f "$WORK"/path-without-make/{make,gmake}
+PATH="$WORK/path-without-make" "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/no-make.log" 2>&1; rc=$?
+[ "$rc" -eq 0 ] && grep -q "^WARNING: there is no 'make'" "$WORK/no-make.log" \
+  && ok "without make the installer finishes and says that the steps need it" \
+  || bad "without make: exit $rc, and the installer does not say that every step it prints needs it"
+! grep -q "there is no 'make'" "$WORK/run1.log" \
+  && ok "control — a machine that has make is told nothing" || bad "control: a machine that has make is told it has none"
 
 echo "=== a target that is not the top of its git repository ==="
 # The gates look for registries.json at the top of the repository and skip
