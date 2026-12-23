@@ -424,10 +424,15 @@ print(json.dumps({"session_id": "s17", "cwd": root, "hook_event_name": "PostTool
 context="$(field "$OUT" hookSpecificOutput.additionalContext)"
 lines="$(printf '%s\n' "$context" | wc -l | tr -d ' ')"
 case "$context" in
-  *n1.md:3*"more line(s)"*) [ "$lines" -lt 50 ] && ok "one patch to thirty files: the notes are cut as a whole" \
+  *n1.md:3*"more file(s) of this patch"*) [ "$lines" -lt 50 ] && ok "one patch to thirty files: it says some notes, and that there are more files" \
                               || bad "one patch to thirty files: the notes have $lines lines" ;;
-  *) bad "one patch to thirty files: $lines lines, and no word that they were cut: ${context:0:300}" ;;
+  *) bad "one patch to thirty files: $lines lines, and no word that some are left out: ${context:0:300}" ;;
 esac
+post_edit s17 "$R/docs/many/n30.md"
+[[ "$OUT" == *n30.md:3* ]] && ok "a file the patch left out is news at its next edit" \
+  || bad "a note that was never shown counts as said: ${OUT:-nothing}"
+post_edit s17 "$R/docs/many/n1.md"
+[ -z "$OUT" ] && ok "control — one it showed is not" || bad "a note the patch showed is said again: $OUT"
 rm -rf "$R/docs/many"
 
 echo "=== a hook that cannot do its job is silent, and exits 0 ==="

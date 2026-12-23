@@ -592,6 +592,8 @@ class TestChangelog(RegistryTestCase):
             with self.subTest(heading=heading):
                 self.write("CHANGELOG.md", whole.replace("## [1.0.0] — 2026-08-28", heading))
                 self.refuses_to_release("1.0.0", f"'{heading}' is released already")
+        self.write("CHANGELOG.md", whole.replace("## [1.0.0]", "## Since 1.1.0\n\nNotes.\n\n## [1.0.0]"))
+        self.refuses_to_release("1.1.0", "If that heading is no release, reword it.")
         self.write("CHANGELOG.md", whole)
         self.refuses_to_release(" ", "--version is empty")
         # Control: the heading that says which version comes next.
@@ -1212,6 +1214,26 @@ class TestAssembledAtTheRelease(RegistryTestCase):
         self.assertIn(self.LINE, self.read("CHANGELOG.md"))
         self.assertIn("## [0.9.0]\n\n- First.", self.read("CHANGELOG.md"))
         self.assertEqual(self.say("generate", "--check")[0], 0)
+
+    def test_adopting_refuses_at_once_what_the_release_could_not_read(self):
+        before = "# Changelog\n\n## [Unreleased]\n\n- Export:\n\n  ### Fixed\n\n## [0.9.0]\n\n- First.\n"
+        self.write("CHANGELOG.md", before)
+        code, said = self.say("adopt", "--registry", "changelog")
+        self.assertEqual(code, 1, said)
+        self.assertIn("Nothing was changed.", said)
+        self.assertEqual(self.read("CHANGELOG.md"), before)
+        self.assertEqual(os.listdir("changelog.d"), ["2026-08-29-export.md"])
+
+    def test_switched_off_again_the_tools_own_line_is_nobodys_entry(self):
+        self.say("generate")
+        self.declare("changelog", "always")
+        code, said = self.say("generate", "--check")
+        self.assertEqual(code, 1)
+        self.assertNotIn("BEFORE YOU REGENERATE", said)
+        code, said = self.say("release", "--registry", "changelog", "--version", "1.0.0")
+        self.assertEqual(code, 0, said)
+        self.assertIn("- Export keeps the last row.", self.read("CHANGELOG.md").split("## [1.0.0]")[1])
+        self.assertNotIn(self.LINE, self.read("CHANGELOG.md"))
 
     def test_the_list_says_so(self):
         self.assertIn("CHANGELOG.md  (assembled at the release)", self.say("list")[1])
@@ -1876,6 +1898,31 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertIn(hidden, below)
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
         self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.1.0"), 0)
+
+    def test_headings_kept_in_a_comment_are_no_empty_headings_of_a_release(self):
+        # They stay below the region, so a release puts its section above them.
+        # The gate then named each one, and blamed a merge.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n<!--\n### Added\n### Fixed\n-->\n\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        for version in ("1.1.0", "1.2.0"):
+            self.write("changelog.d/2026-09-04-more.md", f"# More\n\n## Fixed\n\n- Ships in {version}.\n")
+            self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", version), 0)
+            self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_only_what_has_the_lists_indentation_loses_it(self):
+        # The code lost its structure, and the paragraph its bullet.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n  - New shape:\n\n```yaml\nserver:\n  port: 1\n```\n"
+                                   "- Export:\n\n  one row per account.\n\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn("- New shape:\n\n  ```yaml\n  server:\n    port: 1\n  ```\n- Export:\n\n  one row per account.\n",
+                      self.read("CHANGELOG.md"))
+
+    def test_a_table_row_that_begins_with_a_number_is_no_version(self):
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- Supported:\n\n| Version | Python |\n|---|---|\n| 1.2 | 3.9 |\n\n"
+                                   "## [1.0.0]\n\n- Initial.\n")
+        status, out = self.adopt()
+        self.assertEqual(status, 0, out)
+        self.assertIn("<!-- | 1.2 | 3.9 | -->", self.read("changelog.d/2026-09-03-migrated-from-changelog.md"))
 
     def test_a_section_that_holds_only_a_comment_or_a_rule_is_empty(self):
         for rest in ("<!-- add your bullet here -->", "---", "* * *"):

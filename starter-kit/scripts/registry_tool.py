@@ -66,7 +66,7 @@ DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Sec
 # and "### 1.2.1" some release tools write.
 VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
 # The same with other marks: "**1.2.0**", "#### 1.2.0", "Version 1.2.0" underlined.
-VERSION_LINE = re.compile(r"\W*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
+VERSION_LINE = re.compile(r"[^\w|>]*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
 # One that a code block does not turn into a comment of the code.
 VERSION_NUMBER = re.compile(r"#{1,3}\s+\[?v?\d+\.\d")
 RULE_LINE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
@@ -649,10 +649,9 @@ def markers(reg: Registry) -> tuple[str, str]:
 def render(reg: Registry) -> str:
     """Assemble the fragments into the body of the managed region."""
     paths = sorted(fragment_paths(reg), key=lambda p: sort_key(reg, p))
-    if reg.assemble == "at-release":
-        return waiting_line(reg)
     if reg.kind == "changelog":
-        return _render_changelog(reg, paths)
+        entries = _render_changelog(reg, paths)  # also where they wait: it names what it cannot read
+        return waiting_line(reg) if reg.assemble == "at-release" else entries
     blocks = []
     for path in paths:
         title, body = read_fragment(reg, path)
@@ -857,12 +856,12 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
                 )
 
         for i in range(release + 1, stop):
-            if lines[i].startswith("### "):
+            if lines[i].startswith("### ") and i not in hidden:
                 empty_heading()
                 heading_at, heading_bullets = i, 0
             elif lines[i].startswith("- "):
                 heading_bullets += 1
-                fragment = live.get(lines[i][2:].strip())
+                fragment = live.get(lines[i][2:].strip()) if i not in hidden else None
                 if fragment:
                     last = i
                     for j in range(i + 1, stop):
@@ -925,9 +924,9 @@ def lines_no_fragment_holds(reg: Registry, current: str, updated: str) -> list[s
     sections = [i for i in range(end, len(after)) if after[i].startswith("## ")]
     kept = {bare(line) for line in after[:sections[1] if len(sections) > 1 else len(after)]}
     kept |= {f"### {category}" for category in reg.categories}
-    if reg.assemble == "at-release":  # the region holds this line, the files hold the entries
-        entries = _render_changelog(reg, fragment_paths(reg))
-        kept |= {bare(line) for line in split_lines(f"{waiting_line(reg)}\n{entries}")}
+    kept.add(waiting_line(reg))  # the tool's own, also after the setting is gone
+    if reg.assemble == "at-release":  # the files hold the entries
+        kept |= {bare(line) for line in split_lines(_render_changelog(reg, fragment_paths(reg)))}
 
     held_by_none, inside = [], False
     for number, line in enumerate(split_lines(current), start=1):
@@ -1360,7 +1359,7 @@ def cmd_release(args) -> int:
         if number - 1 not in hidden and released.match(line):
             raise RegistryError(
                 f"{reg.rel(reg.output_path)}:{number} — '{line.strip()}' is released already. "
-                f"A release is not edited: pass the next version."
+                f"A release is not edited: pass the next version. If that heading is no release, reword it."
             )
     damage = changelog_layout_problems(reg, current)
     if damage:
@@ -1737,7 +1736,9 @@ def cmd_adopt(args) -> int:
         while at < stop:
             line, (last, kind) = lines[at], blocks.get(at, (at, ""))
             block, number, at = lines[at:last + 1], at + 1, last + 1
-            if in_bullet and margin:
+            if line[:2] in ("- ", "* ", "+ "):
+                margin = ""
+            elif in_bullet and margin and line.startswith(margin):
                 block = [l[len(margin):] if l.startswith(margin) else l for l in block]
                 line = block[0]
             elif not in_bullet and re.match(r"\s+[-*+] ", line):

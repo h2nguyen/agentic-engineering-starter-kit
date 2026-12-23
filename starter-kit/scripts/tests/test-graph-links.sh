@@ -384,6 +384,25 @@ contract_shape_gate_reads_entries() {
     || ok "control: an entry below a code block that is never closed is still checked"
 }
 
+# A knowledge base often shows its own format above the entries. `adopt` leaves
+# such a sample where it is, and this gate then asked for the sample's fields.
+contract_shape_gate_leaves_samples_alone() {
+  local repo="$WORK/sample" kb out
+  scaffold "$repo" .claude/rules
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  kb="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  # shellcheck disable=SC2016
+  { printf '# Debugging Knowledge Base\n\nWrite an entry like this:\n\n```markdown\n## ISSUE-000: Title\n\n**Symptom:** What you saw.\n```\n\n'
+    printf '<!--\n## ISSUE-001: Another\n\n**Related:** the rule it led to\n-->\n'
+    sed 1d "$kb"; } > "$repo/kb.new"; mv "$repo/kb.new" "$kb"
+  out="$(shape_gate "$repo")" && [[ "$out" != *NOTE:* ]] \
+    && ok "a sample entry above the region, in a code block or a comment, is no entry" \
+    || { bad "a sample entry above the region is checked like an entry"; show "$out"; }
+  printf '\n## ISSUE-2026-11-20-by-hand: Typed below the region\n\n**Symptom:** only this field.\n' >> "$kb"
+  out="$(shape_gate "$repo")" && { bad "an entry typed outside the region passed without its fields"; show "$out"; } \
+    || ok "control: an entry typed outside the region still needs its fields"
+}
+
 # The other gates read a file with a byte-order mark, and name a slip in it.
 # This one ended with a bare "Error 1" in both cases.
 contract_shape_gate_reads_registries_json() {
@@ -457,6 +476,7 @@ fi
 echo ""
 echo "=== contract: the shape gate reads entries ==="
 contract_shape_gate_reads_entries
+contract_shape_gate_leaves_samples_alone
 contract_shape_gate_reads_registries_json
 contract_shape_gate_knows_recorded_pairs
 

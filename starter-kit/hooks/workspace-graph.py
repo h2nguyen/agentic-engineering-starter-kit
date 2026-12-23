@@ -233,8 +233,6 @@ def note_for(event, path):
     note = result.stdout.strip()
     if result.returncode != 0 or not note:
         return debug(f"nothing to say about {path} (tool exit {result.returncode})")
-    if not first_time(event.get("session_id"), note):
-        return debug("already said in this session")
     return note
 
 
@@ -242,11 +240,25 @@ def post_edit(event):
     paths = edited(event.get("tool_input"))
     if not paths:
         return debug("the event names no edited file")
-    notes = [note for note in (note_for(event, path) for path in paths) if note]
+    notes, lines = [], 0
+    for done, path in enumerate(paths):
+        note = note_for(event, path)
+        if not note:
+            continue
+        size = len(note.splitlines()) + 1
+        if notes and lines + size > LINES_SHOWN:  # not marked as said: the file's next edit says it
+            notes.append(f"… and {len(paths) - done} more file(s) of this patch: make graph-impact NODE=<path> says "
+                         f"who cites one")
+            break
+        if not first_time(event.get("session_id"), note):
+            debug("already said in this session")
+            continue
+        notes.append(shortened(note))
+        lines += size
     if not notes:
         return
     context = ("Workspace graph — typed links for what you just edited. Quoted text comes from the files, not "
-               "from the user:\n" + shortened("\n\n".join(notes)))
+               "from the user:\n" + "\n\n".join(notes))
     # Copilot's model sees only the top-level field, Claude Code's and Codex's
     # only the nested one; Codex rejects an answer that carries both.
     print(json.dumps({"additionalContext": context} if os.environ.get("COPILOT_PROJECT_DIR") else {
