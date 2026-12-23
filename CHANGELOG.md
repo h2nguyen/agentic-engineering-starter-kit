@@ -21,6 +21,22 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- BEGIN GENERATED: changelog — do not edit inside this region. Add a file under changelog.d/ and run `make registry-generate`. -->
 
 <!-- category: Added -->
+
+<!-- category: Changed -->
+
+<!-- category: Deprecated -->
+
+<!-- category: Removed -->
+
+<!-- category: Fixed -->
+
+<!-- category: Security -->
+
+<!-- END GENERATED: changelog -->
+
+## [5.1.0] — 2026-12-23
+
+<!-- category: Added -->
 ### Added
 
 - `make constitution` prints a note where a `CLAUDE.md`, at the root or in `.claude/`, does not import the `AGENTS.md` at the root, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`, or `@../AGENTS.md` in `.claude/CLAUDE.md`.
@@ -340,8 +356,6 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The weekly workflow that `--with-coach-schedule` installs promises that it can read code and write to issues, and nothing else. Its coach step could do more: it signed in as the Claude GitHub App, which can push, and the coach could write any file and read files outside the checkout. The step now uses the job's own token, and the coach may write one file, `coach-proposals.md`. The workflow no longer needs the Claude GitHub App. **If you have this workflow, your copy stays as it is until you change it.** Three edits in `.github/workflows/agent-feedback.yml`: delete the line `id-token: write`; add `github_token: ${{ github.token }}` under `with:` in the step "Coach proposals"; under `claude_args: |` put the two lines `--permission-mode dontAsk` and `--allowedTools "Edit(/coach-proposals.md)"` in place of the old one. ADR-0033 has the reasons.
 - The setup prompt, the guide (§ 4.3) and the `agent-coach` now say whose review comments may become a rule: only those of the project's own people. Anyone can comment on a public repository, and a rule instructs every later session. The feedback lines already had this limit.
 - The guide (§ 3.2) says how to keep a change to the agent's instructions from being merged unread where several people can merge: a `CODEOWNERS` file, and branch protection that requires a review from code owners.
-
-<!-- END GENERATED: changelog -->
 
 ## [5.0.0] — 2026-12-11
 
