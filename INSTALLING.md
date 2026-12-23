@@ -55,6 +55,12 @@ instead: it works without the kit.
    git -C /path/to/project status --short
    git -C /path/to/project checkout -b chore/agentic-workspace
    ```
+   A new project without any commit has no default branch yet. Make it before
+   the second command: otherwise the work branch takes its place, and a pull
+   request has nothing to go into.
+   ```bash
+   git -C /path/to/project commit --allow-empty -m "chore: start the project"
+   ```
 5. **Run the installer from this repository.** It never overwrites a file.
    ```bash
    ./starter-kit/bootstrap.sh --target /path/to/project --tool <tool>

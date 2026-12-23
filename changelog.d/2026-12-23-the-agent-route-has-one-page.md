@@ -7,4 +7,5 @@
 
 ## Fixed
 
+- In a project without any commit, `INSTALLING.md` has the agent make the default branch first. The work branch took its place, and the pull request had nothing to go into.
 - The setup prompt's Harmonize track no longer runs the registry tool before the step in which the installer brings it. What changes files that exist now stands after the approval.

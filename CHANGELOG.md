@@ -102,6 +102,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - Where the project already had a changelog or a knowledge base, the installer also prints a search for the lines that tell people to write into that file. After `adopt` each entry is a new file, and an instruction such as "update CHANGELOG.md" sends the next session the wrong way.
 - Asked for a tool, or given a name it does not know, the installer lists the four names with what each stands for: `agents` is OpenAI Codex and every other tool that reads `AGENTS.md`. The README and `INSTALLING.md` say so too.
 - The README begins with what the kit is and for whom, the one request that starts it, what lands in the project, how long it takes and how to go back. The commands for the script now name `--source-paths`: without it, Claude Code loads two more rules into every session.
+- The README says that npm packs the kit's files with yours where `package.json` has no `files` list.
 - The rules that a session always loads are a third shorter. A default install
   on Claude Code loads 547 lines before the first question where it loaded 770
   (with `--source-paths`: 360 where it was 421). `comments-and-annotations`,
@@ -196,7 +197,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - A project can go without a knowledge base: list its two paths in `.starter-kit-declined` and delete its registry from `registries.json`, as `make lint` now tells you. Up to 5.0.0 the shape gate failed there, and with the gate taken off the lint line the coverage gate did. You get this by upgrade step 2.
 - A code block under a bullet in a changelog fragment reaches `CHANGELOG.md` as it was written. Its blank lines and every line that opened with `<!--` were left out, and a line that opened with `###` was refused with advice about headings. The blank line between two paragraphs of a bullet, and what a bullet says behind a comment on the same line, arrive too. `registry_tool.py adopt` keeps the blank lines as well. After upgrade step 2, run `make registry-generate` once before `make lint`; step 6 now says so.
 - The `semver` skill says where its commands run: its script's path is relative to the skill's directory, and from the project's root the commands failed. You get this by upgrade step 2.
-- In a fresh install every file that starts with `#!` is executable, and none has a blank at the end of a line. Two of the usual pre-commit hooks stopped the commit of one. In an existing install a file you copy over keeps its mode: `chmod +x scripts/tests/test_*.py`, if such a hook asks for it.
+- In a fresh install every file that starts with `#!` is executable, and none has a blank at the end of a line. Two of the usual pre-commit hooks stopped the commit of one. In an existing install a file you copy over keeps its mode: where such a hook stops you, `chmod +x` each file it names (`scripts/tests/test_*.py` and, on Claude Code, `.claude/skills/semver/scripts/semver_tool.py`).
 - The `registry-conflict-triage` skill no longer drops a released section of the
   changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
   starting point. The generator rebuilds its own region only, so a rebase over a
@@ -243,6 +244,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The kit's README said that Claude Code asks you before it edits a file under `.claude/`. That holds in its manual mode. In auto mode a second model decides.
 - The installation instructions, the setup prompt and the installer's next steps ask an agent to run each command before it writes it down. They now name the exception: a command that deploys, publishes, deletes data or changes a database is read, not run, and written down with `not run, ask first` beside it.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
+- In a project without any commit, `INSTALLING.md` has the agent make the default branch first. The work branch took its place, and the pull request had nothing to go into.
 - The setup prompt's Harmonize track no longer runs the registry tool before the step in which the installer brings it. What changes files that exist now stands after the approval.
 - The skill catalog, the guide, the setup prompt and the README no longer tell you to enable or copy skills for architecture review, architecture documentation, ticket execution and releases. The kit never had them. They are now listed as candidates to write or port, each with the time when it is due.
 - The `agent-coach` ends its run with its proposals, and the main conversation asks for the approval. Its instructions told it to ask you with `AskUserQuestion`, a tool Claude Code gives to no subagent. You get this by upgrade step 2.

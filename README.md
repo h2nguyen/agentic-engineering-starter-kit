@@ -45,17 +45,21 @@ to two hours for that. [Other ways to start](#other-ways-to-start) are below.
 
 That is about 60 files of text, Bash and Python; more than half of the lines are
 the checks and their tests. Nothing of it runs in your product, and it adds no
-package.
+package. Do you publish an npm package yourself? Without a `files` list in its
+`package.json`, npm packs these files too: list there what you publish.
 
 **Going back.** The installer never overwrites a file. The only file of yours it
 changes is an existing `.gitattributes`, to which it adds a few lines. All of it
 is one commit on a branch: do not merge the branch, or revert the commit later.
 The revert stops at each file that has changed since, `CHANGELOG.md` after the
-first entry: delete it or keep it. To go without a single file, delete it and
-list its path in `.starter-kit-declined`; a later run of the installer then
-leaves it out. Other files name a rule or a check: `make lint` and
-`make constitution` then show the
-[lines to change](starter-kit/README.md#declining-what-the-kit-installs).
+first entry: delete it or keep it. A changelog you had before the kit is merged
+without a stop: keep it, and look through it. After a release the kit's
+`<!-- … -->` lines are still in it, and an entry can stand twice.
+
+**Leaving a part out.** To go without a single file, delete it and list its path
+in `.starter-kit-declined`; a later run of the installer then leaves it out.
+Other files name a rule or a check: `make lint` and `make constitution` then
+show the [lines to change](starter-kit/README.md#declining-what-the-kit-installs).
 
 ## Requirements
 
