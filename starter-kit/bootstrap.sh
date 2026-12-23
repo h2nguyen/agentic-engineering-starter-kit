@@ -1231,6 +1231,18 @@ if [ "$KIT_DIRTY" -eq 1 ] && [ -z "$RECORD_NOTE" ] && [ "$RERUN" -eq 0 ]; then
   echo "  Note: the kit checkout has uncommitted changes under starter-kit/. $VERSION_RECORD names"
   echo "  its commit; 'make kit-status' will list the files that differ from that commit."
 fi
+# Two layouts in one project are two sets of the same instructions. Said, not
+# stopped: the run may be meant. agents and cursor write the same files.
+RECORDED_TOOL="$(sed -n 's/^tool: *//p' "$TARGET/$VERSION_RECORD" 2>/dev/null || true)"
+case "$RECORDED_TOOL:$TOOL" in
+  :*|"$TOOL:$TOOL"|agents:cursor|cursor:agents) ;;
+  *)
+    if [ ${#INSTALLED[@]} -gt 0 ]; then
+      echo "  Note: this kit was installed for $RECORDED_TOOL ($VERSION_RECORD), and this run added the files"
+      echo "  for $TOOL beside them. Nothing keeps the two sets the same. One set can serve both tools:"
+      echo "  'Using two tools' in $KIT_DIR/README.md. To undo this run, delete what 'Installed' lists."
+    fi ;;
+esac
 if [ "$TOOL" = claude ] && [ -n "$BOUND" ]; then
   echo "  Load classes: a rule with a 'paths:' header loads when Claude Code reads a matching file"
   echo "  or changes it with its Edit or Write tool, not when the shell changes it; every other"

@@ -33,6 +33,9 @@ instead: it works without the kit.
    user did not say, ask. Do not guess: run from an agent, the installer has
    nobody to ask either, and it stops before writing until `--tool` names one.
    The tool you are running in is not the answer: a team may use another.
+   If the team uses two, still install for one:
+   [Using two tools](starter-kit/README.md#using-two-tools) says which, and
+   what to add.
 3. **Look before you install.** If the target already has agent instructions,
    rules or skills of its own, do not run the installer on your own judgement:
    follow the Harmonize track in

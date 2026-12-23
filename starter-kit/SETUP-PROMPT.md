@@ -52,7 +52,9 @@ memory — all encoded as files under version control.
 1. **Agentic tool.** Probe for: `.claude/` or `CLAUDE.md` → Claude Code;
    `.cursor/` or `.cursorrules` → Cursor; `.github/copilot-instructions.md` →
    GitHub Copilot; `AGENTS.md` → an AGENTS.md-convention tool. Several hits →
-   ask which is primary. No hits → ask which tool the team will use.
+   ask which is primary. No hits → ask which tool the team will use. A team
+   that works with two installs the kit for one of them: "Using two tools" in
+   the kit's `starter-kit/README.md`.
 2. **Materials.** Search the repo for `AGENTIC-ENGINEERING-GUIDE.md` and a
    `starter-kit/` directory (`bootstrap.sh`, `constitution.md.template`, the
    default rule files under `rules/`, `skills/common-catalog.md`,

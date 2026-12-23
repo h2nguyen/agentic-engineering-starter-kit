@@ -81,7 +81,8 @@ the project's root still works.
 `.cursor`/`.cursorrules`, `.github/copilot-instructions.md`, `AGENTS.md`). When it finds none,
 or the files of more than one, it asks which — and where there is no terminal
 to ask at (an agent, CI) it stops before writing anything and says to pass
-`--tool`. It never picks one of several for you. A re-run uses the tool that the first install recorded in
+`--tool`. It never picks one of several for you; for a team that works with two,
+see [Using two tools](#using-two-tools). A re-run uses the tool that the first install recorded in
 `.starter-kit-version`. It then installs the constitution + the universal rule files (working
 principles, documentation, comments & annotations, versioning & changelog,
 shared registries) + the
@@ -98,6 +99,45 @@ Copilot load themselves. Then: fill in the constitution's `<placeholders>` and
 ([how](#adopting-the-comments-and-annotations-rule)), run `make constitution`
 until it stops naming placeholders and links to files that do not exist, run
 `make lint` to confirm the gates pass, and commit.
+
+## Using two tools
+
+Install the kit once, for one tool, also when your team works with two. A
+second install for another `--tool` adds a second constitution and, between
+Claude Code and the others, a second copy of every rule and skill. Nothing
+keeps the two sets the same.
+
+| Your team uses | Install for | Then |
+|---|---|---|
+| Claude Code and Copilot CLI | `claude` | Nothing to do. Copilot CLI also reads `CLAUDE.md`, `.claude/rules/` and `.claude/skills/` |
+| Two or more of Codex, Cursor and GitHub Copilot, without Claude Code | `agents` | Nothing to do. All three read `AGENTS.md` and `.agents/skills/` |
+| Claude Code and a tool that reads `AGENTS.md`, such as Codex or Cursor | `claude` | Run the commands below |
+
+GitHub documents `AGENTS.md` for Copilot CLI, for Copilot on GitHub and for
+Copilot Chat in VS Code. For another editor, look it up first.
+
+Run these at the root of your repository, after the install:
+
+```bash
+[ ! -e AGENTS.md ] && mv CLAUDE.md AGENTS.md && echo '@AGENTS.md' > CLAUDE.md
+mkdir -p .agents
+[ -e .agents/skills ] || ln -s ../.claude/skills .agents/skills
+```
+
+The constitution is now in `AGENTS.md`, where the other tool looks for it. The
+one line in `CLAUDE.md` makes Claude Code load the same file. (If you had an
+`AGENTS.md` before, the first command does nothing. Merge `CLAUDE.md` into it by
+hand, then make `@AGENTS.md` the only line of `CLAUDE.md`.) The skills stay
+in `.claude/skills/`, and the other tool finds them through the link. The
+rules stay in `.claude/rules/`: Claude Code loads them itself, the other tool
+opens the ones `AGENTS.md` links to.
+
+- **The kit stays installed for Claude Code.** `.starter-kit-version` names the
+  tool, and the installer takes it from there on every later run. Do not pass
+  another `--tool`.
+- **On Windows** git may check the link out as a small text file. Delete that
+  file and copy the directory instead: `cp -R .claude/skills .agents/`. Copy it
+  again whenever a skill changes.
 
 ## Contents → target locations (manual path)
 

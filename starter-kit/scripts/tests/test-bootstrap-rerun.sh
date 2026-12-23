@@ -1805,6 +1805,60 @@ out="$(eval "$cmd" 2>&1)"
 [ -n "$cmd" ] && [[ "$out" != *"No such file"* ]] && [[ "$out" == *"/Mein Kit/starter-kit is a copy"* ]] \
   && ok "the kit-status command runs from paths with a space in them" \
   || bad "the printed command does not run from a path with a space: $(printf '%s' "$out" | head -1)"
+echo "=== one project, two tools: one install, used by both ==="
+# The README's own commands, run as written. The control is the route they
+# replace: a second install, for the other tool.
+S="$WORK/two-tools"; fresh_repo "$S"
+"$BOOTSTRAP" --tool claude --target "$S" </dev/null >/dev/null 2>&1
+constitution="$(cat "$S/CLAUDE.md")"
+dead_links() { ( cd "$1" && ./scripts/check-constitution.sh 2>&1 | grep -c 'names a file that does not exist' ); }
+links_before="$(dead_links "$S")"
+recipe="$(awk '/^## / {on = ($0 == "## Using two tools")} on && /^```bash/ {code = 1; next} /^```/ {code = 0} on && code' "$KIT_DIR/README.md")"
+if [ -z "$recipe" ]; then
+  bad "the README has no commands under 'Using two tools'"
+else
+  ( cd "$S" && bash -e -c "$recipe" ) > "$WORK/two-tools.log" 2>&1 || bad "the README's commands failed: $(tail -1 "$WORK/two-tools.log")"
+  [ "$(cat "$S/AGENTS.md" 2>/dev/null)" = "$constitution" ] && [ "$(cat "$S/CLAUDE.md")" = "@AGENTS.md" ] \
+    && ok "the constitution is AGENTS.md, and CLAUDE.md is the one line that imports it" \
+    || bad "after the README's commands AGENTS.md is not the constitution, or CLAUDE.md is not '@AGENTS.md'"
+  missing=""
+  for d in "$S"/.claude/skills/*/; do
+    n="$(basename "$d")"; cmp -s "$d/SKILL.md" "$S/.agents/skills/$n/SKILL.md" || missing="$missing $n"
+  done
+  [ -z "$missing" ] && ok "every skill is found under .agents/skills/ too" || bad "not under .agents/skills/:$missing"
+  [ "$(find "$S" -path '*rules/documentation.md' | wc -l | tr -d ' ')" = 1 ] \
+    && ok "there is one copy of a rule" || bad "a rule is there more than once: $(find "$S" -path '*rules/documentation.md' | tr '\n' ' ')"
+  [ "$(dead_links "$S")" = "$links_before" ] \
+    && ok "and the constitution's links resolve as they did before the move" || bad "moving the constitution broke a link in it"
+  git -C "$S" add -A >/dev/null; git -C "$S" commit -q -m shared
+  ( cd "$S" && bash -e -c "$recipe" ) >/dev/null 2>&1
+  [ -z "$(git -C "$S" status --short)" ] \
+    && ok "running the commands a second time changes nothing" \
+    || bad "running the commands a second time changed: $(git -C "$S" status --short | tr '\n' ' ')"
+  git -C "$S" reset -q --hard; git -C "$S" clean -qfd
+  "$BOOTSTRAP" --tool claude --target "$S" </dev/null > "$WORK/two-tools-rerun.log" 2>&1; rc=$?
+  [ "$rc" -eq 0 ] && [ -z "$(git -C "$S" status --short)" ] \
+    && ok "a later run for the recorded tool adds nothing" \
+    || bad "a later run for the recorded tool: exit $rc, $(git -C "$S" status --short | head -3 | tr '\n' ' ')"
+  "$KIT_DIR/upgrade-rules.sh" --target "$S" > "$WORK/two-tools-rules.log" 2>&1 \
+    && ok "and upgrade-rules.sh finds the one rules directory" || bad "upgrade-rules.sh: $(head -1 "$WORK/two-tools-rules.log")"
+fi
+S="$WORK/two-installs"; fresh_repo "$S"
+"$BOOTSTRAP" --tool claude --target "$S" </dev/null > "$WORK/two-installs-1.log" 2>&1
+"$BOOTSTRAP" --tool agents --target "$S" </dev/null > "$WORK/two-installs-2.log" 2>&1; rc=$?
+[ "$rc" -eq 0 ] && [ "$(find "$S" -path '*rules/documentation.md' | wc -l | tr -d ' ')" = 2 ] \
+  && ok "control — a second install for another tool still runs, and leaves two copies of a rule" \
+  || bad "control: a second install for another tool exited $rc, or left no second copy"
+grep -q "installed for claude" "$WORK/two-installs-2.log" && grep -q "Using two tools" "$WORK/two-installs-2.log" \
+  && ok "and says that the kit was installed for claude, and where the README has the other way" \
+  || bad "a second install for another tool does not say that it adds a second set of files"
+! grep -q "Using two tools" "$WORK/two-installs-1.log" \
+  && ok "control — a first install does not say so" || bad "a first install speaks of a second tool"
+S="$WORK/same-layout"; fresh_repo "$S"
+"$BOOTSTRAP" --tool agents --target "$S" </dev/null >/dev/null 2>&1
+"$BOOTSTRAP" --tool cursor --target "$S" </dev/null > "$WORK/same-layout.log" 2>&1
+! grep -q "Using two tools" "$WORK/same-layout.log" \
+  && ok "control — nor does cursor after agents, which use the same files" || bad "cursor after agents is told of a second set of files"
 
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
