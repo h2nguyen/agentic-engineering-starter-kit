@@ -119,6 +119,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - A symbolic link whose target is missing counts as a file that is there. It is kept and reported, and nothing is written through it.
 - The installed `lint.yml`, the installer and the install instructions say that a CI run starts without your project's dependencies, and where to add the step that installs them. Without it `make lint` passed on your machine and failed on the first pull request, because it runs your tests.
 - On Claude Code a project can leave `CLAUDE.md` out, by listing it in `.starter-kit-declined`, and keep `AGENTS.md` as its one constitution: Claude Code reads that file where there is no `CLAUDE.md`. `make constitution` failed there with "CLAUDE.md cannot be read". You get this by upgrade step 2.
+- The `semver` skill says where its commands run: its script's path is relative to the skill's directory, and from the project's root the commands failed. You get this by upgrade step 2.
+- Every installed file that starts with `#!` is executable, and none has a blank at the end of a line. Two of the usual pre-commit hooks stopped the commit of a fresh install.
 - The `registry-conflict-triage` skill no longer drops a released section of the
   changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
   starting point. The generator rebuilds its own region only, so a rebase over a

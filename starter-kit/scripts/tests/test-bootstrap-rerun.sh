@@ -1020,6 +1020,14 @@ for tool in claude agents; do
     && ok "$tool: all $seen Python files of the kit opt out of the project's tools" \
     || bad "$tool: of $seen Python files, the project's tools read these:$checked"
 done
+# Two of the hooks most projects take from the pre-commit collection.
+R="$WORK/python-claude"; unmarked=""; blanks=""
+while IFS= read -r f; do
+  [ "$(head -c 2 "$f")" = '#!' ] && [ ! -x "$f" ] && unmarked="$unmarked ${f#"$R"/}"
+  grep -qE '[[:blank:]]$' "$f" && blanks="$blanks ${f#"$R"/}"
+done < <(find "$R" -type f -not -path '*/.git/*')
+[ -z "$unmarked" ] && ok "every installed file with a shebang is executable" || bad "a shebang and no executable bit:$unmarked"
+[ -z "$blanks" ] && ok "no installed file has a blank at the end of a line" || bad "blanks at the end of a line:$blanks"
 f="$R/scripts/tests/test_graph_tool.py"; grep -v '^__test__' "$f" > "$WORK/test_seen.py"; grep -v '^# fmt: off$' "$f" > "$WORK/test_formatted.py"
 ! opted_out "$WORK/test_seen.py" && ! opted_out "$WORK/test_formatted.py" \
   && ok "control: a file without one of the lines is reported" || bad "the check passes a file that lacks one of the lines"

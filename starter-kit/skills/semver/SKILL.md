@@ -120,7 +120,9 @@ pre-release the *next* version: `1.4.7 → 1.5.0-rc.1` (or `1.4.8-rc.1`,
 *below* the published `1.4.7` (§11.3) — a downgrade.
 
 For deterministic operations (parse / validate / compare / bump), use the
-bundled script:
+bundled script. Its path is relative to this skill's directory: run the
+commands from there, or put that directory in front of `scripts/`. Where
+Python 3 is called `python3`, write that.
 
 ```bash
 python scripts/semver_tool.py validate 1.0.0-alpha.1+sha.abc
