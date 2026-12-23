@@ -42,7 +42,8 @@
 # Usage: check-constitution.sh [file...]
 #        default: CLAUDE.md, AGENTS.md and .github/copilot-instructions.md,
 #        and project-annotations.md in .claude/rules/ or docs/agent-rules/ —
-#        whichever exist
+#        whichever exist; and .claude/CLAUDE.md, where an install recorded for
+#        Claude Code has no CLAUDE.md at the root
 set -euo pipefail
 # Python under whatever name this machine gives it; the fallback is for a
 # repository that copied this check from a newer kit without the launcher.
@@ -62,6 +63,8 @@ PROJECT_FILES = (".claude/rules/project-annotations.md", "docs/agent-rules/proje
 def recorded_entry():
     entries = {"claude": "CLAUDE.md", "agents": "AGENTS.md", "cursor": "AGENTS.md",
                "copilot": ".github/copilot-instructions.md"}
+    if not os.path.isfile("CLAUDE.md") and os.path.isfile(".claude/CLAUDE.md"):
+        entries["claude"] = ".claude/CLAUDE.md"  # Claude Code reads either place
     try:
         with open(".starter-kit-version", encoding="utf-8") as record:
             for line in record:

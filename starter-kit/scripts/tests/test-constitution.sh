@@ -191,6 +191,17 @@ dir="$(repo)"; record "$dir" claude; printf '# Project\n' > "$dir/CLAUDE.md"
 ( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
 [ "$rc" -eq 0 ] && ok "control — on Claude Code rules load on their own, and nothing has to link them" \
   || bad "control: an install recorded for claude was asked to link its rules (exit $rc)"
+# Claude Code reads a constitution in .claude/ too. It is the entry point only
+# where the root has none, so a repository with both is judged as before.
+dir="$(repo)"; record "$dir" claude; mkdir -p "$dir/.claude"; printf '# <Project Name>\n' > "$dir/.claude/CLAUDE.md"
+out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
+[ "$rc" -eq 1 ] && [[ "$out" == *".claude/CLAUDE.md:1"* ]] \
+  && ok "a claude install whose only constitution is .claude/CLAUDE.md has that one read" \
+  || bad ".claude/CLAUDE.md was not read (exit $rc): $(printf '%s' "$out" | head -1)"
+printf '# Project\n' > "$dir/CLAUDE.md"
+( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
+[ "$rc" -eq 0 ] && ok "control — beside a CLAUDE.md at the root it is left alone, as before" \
+  || bad "control: .claude/CLAUDE.md now fails a repository that has a CLAUDE.md (exit $rc)"
 dir="$(repo)"; printf '# Project\n' > "$dir/AGENTS.md"
 ( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
 [ "$rc" -eq 0 ] && ok "control — with no install record, the check does not guess the tool" \

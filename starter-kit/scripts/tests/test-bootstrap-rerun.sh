@@ -1363,6 +1363,10 @@ echo "=== a target with an agent workspace of its own: stop, then harmonize ==="
 for case in "claude CLAUDE.md" "agents AGENTS.md" "copilot .github/copilot-instructions.md" \
             "claude .claude/skills/deploy/SKILL.md" "agents .cursor/rules/style.mdc" \
             "agents .agents/skills/deploy/SKILL.md" \
+            "claude .claude/CLAUDE.md" "claude .claude/AGENTS.md" "agents AGENTS.override.md" "copilot GEMINI.md" \
+            "cursor .cursor/skills/deploy/SKILL.md" "cursor .cursor/agents/reviewer.md" "cursor .cursor/commands/deploy.md" \
+            "copilot .github/skills/deploy/SKILL.md" "copilot .github/agents/reviewer.agent.md" "copilot .github/prompts/deploy.prompt.md" \
+            "agents .codex/skills/deploy/SKILL.md" "agents .codex/agents/reviewer.toml" \
             "claude .claude/rules/team.md" "claude .claude/skills/linked-skill"; do
   tool="${case%% *}"; file="${case#* }"
   X="$WORK/existing-$(echo "$file" | tr '/.' '__')"; fresh_repo "$X"
@@ -1389,6 +1393,27 @@ X="$WORK/existing-settings-only"; fresh_repo "$X"; mkdir -p "$X/.claude"; echo '
 [ "$rc" -eq 0 ] && [ -f "$X/CLAUDE.md" ] \
   && ok "control — .claude/settings.json alone is not a workspace: it installs" \
   || bad "control: a target with only .claude/settings.json was stopped (exit $rc)"
+# Settings, hooks and one person's own file are no workspace of the project's.
+X="$WORK/existing-no-instructions"; fresh_repo "$X"; mkdir -p "$X/.codex" "$X/.cursor" "$X/.github/hooks"
+echo '[features]' > "$X/.codex/config.toml"; echo '{}' > "$X/.codex/hooks.json"; echo '{}' > "$X/.cursor/mcp.json"
+echo '{}' > "$X/.cursor/hooks.json"; echo '{}' > "$X/.github/hooks/lint.json"; echo '{}' > "$X/.mcp.json"
+echo '# only me' > "$X/CLAUDE.local.md"
+"$BOOTSTRAP" --tool agents --target "$X" </dev/null >/dev/null 2>&1; rc=$?
+[ "$rc" -eq 0 ] && [ -f "$X/AGENTS.md" ] \
+  && ok "control — the other tools' settings and hooks, and a CLAUDE.local.md, do not stop it either" \
+  || bad "control: a target with settings and hooks but no instructions was stopped (exit $rc)"
+# Claude Code reads .claude/CLAUDE.md as well as CLAUDE.md, and both where both
+# exist. Installed beside the first, the kit's template was a second constitution.
+X="$WORK/existing-dot-claude"; fresh_repo "$X"; mkdir -p "$X/.claude"
+printf '# Ours\n\n[rules](rules/documentation.md)\n' > "$X/.claude/CLAUDE.md"
+out="$("$BOOTSTRAP" --tool claude --alongside-existing --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ ! -e "$X/CLAUDE.md" ] && [[ "$out" == *"= .claude/CLAUDE.md (already exists"* ]] \
+  && ok "with --alongside-existing, a constitution in .claude/ stays the only one" \
+  || bad "a project with .claude/CLAUDE.md was given a second constitution (exit $rc)"
+sed 's/<fill in[^>]*>/none/g' "$X/.claude/rules/project-annotations.md" > "$X/filled" && mv "$X/filled" "$X/.claude/rules/project-annotations.md"
+out="$( cd "$X" && ./scripts/check-constitution.sh 2>&1 )"; rc=$?
+[ "$rc" -eq 0 ] && [[ "$out" == *".claude/CLAUDE.md"* ]] \
+  && ok "and 'make constitution' reads it there" || bad "check-constitution does not read .claude/CLAUDE.md (exit $rc): $(printf '%s' "$out" | sed -n '1p')"
 X="$WORK/existing-alongside"; fresh_repo "$X"; echo "# ours" > "$X/AGENTS.md"
 out="$("$BOOTSTRAP" --tool agents --alongside-existing --target "$X" </dev/null 2>&1)"; rc=$?
 [ "$rc" -eq 0 ] && [ "$(cat "$X/AGENTS.md")" = "# ours" ] && [ -f "$X/docs/agent-rules/working-principles.md" ] \

@@ -151,6 +151,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   what is in the kit, what is opt-in and what is deferred, instead of what was
   new when the page was written.
 - The kit's README says where Claude Code has to be started for the workspace-graph hook to run: in the repository's root. A session started in a subfolder does not read the root's `.claude/settings.json`.
+- A first install now also stops where the project's own instructions, skills or reviewers are in `.claude/CLAUDE.md`, `.claude/AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `.cursor/skills`, `.cursor/agents`, `.cursor/commands`, `.github/skills`, `.github/agents`, `.github/prompts`, `.codex/skills` or `.codex/agents`. Before, it installed beside them without a word.
+- With `--tool claude --alongside-existing`, a project that keeps its constitution in `.claude/CLAUDE.md` no longer gets a second one at the root, which Claude Code would load beside it. `make constitution` reads the file where it is. You get the check by upgrade step 2.
 - On a machine without Python 3.9 the installer stops before it writes anything. It used to stop in the middle, with most of the kit installed, and the next run then left out every first-install step and the version record.
 - The commands the installer prints quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the

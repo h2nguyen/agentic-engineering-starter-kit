@@ -241,17 +241,22 @@ if [ -n "$SOURCE_PATHS" ] && [ "$TOOL" = claude ]; then
   done
 fi
 
-# What the project already has in the way of agent instructions, rules and
-# skills: one target-relative path per line. Tool-independent, because a
-# workspace for one tool is still a workspace the kit's files would sit beside.
-# Settings alone (.claude/settings.json) are not instructions.
+# What the project already has in the way of agent instructions, rules, skills,
+# reviewers and commands: one target-relative path per line. Every place one of
+# the four tools reads them from, whichever tool this run is for: a workspace
+# for one tool is still a workspace the kit's files would sit beside. Settings,
+# hooks and MCP servers are not instructions, and CLAUDE.local.md is one
+# person's file, not the project's.
 existing_workspace() {
   local f d
-  for f in CLAUDE.md AGENTS.md .cursorrules .github/copilot-instructions.md; do
+  for f in CLAUDE.md .claude/CLAUDE.md AGENTS.md .claude/AGENTS.md AGENTS.override.md GEMINI.md \
+           .cursorrules .github/copilot-instructions.md; do
     if [ -f "$TARGET/$f" ] || [ -L "$TARGET/$f" ]; then echo "$f"; fi
   done
-  for d in .claude/rules .claude/skills .claude/agents .claude/commands .cursor/rules \
-           .github/instructions docs/agent-rules .agents/skills; do
+  for d in .claude/rules .claude/skills .claude/agents .claude/commands \
+           .cursor/rules .cursor/skills .cursor/agents .cursor/commands \
+           .github/instructions .github/skills .github/agents .github/prompts \
+           .codex/skills .codex/agents .agents/skills docs/agent-rules; do
     if [ -d "$TARGET/$d" ] || [ -L "$TARGET/$d" ]; then
       ( cd "$TARGET" && find "$d" \( -type f -o -type l \) | sort | sed -n '1,5p' )
     fi
@@ -461,6 +466,12 @@ case "$TOOL" in
   agents|cursor) CONSTITUTION=AGENTS.md;                       RULES_DIR=docs/agent-rules; SKILLS_DIR=.agents/skills ;;
   copilot)       CONSTITUTION=.github/copilot-instructions.md; RULES_DIR=docs/agent-rules; SKILLS_DIR=.agents/skills ;;
 esac
+# Claude Code reads a constitution at the root and one in .claude/, and both
+# where both are there. A project that keeps its own in .claude/ has one: the
+# template at the root would be a second, loaded beside it in every session.
+if [ "$TOOL" = claude ] && [ ! -e "$TARGET/CLAUDE.md" ] && [ -f "$TARGET/.claude/CLAUDE.md" ]; then
+  CONSTITUTION=.claude/CLAUDE.md
+fi
 DEFAULT_RULES=(working-principles documentation comments-and-annotations versioning-and-changelog)
 # The registry tool is the kit's own file and nothing else's, so finding it
 # already here is what tells a re-run from a first install. An existing

@@ -54,11 +54,14 @@ preserve-by-default, evidence-based keep/enhance/fix/relocate classification,
 lossless-first remediation, approval-gated changes — existing working
 conventions beat the blueprint's defaults (guide § 4.4).
 
-**A repository with an agent workspace of its own** — `CLAUDE.md`,
-`AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, or files under
-`.claude/rules`, `.claude/skills`, `.claude/agents`, `.claude/commands`,
-`.cursor/rules`, `.github/instructions`, `docs/agent-rules` or
-`.agents/skills` — stops a first install before anything is written. Linked rules and skill directories count
+**A repository with an agent workspace of its own** stops a first install
+before anything is written. That is `CLAUDE.md` or `AGENTS.md` (at the root or
+in `.claude/`), `AGENTS.override.md`, `GEMINI.md`, `.cursorrules` or
+`.github/copilot-instructions.md`; or a file under `rules`, `skills`, `agents`
+or `commands` in `.claude/` or `.cursor/`, under `instructions`, `skills`,
+`agents` or `prompts` in `.github/`, under `skills` or `agents` in `.codex/`, or
+under `.agents/skills` or `docs/agent-rules`. Settings, hooks and a personal
+`CLAUDE.local.md` do not count. Linked rules and skill directories count
 even when their contents live elsewhere. The message names what it found and
 points at the Harmonize track. Once the user has approved installing beside
 those files, re-run with `--alongside-existing`; they are still never
