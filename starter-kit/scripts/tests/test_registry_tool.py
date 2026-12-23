@@ -1207,6 +1207,27 @@ class TestInit(unittest.TestCase):
         self.assertEqual(adr["required_headings"], ["Status", "Context", "Decision"])
         self.assertEqual(rt.main(["check", "--registry", "adr"]), 0)
 
+    def test_a_byte_order_mark_does_not_hide_the_title(self):
+        self.write("docs/decisions/0001-first.md", "\ufeff" + self.MADR % "First")
+        self.init()
+        self.assertEqual(rt.main(["check", "--registry", "adr"]), 0)
+
+    def test_files_that_are_not_utf8_do_not_stop_init(self):
+        # It looks for headings and nothing else. A changelog in ISO-8859-1
+        # ended the installer with a traceback and most of the kit installed.
+        text = "# Größe\n\n## Status\nA\n## Context\nc\n## Decision\nd\n## Consequences\ne\n"
+        for path in ("CHANGELOG.md", "docs/DEBUGGING-KNOWLEDGE-BASE.md", "docs/adr/0001-x.md"):
+            self.write(path, "")
+            with open(os.path.join(self.root, path), "wb") as fh:
+                fh.write(text.encode("latin-1"))
+        adr = self.registry(self.init(), "adr")
+        self.assertEqual((adr["id_scheme"], len(adr["required_headings"])), ("numeric", 4))
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(rt.main(["check", "--registry", "adr"]), 1)
+        self.assertIn("docs/adr/0001-x.md:1", err.getvalue())
+        self.assertIn("UTF-8", err.getvalue())
+
     def test_missing_sections_relax_required_headings(self):
         # Records that predate the Nygard convention must not fail the gate
         # on day one; the config documents reality and can be tightened later.
@@ -1312,6 +1333,18 @@ class TestAdoptTolerance(RegistryTestCase):
         status, out = self.adopt()
         self.assertEqual((status, self.read("CHANGELOG.md")), (1, before))
         self.assertIn("CHANGELOG.md:7", out)
+
+    def test_a_changelog_that_is_not_utf8_is_named_and_left_alone(self):
+        path = self.write("CHANGELOG.md", "")
+        before = "# C\n\n## [Unreleased]\n\n- Größe.\n".encode("latin-1")
+        with open(path, "wb") as fh:
+            fh.write(before)
+        status, out = self.adopt()
+        self.assertEqual(status, 1)
+        self.assertIn("CHANGELOG.md:5", out)
+        self.assertIn("iconv", out)
+        with open(path, "rb") as fh:
+            self.assertEqual(fh.read(), before)
 
     def test_an_empty_unreleased_section_is_adopted(self):
         # Control for the refusal above: nothing there, nothing to refuse.

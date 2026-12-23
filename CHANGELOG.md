@@ -100,6 +100,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The header of `.registry-id-duplicate-allowlist` asks for a reason after each
   pair, as the comments rule has said all along. An existing file is yours and
   stays as it is.
+- A changelog, knowledge base or decision record that is not UTF-8 no longer ends the installer with a traceback and most of the kit installed. The gates and `adopt` name the file and the line, and how to convert it.
+- A decision record that opens with a byte-order mark is read. It failed with "fragment has no title".
 - A project that keeps its decisions the MADR way passes the kit's gates as it
   is. Its records open with YAML front matter, and its template and an index
   lie beside them; the installer declared the kit's default name for the whole

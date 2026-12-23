@@ -39,6 +39,7 @@ import difflib
 import json
 import os
 import re
+import shlex
 import sys
 import unicodedata
 
@@ -272,6 +273,28 @@ def load_registries(args) -> tuple[list[Registry], str, dict]:
 # fragment discovery and parsing
 # --------------------------------------------------------------------------
 
+def read_text(path: str, encoding: str = "utf-8") -> str:
+    """The file's text. A file that is not UTF-8 is named, not a traceback."""
+    with open(path, encoding=encoding) as fh:
+        try:
+            return fh.read()
+        except UnicodeDecodeError as exc:
+            shown = os.path.relpath(path)
+            line = exc.object[:exc.start].count(b"\n") + 1
+            source, copy = shlex.quote(shown), shlex.quote(shown + ".utf8")
+            raise RegistryError(
+                f"{shown}:{line} — not UTF-8, the one encoding this tool reads.\n"
+                f"  Convert the file and run this again. From ISO-8859-1, for instance:\n"
+                f"      iconv -f ISO-8859-1 -t UTF-8 {source} > {copy} && mv {copy} {source}"
+            ) from None
+
+
+def _look_at(path: str) -> str:
+    """Text to look for headings in, whatever its encoding. Never written back."""
+    with open(path, encoding="utf-8", errors="replace") as fh:
+        return fh.read()
+
+
 # What a folder of decision records holds beside them: MADR's templates, under
 # the names it gives them, and the index a documentation site asks for.
 _BESIDE_RECORDS = re.compile(
@@ -338,8 +361,7 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     section, the title and notes for reviewers are allowed and never rendered.
     """
     known = {c.lower(): c for c in reg.categories}
-    with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
+    lines = read_text(path).splitlines()
 
     sections: dict[str, list[str]] = {}
     current: str | None = None
@@ -441,8 +463,7 @@ def _has_section(body: str, heading: str) -> bool:
 
 def read_fragment(reg: Registry, path: str) -> tuple[str, str]:
     """Return (title, body). The first level-1 heading is the title."""
-    with open(path, encoding="utf-8") as fh:
-        lines = fh.read().splitlines()
+    lines = read_text(path, "utf-8-sig").splitlines()
     title = None
     body_start = 0
     start = _after_front_matter(lines) if reg.kind == "documents" else 0
@@ -899,8 +920,7 @@ def cmd_generate(args) -> int:
                 f"  Install it from the starter kit, or create it with the "
                 f"generated-region markers in place."
             )
-        with open(reg.output_path, encoding="utf-8") as fh:
-            current = fh.read()
+        current = read_text(reg.output_path)
         updated = splice(reg, current, render(reg))
         unheld = lines_no_fragment_holds(reg, current, updated)
         # Outside the region regenerating repairs nothing, so these fail in
@@ -1141,8 +1161,7 @@ def cmd_release(args) -> int:
         )
     body = _render_changelog(reg, paths)
 
-    with open(reg.output_path, encoding="utf-8") as fh:
-        current = fh.read()
+    current = read_text(reg.output_path)
     damage = changelog_layout_problems(reg, current)
     if damage:
         raise RegistryError(
@@ -1178,8 +1197,7 @@ def cmd_release(args) -> int:
     for path in paths:
         os.remove(path)
 
-    with open(reg.output_path, encoding="utf-8") as fh:
-        current = fh.read()
+    current = read_text(reg.output_path)
     with open(reg.output_path, "w", encoding="utf-8") as fh:
         fh.write(splice(reg, current, render(reg)))
 
@@ -1258,8 +1276,7 @@ def cmd_init(args) -> int:
     }
     adoc = os.path.join(root, "docs/DEBUGGING-KNOWLEDGE-BASE.adoc")
     if os.path.isfile(os.path.join(root, kb_out)):
-        with open(os.path.join(root, kb_out), encoding="utf-8") as fh:
-            heads = re.findall(r"^#{2,3} ([A-Z]+)-(\d+)[:\s]", fh.read(), re.M)
+        heads = re.findall(r"^#{2,3} ([A-Z]+)-(\d+)[:\s]", _look_at(os.path.join(root, kb_out)), re.M)
         if heads:
             prefix = heads[0][0]
             widths = {len(n) for _, n in heads}
@@ -1297,8 +1314,7 @@ def cmd_init(args) -> int:
     })
     changelog_path = os.path.join(root, "CHANGELOG.md")
     if os.path.isfile(changelog_path):
-        with open(changelog_path, encoding="utf-8") as fh:
-            generated = "BEGIN GENERATED: changelog" in fh.read()
+        generated = "BEGIN GENERATED: changelog" in _look_at(changelog_path)
         if generated:
             # bootstrap installs the template changelog before it runs init,
             # so "exists" alone used to tell a brand-new repository to adopt
@@ -1362,10 +1378,7 @@ def cmd_init(args) -> int:
                 f"gate will name each file that does not match"
             )
         # Which sections do they all have? The gate asks every record for them.
-        bodies = []
-        for path in records:
-            with open(path, encoding="utf-8") as fh:
-                bodies.append(fh.read())
+        bodies = [_look_at(path) for path in records]
         present = [h for h in adr["required_headings"] if all(_has_section(b, h) for b in bodies)]
         if len(present) < len(adr["required_headings"]):
             missing = [h for h in adr["required_headings"] if h not in present]
@@ -1442,8 +1455,7 @@ def cmd_adopt(args) -> int:
     if not os.path.isfile(reg.output_path):
         raise RegistryError(f"{reg.rel(reg.output_path)} does not exist")
 
-    with open(reg.output_path, encoding="utf-8") as fh:
-        text = fh.read()
+    text = read_text(reg.output_path)
     if extract_region(reg, text) is not None:
         print(f"{reg.rel(reg.output_path)} already has a generated region — nothing to adopt")
         return 0
