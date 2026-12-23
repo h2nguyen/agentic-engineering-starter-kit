@@ -558,7 +558,16 @@ install_file scripts/python.sh scripts/python.sh x || true
 # is never edited — but the registry targets ship in registry.mk precisely so
 # that adopting them is one `include` line, and the coverage gate fails loudly
 # until the umbrella target actually reaches them.
-if ! install_file Makefile.template Makefile; then
+# make reads the first of GNUmakefile, makefile and Makefile, and no other: beside
+# one of the first two, the kit's file would lie there unread.
+_own_makefile=""
+if [ ! -e "$TARGET/Makefile" ]; then
+  for _mk in makefile GNUmakefile; do if [ -e "$TARGET/$_mk" ]; then _own_makefile="$_mk"; fi; done
+fi
+if [ -n "$_own_makefile" ]; then
+  SKIPPED+=("Makefile (make reads your $_own_makefile, and would never read this one)")
+  MAKEFILE_KEPT=1
+elif ! install_file Makefile.template Makefile; then
   MAKEFILE_KEPT=1
 fi
 
@@ -882,10 +891,10 @@ say_makefile() {
     if [ "${_dry_lint#*check-$_gate.sh}" = "$_dry_lint" ]; then _unchained="$_unchained $_gate"; fi
   done
   if [ -z "$_unchained" ]; then
-    echo "  Your Makefile was left untouched, and 'make lint' already reaches every gate."
+    echo "  Your ${_own_makefile:-Makefile} was left untouched, and 'make lint' already reaches every gate."
     return 0
   fi
-  step "Connect the kit's gates to your Makefile. Its 'make lint' does not reach:$_unchained"
+  step "Connect the kit's gates to your ${_own_makefile:-Makefile}. Its 'make lint' does not reach:$_unchained"
   if make -n -C "$TARGET" registry-drift >/dev/null 2>&1; then
     echo "     Add this line at the end of it:"
   else

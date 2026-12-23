@@ -1493,6 +1493,21 @@ grep -q 'adopt --registry changelog' "$WORK/own1.log" && ! grep -q 'adopt --regi
   && ok "with the changelog registry deleted the gates pass, and a re-run does not ask to adopt the file" \
   || bad "a project without the changelog registry: gates exit $rc, and a re-run brings it back or asks to adopt the file"
 
+echo "=== a project whose make reads another file ==="
+# make takes GNUmakefile, then makefile, then Makefile. The kit's Makefile was
+# installed beside a `makefile`, never read, and called chained into lint.
+for mf in makefile GNUmakefile; do
+  X="$WORK/mk-$mf"; fresh_repo "$X"; printf 'lint:\n\t@echo ours\n' > "$X/$mf"
+  "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/mk-$mf.log" 2>&1
+  [ "$(ls "$X" | grep -i -c '^g*n*u*makefile$')" -eq 1 ] && grep -q "your $mf\. Its 'make lint' does not reach" "$WORK/mk-$mf.log" \
+    && ok "$mf: no second Makefile is installed, and the two lines that chain the gates are given" \
+    || bad "$mf: a Makefile that make never reads was installed, or the gates are called chained"
+  { printf 'include registry.mk\n'; sed 's/^lint:/lint: registry-drift registry-ids kb-shape graph-links ci-lint-coverage/' "$X/$mf"; } > "$X/new" && mv "$X/new" "$X/$mf"
+  out="$(make -C "$X" lint 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] && [[ "$out" == *check-registry-drift.sh* ]] && [[ "$out" != *"SKIP: no Makefile"* ]] \
+    && ok "$mf: and with those two lines 'make lint' runs them" || bad "$mf: the two lines do not chain the gates (exit $rc)"
+done
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

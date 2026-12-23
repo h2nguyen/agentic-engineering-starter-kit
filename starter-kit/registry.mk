@@ -68,7 +68,7 @@ graph-coverage:
 ## (whether a run completed is not something a local check can see), and the
 ## registry and link gates are actually reached by lint.
 ci-lint-coverage:
-	./scripts/check-ci-lint-coverage.sh
+	./scripts/check-ci-lint-coverage.sh lint $(firstword $(MAKEFILE_LIST))
 
 ## constitution — the constitution links only to files that exist, and neither
 ## it nor project-annotations.md (the project's half of the comments rule) has

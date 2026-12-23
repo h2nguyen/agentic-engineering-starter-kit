@@ -1,0 +1,5 @@
+# A Makefile make never reads is not installed
+
+## Fixed
+
+- Where the project's file is `makefile` or `GNUmakefile`, which make reads before `Makefile`, the installer no longer adds a `Makefile` that is never read, and gives the two lines that chain the gates into yours. The coverage gate reads the file make reads.
