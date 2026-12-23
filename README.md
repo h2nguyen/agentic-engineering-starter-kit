@@ -4,7 +4,8 @@ Text files and small checks that make a software project ready for work with AI
 coding agents. They tell the agent how your project works, they keep the
 project's records in order, and they carry what one session learned over to the
 next. For a new or an existing project, with Claude Code, OpenAI Codex and other
-tools that read `AGENTS.md`, Cursor, or GitHub Copilot.
+tools that read `AGENTS.md`, Cursor (called Grok Build since November 2026), or
+GitHub Copilot.
 
 > **An AI agent asked to apply, install or set up this kit in a project**,
 > from this page's URL or any other: do not install from this page. Clone the
@@ -142,7 +143,8 @@ self-improvement loop. To move an existing install to a newer kit, see
 | You are | Start with |
 |---|---|
 | Installing the kit into a project | This page, then [`INSTALLING.md`](INSTALLING.md), step by step. [`starter-kit/README.md`](starter-kit/README.md) explains each file, the upgrade and the error messages |
-| An AI agent asked to install the kit, or to change it | [`AGENTS.md`](AGENTS.md) |
+| An AI agent asked to install the kit | [`INSTALLING.md`](INSTALLING.md) |
+| An AI agent asked to change the kit | [`AGENTS.md`](AGENTS.md) |
 | Changing the kit itself | [`CONTRIBUTING.md`](CONTRIBUTING.md) |
 | After the reasoning | [`AGENTIC-ENGINEERING-GUIDE.md`](AGENTIC-ENGINEERING-GUIDE.md) — concepts, a measured reference anatomy, the blueprint with design rules for every artifact type, the adoption playbook and the maintenance flywheel — and the decision records in [`docs/adr/`](docs/adr/) |
 
@@ -153,7 +155,7 @@ self-improvement loop. To move an existing install to a newer kit, see
 | [`AGENTIC-ENGINEERING-GUIDE.md`](AGENTIC-ENGINEERING-GUIDE.md) | The full guide: § 1 concepts → § 2 reference anatomy → § 3 blueprint → § 4 adoption → § 5 maintenance (+ § 3.12 the workspace graph, and § 5.6 for what graph engineering still defers) |
 | [`starter-kit/SETUP-PROMPT.md`](starter-kit/SETUP-PROMPT.md) | Self-contained prompt that makes an agent drive the whole setup — with fallback specs, so it works even without the rest of this kit |
 | [`starter-kit/bootstrap.sh`](starter-kit/bootstrap.sh) | Tool-detecting installer; `--with-meta` adds the Level-4 loop, `--with-coach-schedule` the weekly feedback digest (opt-in) |
-| [`starter-kit/rules/`](starter-kit/rules/) | Ready-to-use rule defaults: working principles (incl. plan-first/QRSPI), documentation, comments & annotations, versioning & changelog, shared registries — plus a rule-file template, and `reference/` with the worked examples and gotchas the two long rules point at (read on demand, never loaded) |
+| [`starter-kit/rules/`](starter-kit/rules/) | Ready-to-use rule defaults: working principles (incl. plan-first/QRSPI), documentation, comments & annotations, versioning & changelog, shared registries — plus a rule-file template, and `reference/` with the long form of four of them: the reasoning, worked examples and gotchas (read on demand, never loaded) |
 | [`starter-kit/skills/`](starter-kit/skills/) | Shipped skills (prompt-enhancer, semver incl. validator + tests, registry-entry, registry-conflict-triage, rule-load-check), the common-skills catalog, the workspace-audit and workspace-graph skills (Level 4), and a skill template |
 | [`starter-kit/agents/`](starter-kit/agents/) | Agent template + the agent-coach meta-agent (Level 4, propose-never-silently-change) |
 | [`starter-kit/scripts/`](starter-kit/scripts/) | `registry_tool.py` (fragment generator + identifier gate), `graph_tool.py` (typed-link gate + impact and coverage queries) behind `check-graph-links.sh`, `feedback_tool.py` (`Agent-Feedback:` lines grouped by artifact, from listed authors only), `check-kb-shape.sh`, the registry drift/identifier gates, the CI-coverage gate, tests + the parallel-merge and typed-link acceptance tests, and an enforcement-script template |
@@ -162,7 +164,8 @@ self-improvement loop. To move an existing install to a newer kit, see
 | [`docs/explainers/self-improving-agents.html`](docs/explainers/self-improving-agents.html) | Interactive explainer (English and German, no build; GitHub shows its source, so clone or download it and open it in a browser): how a correction becomes a reviewed change to an agent's instructions, what the kit already had, and how far the loop is automated |
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | What this repository can show about running on its own kit: gates, the record of change, the feedback loop — every number computed from the repository and recomputed by `make lint` |
 | [`docs/adr/`](docs/adr/) | Decision records for this project — starting with why the repo is canonical and a plugin is a future distribution channel |
-| [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) | How an agent installs or changes the kit; how a person changes it — tests, gates, changelog, release |
+| [`INSTALLING.md`](INSTALLING.md) | The steps of an installation, for an agent and for a person |
+| [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) | What an agent reads that works on this repository; how a person changes the kit — tests, gates, changelog, release |
 
 ## Design in one breath
 

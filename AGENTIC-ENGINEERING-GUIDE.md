@@ -573,7 +573,7 @@ Add it when sessions keep fighting their environment, not before. The kit ships 
 - Call it from the place where your tool prepares its machine; the table in §3.10 names it. Fetch everything in that step, because some tools switch the network off before the agent starts.
 - Store keys as secrets of the tool, never in the script.
 
-Claude Code runs a `SessionStart` hook in the cloud too, with `CLAUDE_CODE_REMOTE` set to `true`, but not in a session that holds several repositories. What the machine itself needs goes into the setup script of the cloud environment.
+Claude Code runs a `SessionStart` hook in the cloud too, with `CLAUDE_CODE_REMOTE` set to `true`, but not in a session that holds several repositories, and not in the cloud threads of a Claude project. What the machine itself needs goes into the setup script of the cloud environment.
 
 A hook that cannot run is a guard that silently stops guarding: Claude Code treats its failure as a non-blocking error, and nothing turns red. Since Claude Code 2.1.295 a hook's entry can say `"onFailure": "block"`: a hook that fails then blocks the action. Set it for a guard, never for a hook that only adds context. Five ways a hook fails, each seen in a real adoption:
 
@@ -747,7 +747,9 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 | Plan before code (§4.6) | `/plan` | `/plan` in Codex | Plan Mode | `/plan` in the CLI |
 | A second look at a diff (§4.6) | `/code-review` | `/review` in Codex | `/agent-review` (not on every plan) | `/review` in the CLI |
 
-**One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way, and `starter-kit/README.md` § "Using two tools" has the commands, the skills included. Claude Code reads `AGENTS.md` by itself only while there is no `CLAUDE.md` in the directory it was started in or above it. With both files and without that line it reads `CLAUDE.md` alone, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the line is missing.
+**Cursor has been called Grok Build since 30 November 2026.** Its desktop app reads the places in the Cursor column as before. Its Terminal UI reads `AGENTS.md` too, keeps its own configuration in `.grok/`, and looks for a project's skills in `.grok/skills/`: `starter-kit/README.md` § "Using two tools" has the command that links them.
+
+**One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way, and `starter-kit/README.md` § "Using two tools" has the commands, the skills included. Claude Code reads `AGENTS.md` by itself only while there is neither a `CLAUDE.md` nor somebody's own `CLAUDE.local.md` in the directory it was started in or above it. With one of them and without that line it leaves `AGENTS.md` out, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the line is missing.
 
 The starter kit's **`bootstrap.sh`** encodes this mapping: it detects which tool your repo uses, is told via `--tool`, or asks — when it finds none, and when it finds the files of several, which it never chooses between; with nobody to ask it stops before writing — then installs the constitution, the universal rule files, the day-1 skills and the knowledge-base skeleton to the right locations. The rows for your own rules, for subagents and for hooks say where your tool looks. The installer writes there on Claude Code only: the workspace-graph hook and, with `--with-meta`, the agent-coach subagent. Elsewhere it leaves these two and the rule-load-check skill out, with a note that says so.
 
@@ -829,14 +831,14 @@ Both live in the same files, use the same tokens and are checked by the same gat
 | `graph_tool.py coverage` | which rules a script enforces and an agent reviews; which gates no agent cites | day 1 (`make graph-coverage`); its regular readers, the audit and the coach, arrive at Level 4 |
 | `graph_tool.py note <path>` | what the editor of a file should be told — who cites it, and any link in it that resolves to nothing — and nothing at all otherwise | day 1, every tool; it is what an edit-time hook calls |
 | `workspace-graph.py` hook | after an edit, adds `note` to the agent's context; at the end of a turn, holds it once if a typed link broke. Context, not a gate | day 1 on Claude Code, registered in `settings.json`; in Codex and Copilot CLI [by hand](starter-kit/README.md#the-same-hook-in-codex-and-in-copilot-cli) |
-| typed links in the shipped gates, skills, agent and command | the kit's own artifacts are the first nodes, so a fresh install has a graph to resolve | with each artifact |
+| typed links in the shipped gates, skills and agent | the kit's own artifacts are the first nodes, so a fresh install has a graph to resolve | with each artifact |
 | `workspace-graph` skill | impact-before-edit and coverage as a procedure | `--with-meta` |
 | `.graph-link-allowlist` | the one sanctioned exception — an immutable decision record citing a retired rule — keyed on the (file, token) pair, reason mandatory, reported on every run | created on first need |
 
-**Where the kinds live.** The tool's defaults are the locations `bootstrap.sh` installs to, for every supported tool, so a bootstrapped repository needs no configuration. One that keeps a kind somewhere else — playbook docs standing in for skills, say — declares it once in `registries.json`:
+**Where the kinds live.** A bootstrapped repository needs no configuration: the tool knows the places on Claude Code, and for the skills and reviewers of the other tools the installer writes an entry into `registries.json`. A repository that keeps a kind somewhere else too — playbook docs standing in for skills, say — adds the place there. An entry replaces the defaults of its kind, so it names every place:
 
 ```json
-"graph": { "nodes": { "SKILL": ["docs/agent-playbooks/*.md"] } }
+"graph": { "nodes": { "SKILL": [".agents/skills/*/SKILL.md", "docs/agent-playbooks/*.md"] } }
 ```
 
 **The acceptance test to write first**, as in §3.11: a link to a rule that does not exist fails the lint target and names the citing line; renaming a cited rule names every citer. Its control case runs the three older gates over the same dangling link and requires them to *pass* — the defect, reproduced. The kit ships it as `scripts/tests/test-graph-links.sh`.
@@ -1011,7 +1013,7 @@ A model can answer the same request in two ways, so repeat each step three times
 | **Aspiration drift** | Rules describing a codebase that doesn't exist teach agents to ignore rules | Document reality; scope migrations ("files you touch") |
 | **Rules without enforcement** | Prose-only rules get violated silently | Layer 3: every violated rule earns a script (§3.8) |
 | **Enforcement without rules** | Cryptic CI failures with no rationale get worked around, not learned from | Scripts fail with a pointer to the rule they enforce |
-| **Command/skill duplication** | Two copies of one workflow drift apart | Commands are thin pointers (§3.6) |
+| **Command/skill duplication** | Two copies of one workflow drift apart | One workflow, one file: the skill is the command (§3.6) |
 | **Silent knowledge deletion** | "Cleanup" that loses learned gotchas re-pays for old bugs | Knowledge ledger + lossless-first + written justification (§5.2) |
 | **Copying another project's domain rules as universal** | Their constraints are not your constraints | Copy *structures* (this guide); write your own *content* |
 | **Speculative artifacts** | Guessed skills/agents nobody triggers = maintenance load | Everything traces to a recurred signal (§4.5) |

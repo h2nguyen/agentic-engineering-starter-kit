@@ -19,8 +19,9 @@
 # $CLAUDE_ENV_FILE so every subsequent tool call sees them.
 #
 # In the cloud: Claude Code runs this hook there too, with CLAUDE_CODE_REMOTE
-# set to "true", but not in a session that holds several repositories. What the
-# machine itself needs goes into the setup script of the cloud environment.
+# set to "true", but not in a session that holds several repositories, and not in
+# the cloud threads of a Claude project. What the machine itself needs goes into
+# the setup script of the cloud environment.
 #
 # Design rules:
 #   - Idempotent: each step no-ops when already satisfied.

@@ -1,7 +1,8 @@
 # Contributing to the starter kit
 
 For people changing the kit itself. To install it into a project, start at the
-[README](README.md); an AI agent starts at [`AGENTS.md`](AGENTS.md).
+[README](README.md); an AI agent that installs it follows
+[`INSTALLING.md`](INSTALLING.md).
 
 ## Two halves
 
@@ -54,6 +55,7 @@ name your machine gives it — the make targets find it through
    | `test-brownfield-adoption.sh` | Installing into a repository that already has registries |
    | `scripts/tests/test-eval-run.sh` | `scripts/eval-run.sh`, this repository's evaluation recorder (below) |
    | `scripts/tests/test_evidence_tool.py` | `evidence_tool.py`: what it counts, that `check` recomputes it, and that a number edited by hand fails |
+   | `scripts/tests/test-rule-budget.sh` | `check-rule-budget.sh`: a rule file over 250 lines fails, and so do all of them together with the constitution over 700 |
    | `scripts/tests/test-self-application.sh` | `check-self-application.sh`: a kit rule with no link here, a link that became a copy or points elsewhere, and a hook that cannot find the graph tool each fail |
 
 3. **Make the change.**
@@ -85,7 +87,7 @@ cause; none of these has a quiet override.
 | `registry-drift`, `registry-ids` | `CHANGELOG.md` matches its fragments; identifiers are well-shaped and unique |
 | `ci-lint-coverage` | Every check in `make lint` is invoked by a CI workflow step. It reads the workflow files; that a run completed is seen on the pull request, not here (ADR-0019) |
 | `evidence-check` | `docs/EVIDENCE.md` reproduces at the commit it is stamped with. It is generated: `make evidence`, never an edit. Commits after the stamp leave it older, not wrong. It needs the whole history: in a shallow clone `make evidence` refuses and the check verifies nothing (ADR-0023) |
-| `self-application` | `CLAUDE.md` imports the repository's `AGENTS.md`. Every shipped rule, skill, agent and command is linked under `.claude/`, and the workspace-graph hook is registered with `--tool` (ADR-0022) |
+| `self-application` | `CLAUDE.md` imports the repository's `AGENTS.md`. Every shipped rule, skill and agent is linked under `.claude/`, and the workspace-graph hook is registered with `--tool` (ADR-0022) |
 | `constitution` | `AGENTS.md` and `CLAUDE.md` link only to files that exist. The kit ships this check unchained (ADR-0009); this repository chains it |
 
 ## Adding to what the installer ships

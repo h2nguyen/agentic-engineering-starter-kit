@@ -60,18 +60,22 @@ before anything is written. That is `CLAUDE.md` or `AGENTS.md` (at the root or
 in `.claude/`), `AGENTS.override.md`, `GEMINI.md`, `.cursorrules` or
 `.github/copilot-instructions.md`; or a file under `rules`, `skills`, `agents`
 or `commands` in `.claude/` or `.cursor/`, under `instructions`, `skills`,
-`agents` or `prompts` in `.github/`, under `skills` or `agents` in `.codex/`, or
-under `.agents/skills` or `docs/agent-rules`. Settings, hooks and a personal
-`CLAUDE.local.md` do not count. Linked rules and skill directories count
-even when their contents live elsewhere. The message names what it found and
+`agents` or `prompts` in `.github/`, under `skills` or `agents` in `.codex/`,
+under `rules`, `skills` or `agents` in `.grok/`, or under `.agents/skills` or
+`docs/agent-rules`. Settings, hooks and a personal `CLAUDE.local.md` do not
+count. Linked rules and skill directories count even when their contents live
+elsewhere. The message names what it found and
 points at the Harmonize track. Once the user has approved installing beside
 those files, re-run with `--alongside-existing`; they are still never
 overwritten. Claude Code reads `AGENTS.md` by itself only while there is no
 `CLAUDE.md`, so a new `CLAUDE.md` beside your `AGENTS.md` ends with the line
-`@AGENTS.md`, which brings it in. On every other tool nothing loads the kit's rules: the
-agent opens one because the constitution links it. So beside a constitution of your own the installer
-lists the rules it does not link, and `make constitution` fails until it
-does. A re-run on an install of the kit is never stopped. The installer also
+`@AGENTS.md`, which brings it in. A personal `CLAUDE.local.md` switches
+`AGENTS.md` off in the same way: whoever keeps one in a project without a
+`CLAUDE.md` puts that line into it. On every other tool nothing loads the kit's
+rules: the agent opens one because the constitution links it. So beside a
+constitution of your own the installer lists the rules it does not link, and
+`make constitution` fails until it does. A re-run on an install of the kit is
+never stopped. The installer also
 refuses to run from a clone of the kit inside the project it installs into:
 committed with the project, it becomes an embedded repository. Clone the kit
 somewhere else (`KIT="$(mktemp -d)/kit"`); a copy of `starter-kit/` alone at
@@ -138,6 +142,14 @@ opens the ones `AGENTS.md` links to.
 - **On Windows** git may check the link out as a small text file. Delete that
   file and copy the directory instead: `cp -R .claude/skills .agents/`. Copy it
   again whenever a skill changes.
+- **Cursor has been called Grok Build since 30 November 2026.** Its desktop app
+  reads the same places as before. Its Terminal UI reads `AGENTS.md` too, but
+  looks for a project's skills in `.grok/skills/`. Link them there, also when
+  your team uses no other tool:
+  ```bash
+  mkdir -p .grok
+  [ -e .grok/skills ] || ln -s ../.agents/skills .grok/skills
+  ```
 
 ## CI on another platform
 
@@ -671,9 +683,11 @@ registries.json
 ```
 
 Biome 2 takes the same paths in `biome.json`, under `files.includes`, each
-with `!` in front and after a first entry `"**"`. markdownlint reads them from
-`.markdownlintignore`. The constitution and `.github/workflows/lint.yml` are
-your own files: format them like the rest of your project.
+with `!` in front and after a first entry `"**"`. markdownlint-cli reads them from
+`.markdownlintignore`. markdownlint-cli2 does not read that file: it takes them
+from the list `ignores` in `.markdownlint-cli2.jsonc`, a directory as
+`changelog.d/**`. The constitution and `.github/workflows/lint.yml` are your own
+files: format them like the rest of your project.
 
 The kit's Python files need nothing: they carry the lines that make Ruff,
 Black, isort, Flake8, mypy, pyright and pytest leave them out.

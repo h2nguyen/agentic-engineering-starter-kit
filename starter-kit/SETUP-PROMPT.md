@@ -50,8 +50,8 @@ memory — all encoded as files under version control.
 ## Phase 0 — Detect
 
 1. **Agentic tool.** Probe for: `.claude/` or `CLAUDE.md` → Claude Code;
-   `.cursor/` or `.cursorrules` → Cursor; `.github/copilot-instructions.md` →
-   GitHub Copilot; `AGENTS.md` → an AGENTS.md-convention tool. Several hits →
+   `.cursor/` or `.cursorrules` → Cursor, called Grok Build since November
+   2026; `.github/copilot-instructions.md` → GitHub Copilot; `AGENTS.md` → an AGENTS.md-convention tool. Several hits →
    ask which is primary. No hits → ask which tool the team will use. A team
    that works with two installs the kit for one of them: "Using two tools" in
    the kit's `starter-kit/README.md`.
@@ -374,8 +374,12 @@ Appendix A.7 — the sequence:
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` — identical for every tool | | | |
 | Enforcement | `scripts/check-*` + lint target — identical for every tool | | | |
 
-Claude Code reads `AGENTS.md` by itself only where there is no `CLAUDE.md`. With
-both, put the line `@AGENTS.md` into `CLAUDE.md`.
+Claude Code reads `AGENTS.md` by itself only where there is no `CLAUDE.md` and
+no personal `CLAUDE.local.md`. Beside one of them, put the line `@AGENTS.md` into
+it.
+
+Cursor has been called Grok Build since 30 November 2026. Its Terminal UI looks
+for a project's skills in `.grok/skills/`, so link `.agents/skills` there.
 
 Conventions move fast — if the tool's current documentation disagrees with this
 table, the documentation wins. One exception: with the kit, leave its rules
