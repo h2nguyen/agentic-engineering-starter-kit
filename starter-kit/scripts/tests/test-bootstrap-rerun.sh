@@ -1415,6 +1415,21 @@ PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null >
 [ "$rc" -eq 0 ] && ok "control — a re-run that has no registries.json to write is not stopped" \
   || bad "control: a re-run on a finished install was stopped (exit $rc)"
 
+echo "=== a target that is not the top of its git repository ==="
+# The gates look for registries.json at the top of the repository and skip
+# where there is none, and GitHub reads workflows only there: a package of a
+# monorepo got the whole kit, a green lint and not one check.
+X="$WORK/mono"; fresh_repo "$X"; mkdir -p "$X/packages/api"; echo '{}' > "$X/packages/api/package.json"
+out="$("$BOOTSTRAP" --tool claude --target "$X/packages/api" </dev/null 2>&1)"
+[[ "$out" == *"packages/api is not the top of its git repository"* ]] && [[ "$out" == *"--target $X"* ]] \
+  && ok "an install into a package says that nothing is checked there, and names the top" \
+  || bad "an install into a package of a monorepo does not say that its gates and its workflow never run"
+X="$WORK/no-git"; mkdir -p "$X"
+out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"
+[[ "$out" != *"not the top of"* ]] && ! grep -q 'not the top of' "$WORK/run1.log" \
+  && ok "control — neither the top of a repository nor a folder without git is told so" \
+  || bad "control: a target that is no subfolder is told it is one"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

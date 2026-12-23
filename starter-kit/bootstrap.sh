@@ -809,6 +809,19 @@ fi
 if [ ${#SKIPPED[@]} -gt 0 ]; then
   echo "Skipped:"; printf '  = %s\n' "${SKIPPED[@]}"
 fi
+# The gates change to the top of the repository and skip where it has no
+# registries.json: in a package of a monorepo, a green lint and not one check.
+_prefix="$(git -C "$TARGET" rev-parse --show-prefix 2>/dev/null || true)"
+if [ -n "$_prefix" ]; then
+  _top="$(git -C "$TARGET" rev-parse --show-toplevel)"
+  echo ""
+  echo "WARNING: ${_prefix%/} is not the top of its git repository. The gates look for"
+  echo "  registries.json at the top and skip where there is none, so 'make lint' checks nothing"
+  echo "  here, and GitHub reads .github/workflows/ only there. Remove what was installed here and"
+  echo "  install at the top:"
+  echo "      $0 --target $_top --tool $TOOL"
+  echo "  or, where this folder is a project of its own, run 'git init' in it first."
+fi
 echo ""
 echo "Next steps:"
 # Numbered as they apply here, in an order that works from top to bottom: a
