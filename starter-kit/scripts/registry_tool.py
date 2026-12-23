@@ -1441,7 +1441,10 @@ def cmd_init(args) -> int:
         "registries": registries,
     }
     if os.path.isdir(os.path.join(root, ".agents/skills")):
-        config["graph"] = {"nodes": {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"]}}
+        config["graph"] = {"nodes": {
+            "SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"],
+            "AGENT": [".claude/agents/*.md", ".cursor/agents/*.md", ".github/agents/*.agent.md"],
+        }}
     with open(target, "w", encoding="utf-8") as fh:
         json.dump(config, fh, indent=2)
         fh.write("\n")

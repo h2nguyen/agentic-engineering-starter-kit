@@ -290,7 +290,8 @@ with the kit's, whichever version you started from.
 
    The installer takes your agent tool from `.starter-kit-version`. If you
    installed the kit for a second tool as well, run this step once more with
-   `--tool <the other tool>`: the record names one. An install from before
+   `--tool <the other tool>`: the record names one. [Using two tools](#using-two-tools)
+   needs one install only. An install from before
    3.1.0 has no record. If such a repository carries the files of more than
    one tool — a `CLAUDE.md` beside an `AGENTS.md`, `.claude/` beside
    `.cursor/` — the installer stops before writing and lists them: add
@@ -428,7 +429,7 @@ with the kit's, whichever version you started from.
    gate and `make graph-impact` read that directory, your own skills there
    included, add this entry to `registries.json`:
    ```json
-   "graph": {"nodes": {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"]}},
+   "graph": {"nodes": {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"], "AGENT": [".claude/agents/*.md", ".cursor/agents/*.md", ".github/agents/*.agent.md"]}},
    ```
 5. **Chain any new gate into your lint target.** If you keep your own
    Makefile, its `lint:` line must name every gate the kit installed —

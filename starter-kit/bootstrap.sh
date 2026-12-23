@@ -1303,10 +1303,10 @@ case "$TOOL" in
 esac
 if [ "$TOOL" != claude ]; then
   echo "  Note ($TOOL): the skills are in $SKILLS_DIR/, which Codex, Cursor and GitHub Copilot load"
-  echo "  themselves. Left out, because they are Claude Code's: the rule-load-check skill, the"
-  echo "  workspace-graph hook ('make graph-impact NODE=…' answers what it would have said), the deny"
-  echo "  rules for .env files in settings.json (here the constitution's Secrets row is all there is)"
-  echo "  and .claude/.gitignore."
+  echo "  themselves. Left out here, because the installer adds them for Claude Code only: the"
+  echo "  rule-load-check skill, the workspace-graph hook ('make graph-impact NODE=…' answers what it"
+  echo "  would have said), the deny rules for .env files in settings.json (here the constitution's"
+  echo "  Secrets row is all there is) and .claude/.gitignore."
   [ "$TOOL" = cursor ] || echo "  To add the hook by hand: 'The same hook in Codex and in Copilot CLI' in $KIT_DIR/README.md"
   if [ "$WITH_META" -eq 1 ]; then
     echo "  Of the Level-4 layer the agent-coach subagent is left out for the same reason."

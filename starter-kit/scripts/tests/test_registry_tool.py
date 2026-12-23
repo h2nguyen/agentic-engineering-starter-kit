@@ -1093,8 +1093,15 @@ class TestInit(unittest.TestCase):
 
     def test_skills_outside_the_claude_layout_are_declared_to_the_graph(self):
         self.write(".agents/skills/release/SKILL.md", "# Release\n")
-        self.assertEqual(self.init()["graph"]["nodes"],
-                         {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"]})
+        self.assertEqual(self.init()["graph"]["nodes"]["SKILL"],
+                         [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"])
+
+    def test_and_so_are_the_places_where_other_tools_load_agents(self):
+        # The skill template ends with a hand-off to a reviewer. A reviewer in
+        # the directory Cursor or Copilot loads it from was unknown to the gate.
+        self.write(".agents/skills/release/SKILL.md", "# Release\n")
+        self.assertEqual(self.init()["graph"]["nodes"]["AGENT"],
+                         [".claude/agents/*.md", ".cursor/agents/*.md", ".github/agents/*.agent.md"])
 
     def test_a_repository_without_them_gets_no_graph_block(self):
         self.write(".claude/skills/release/SKILL.md", "# Release\n")
