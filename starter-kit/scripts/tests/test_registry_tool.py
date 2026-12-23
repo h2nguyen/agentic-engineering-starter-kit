@@ -1263,6 +1263,83 @@ class TestAdoptTolerance(RegistryTestCase):
         self.run_tool("adopt", "--registry", "changelog", "--date", "2026-09-03")
         self.assertIn("## Changed", self.read("changelog.d/2026-09-03-migrated-from-changelog.md"))
 
+    def adopt(self):
+        """Run adopt on the changelog; the exit status and all it printed."""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            status = self.run_tool("adopt", "--registry", "changelog", "--date", "2026-09-03")
+        return status, out.getvalue()
+
+    def test_released_sections_without_brackets_stay_released(self):
+        # `## 1.2.0 - <date>` and `## v1.2.0` are as common as `## [1.2.0]`.
+        # Read as prose, they were folded into [Unreleased] with everything
+        # below them, and every gate was green over the lost history.
+        released = "## 1.2.0 - 2026-06-01\n\n### Added\n\n- Accounts.\n\n## v1.1.0 (2026-03-01)\n\n- First ledger.\n"
+        self.assert_released_text_is_kept(released)
+
+    def test_released_sections_under_a_first_level_heading_stay_released(self):
+        # Some release tools write a minor release as `# [1.2.0](…)`.
+        self.assert_released_text_is_kept("# [1.2.0](https://example.invalid/c) (2026-06-01)\n\n### Added\n\n* Accounts.\n")
+
+    def assert_released_text_is_kept(self, released):
+        self.write("CHANGELOG.md", "# C\n\n## Unreleased\n\n### Added\n\n- Export.\n\n" + released)
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertTrue(self.read("CHANGELOG.md").endswith(released))
+        fragment = self.read("changelog.d/2026-09-03-migrated-from-changelog.md")
+        self.assertIn("- Export.", fragment)
+        self.assertNotIn("1.2.0", fragment)
+        self.assertNotIn("Accounts", fragment)
+
+    def test_a_category_the_registry_lacks_changes_nothing_and_is_named(self):
+        # The file was opened for writing before the region was rendered: the
+        # unknown heading raised, and CHANGELOG.md was left with 0 bytes.
+        before = "# C\n\n## [Unreleased]\n\n### Bug Fixes\n\n- Retry.\n\n## [1.0.0]\n\n- Initial.\n"
+        self.write("CHANGELOG.md", before)
+        status, out = self.adopt()
+        self.assertEqual(status, 1)
+        self.assertEqual(self.read("CHANGELOG.md"), before)
+        self.assertEqual(os.listdir(os.path.join(self.root, "changelog.d")), [])
+        self.assertIn("CHANGELOG.md:5", out)
+        self.assertIn("Bug Fixes", out)
+        # Doing what the message says finishes the job.
+        self.write("CHANGELOG.md", before.replace("### Bug Fixes", "### Fixed"))
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_entries_that_are_not_bullets_are_refused_not_dropped(self):
+        before = "# C\n\n## [Unreleased]\n\n### Added\n\n1. Export.\n2. Import.\n\n## [1.0.0]\n\n- Initial.\n"
+        self.write("CHANGELOG.md", before)
+        status, out = self.adopt()
+        self.assertEqual((status, self.read("CHANGELOG.md")), (1, before))
+        self.assertIn("CHANGELOG.md:7", out)
+
+    def test_an_empty_unreleased_section_is_adopted(self):
+        # Control for the refusal above: nothing there, nothing to refuse.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Added\n\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_an_unindented_second_line_stays_with_its_bullet(self):
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Added\n\n- Export, one row\nper account.\n\nProse.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn("- Export, one row\n  per account.\n", self.read("CHANGELOG.md"))
+        self.assertIn("<!-- Prose. -->", self.read("changelog.d/2026-09-03-migrated-from-changelog.md"))
+
+    def test_link_definitions_stay_in_the_changelog(self):
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Added\n\n- Export, see [guide].\n\n[guide]: https://example.invalid/guide\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertTrue(self.read("CHANGELOG.md").endswith("\n[guide]: https://example.invalid/guide\n"))
+        self.assertNotIn("example.invalid", self.read("changelog.d/2026-09-03-migrated-from-changelog.md"))
+
+    def test_an_unreleased_heading_with_a_link_or_a_date_is_found_and_kept(self):
+        for heading in ("## [Unreleased](https://example.invalid/compare)", "## [Unreleased] - yyyy-mm-dd"):
+            with self.subTest(heading):
+                shutil.rmtree(os.path.join(self.root, "changelog.d"))
+                self.write("CHANGELOG.md", f"# C\n\n{heading}\n\n- One.\n\n## [1.0.0]\n\n- Initial.\n")
+                self.assertEqual(self.adopt()[0], 0)
+                self.assertIn(heading + "\n", self.read("CHANGELOG.md"))
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
 
 class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
     scheme = "numeric"

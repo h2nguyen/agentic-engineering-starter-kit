@@ -1456,26 +1456,36 @@ def cmd_adopt(args) -> int:
     if reg.kind == "changelog":
         # Everything between "## [Unreleased]" and the next version's heading
         # becomes one migration fragment, category by category.
-        unreleased = re.compile(r"^##\s+\[?unreleased\]?\s*$", re.I)
-        start = next((i for i, l in enumerate(lines) if unreleased.match(l)), None)
+        rel = reg.rel(reg.output_path)
+        start = next((i for i, l in enumerate(lines) if re.match(r"##\s+\[?unreleased\b", l, re.I)), None)
         if start is None:
             raise RegistryError(
-                f"{reg.rel(reg.output_path)}:1 — no '## [Unreleased]' (or '## Unreleased') "
-                f"heading to adopt under.\n"
+                f"{rel}:1 — no '## [Unreleased]' (or '## Unreleased') heading to adopt under.\n"
                 f"  Add the line '## [Unreleased]' above the newest version and run this "
                 f"again. The versions below it stay as they are."
             )
-        if lines[start].strip() != "## [Unreleased]":
+        if re.fullmatch(r"##\s+\[?unreleased\]?\s*", lines[start], re.I) and lines[start].strip() != "## [Unreleased]":
             lines[start] = "## [Unreleased]"
             print("normalised the heading to '## [Unreleased]' (Keep a Changelog form)")
         stop = next((i for i in range(start + 1, len(lines)) if VERSION_HEADING.match(lines[i])), len(lines))
-        section = lines[start + 1:stop]
+        known = {c.lower() for c in reg.categories}
         moved: list[str] = []
+        kept: list[str] = []
+        prose: list[int] = []
         category = None
-        prose = 0
-        for line in section:
+        after_bullet = False
+        for number, line in enumerate(lines[start + 1:stop], start + 2):
             if line.startswith("### "):
                 category = line[4:].strip()
+                if category.lower() not in known:
+                    # Before anything is written: the generator refuses the
+                    # heading, and it must not find the changelog half moved.
+                    raise RegistryError(
+                        f"{rel}:{number} — '{line.strip()}' is not a category this registry "
+                        f"declares ({', '.join(reg.categories)}).\n"
+                        f"  Rename the heading to the one that fits, or add it to \"categories\" "
+                        f"in {CONFIG_NAME}, and run adopt again. Nothing was changed."
+                    )
                 moved.append(f"## {category}")
             elif line[:2] in ("- ", "* ", "+ ") or (line[:1].isspace() and line.strip()):
                 if category is None:
@@ -1492,21 +1502,36 @@ def cmd_adopt(args) -> int:
                         f"fragment if another category fits"
                     )
                 moved.append(line)
+                after_bullet = True
+                continue
+            elif after_bullet and re.match(r"[^\s#>|`~]", line):
+                moved.append(f"  {line}")  # Markdown reads this as the bullet's next line
+                continue
+            elif re.match(r"\[[^\]]+\]:\s", line):
+                kept.append(line)  # a link definition serves the whole file
             elif line.strip():
                 # Prose is not a bullet, so the generator would not render it —
                 # and a fragment rejects what it cannot render. Kept verbatim as
                 # a comment: nothing is lost, and nothing is silently dropped.
                 moved.append(f"<!-- {line.strip().replace('-->', '-- >')} -->")
-                prose += 1
+                prose.append(number)
+            after_bullet = False
         fragment = os.path.join(reg.fragments_dir, f"{date}-migrated-from-changelog.md")
-        if any(l[:2] in ("- ", "* ", "+ ") for l in moved):
+        count = sum(1 for l in moved if l[:2] in ("- ", "* ", "+ "))
+        if prose and not count:
+            raise RegistryError(
+                f"{rel}:{prose[0]} — [Unreleased] holds text and no '- ' bullet, and only "
+                f"bullets reach the generated changelog.\n"
+                f"  Write it as bullets, or delete it, and run adopt again. Nothing was changed."
+            )
+        if count:
             with open(fragment, "w", encoding="utf-8") as fh:
                 fh.write("# Migrated from CHANGELOG.md [Unreleased]\n\n" + "\n".join(moved).rstrip() + "\n")
-            print(f"moved {sum(1 for l in moved if l[:2] in ('- ', '* ', '+ '))} bullets into {reg.rel(fragment)}")
+            print(f"moved {count} bullets into {reg.rel(fragment)}")
             if prose:
-                print(f"note: {prose} line(s) of prose under [Unreleased] kept as comments in "
+                print(f"note: {len(prose)} line(s) of prose under [Unreleased] kept as comments in "
                       f"{reg.rel(fragment)} — they are not bullets, so they are not rendered")
-        lines[start + 1:stop] = ["", begin, "", end, ""]
+        lines[start + 1:stop] = ["", begin, "", end, ""] + kept
     else:
         # Every "## <ID>: <title>" block becomes its own fragment; the prose
         # above the first entry stays in the artifact as its header.
@@ -1552,12 +1577,11 @@ def cmd_adopt(args) -> int:
         lines[heads[0]:] = [begin, "", end]
         print(f"moved {count} entries into {reg.fragments}/")
 
+    # Rendered before the file is opened: a fragment that does not render must
+    # leave the artifact as it was, not empty.
+    adopted = splice(reg, "\n".join(lines).rstrip("\n") + "\n", render(reg))
     with open(reg.output_path, "w", encoding="utf-8") as fh:
-        fh.write("\n".join(lines).rstrip("\n") + "\n")
-    with open(reg.output_path, encoding="utf-8") as fh:
-        current = fh.read()
-    with open(reg.output_path, "w", encoding="utf-8") as fh:
-        fh.write(splice(reg, current, render(reg)))
+        fh.write(adopted)
     print(f"installed the generated region in {reg.rel(reg.output_path)} and regenerated")
     return 0
 
