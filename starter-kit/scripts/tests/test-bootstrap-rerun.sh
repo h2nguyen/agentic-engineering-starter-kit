@@ -1430,6 +1430,26 @@ out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"
   && ok "control — neither the top of a repository nor a folder without git is told so" \
   || bad "control: a target that is no subfolder is told it is one"
 
+echo "=== files git ignores are named ==="
+# `*.d` is a common line in C and C++ projects, and both fragment directories
+# end in .d: entries stayed on one machine, and a fresh clone failed the drift
+# gate with the advice to regenerate, which would have deleted them.
+X="$WORK/ignored"; fresh_repo "$X"; printf '*.o\n*.d\n.claude/\n' > "$X/.gitignore"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/ignored.log" 2>&1
+grep -q "\.gitignore:2: '\*\.d' .*changelog\.d/" "$WORK/ignored.log" \
+  && grep -q "\.gitignore:3: '\.claude/' .*\.claude/rules/" "$WORK/ignored.log" \
+  && ok "installed files that git ignores are named, with the line that hides them" \
+  || bad "the installer does not say that git ignores files it installed"
+printf '!changelog.d/\n!docs/DEBUGGING-KNOWLEDGE-BASE.d/\n!.claude/\n' >> "$X/.gitignore"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/ignored2.log" 2>&1
+! grep -q "gitignore:" "$WORK/ignored2.log" && [ -z "$(git -C "$X" status --short --ignored | grep '^!!')" ] \
+  && ok "and the exceptions the message asks for end it" \
+  || bad "the exceptions the message asks for do not end it"
+X="$WORK/ignored-control"; fresh_repo "$X"; printf 'node_modules/\ndist/\n*.log\n' > "$X/.gitignore"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/ignored3.log" 2>&1
+! grep -q "gitignore:" "$WORK/ignored3.log" && ok "control — a .gitignore that hides none of them is not mentioned" \
+  || bad "control: a .gitignore that hides no installed file is reported"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

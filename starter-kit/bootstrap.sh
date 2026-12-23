@@ -822,6 +822,25 @@ if [ -n "$_prefix" ]; then
   echo "      $0 --target $_top --tool $TOOL"
   echo "  or, where this folder is a project of its own, run 'git init' in it first."
 fi
+# What git ignores stays on this machine: the gates pass here and fail in the
+# next clone. `*.d`, usual in C projects, hides both fragment directories.
+# A match on a `!` pattern is an exception: that file is not ignored.
+_ignored="$(printf '%s\n' ${INSTALLED[@]+"${INSTALLED[@]}"} ${SKIPPED[@]+"${SKIPPED[@]}"} | sed 's/ (.*//' \
+  | while IFS= read -r _p; do if [ -e "$TARGET/$_p" ]; then printf '%s\n' "$_p"; fi; done \
+  | git -C "$TARGET" check-ignore -v --stdin 2>/dev/null \
+  | awk -F '\t' '{ match($1, /:[0-9]+:/); at = substr($1, 1, RSTART + RLENGTH - 1); what = substr($1, RSTART + RLENGTH)
+      if (what ~ /^!/) next
+      if (!($1 in n)) { order[++rules] = $1; head[$1] = at " \047" what "\047 hides" }
+      if (++n[$1] <= 3) head[$1] = head[$1] " " $2 }
+      END { for (i = 1; i <= rules; i++) { r = order[i]; print head[r] (n[r] > 3 ? " and " (n[r] - 3) " more" : "") } }' || true)"
+if [ -n "$_ignored" ]; then
+  echo ""
+  echo "WARNING: git ignores files of this install. They reach no commit, so 'make lint' passes"
+  echo "  here and fails in the next clone:"
+  printf '%s\n' "$_ignored" | sed 's/^/      /'
+  echo "  Take the line out, or add an exception below it for each directory it hides, such as"
+  echo "  '!changelog.d/'."
+fi
 echo ""
 echo "Next steps:"
 # Numbered as they apply here, in an order that works from top to bottom: a
