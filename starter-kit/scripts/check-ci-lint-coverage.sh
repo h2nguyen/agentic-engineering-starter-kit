@@ -100,9 +100,9 @@ prereqs="$(awk '{ while (sub(/\\$/, " ") && (getline more) > 0) $0 = $0 more; pr
 all_prereqs="$(make -f "$MAKEFILE" -pq : 2>/dev/null \
   | sed -n "/=/!s/^${TARGET}::* *//p" | tr ' ' '\n' | sed '/^$/d; /^|$/d' || true)"
 case "$prereqs" in *'$'*) prereqs="${all_prereqs:-$prereqs}" ;; esac
-# The first line as it is written. Up to 5.0.0 this gate took a variable and a
-# closing backslash on it for targets, and an allowlist entry was the way past.
-written="$(sed -n "s/^${TARGET}:[[:space:]]*//p" "$MAKEFILE" | head -1 | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
+# The first line as it is written. Up to 5.0.0 this gate took every word on it for
+# a target, a variable or a backslash too, and an allowlist entry was the way past.
+written="$(sed -n "s/^${TARGET}:[[:space:]]*//p" "$MAKEFILE" | head -1 | sed 's/#.*//' | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
 listed() { # $1 = target; $2 = a list, one per line
   case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
   return 1
@@ -337,7 +337,7 @@ def run_targets(script):
 
 def triggers(workflow):
     on = workflow.get("on", workflow.get("true"))
-    return {on} if isinstance(on, str) else set(on or [])
+    return {on} if isinstance(on, str) else {name for name in on or [] if isinstance(name, str)}
 
 
 def working_directory(scope):
@@ -430,7 +430,7 @@ runs_target() { listed "$1" "$ci_targets"; } # $1 = make target name
 exempt=""; hiding=""
 [ ! -f "$ALLOWLIST" ] || exempt="$(sed 's/#.*//; s/[[:space:]]*$//' "$ALLOWLIST")"
 while read -r entry; do
-  case "$entry" in *'$'*|\\) if listed "$entry" "$written"; then hiding="$hiding $entry"; fi ;; esac
+  if [ -n "$entry" ] && listed "$entry" "$written" && ! listed "$entry" "$prereqs"; then hiding="$hiding $entry"; fi
 done <<< "$exempt"
 
 # The simple, total case: CI runs the aggregate, so nothing can fall out of it.

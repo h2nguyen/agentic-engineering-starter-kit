@@ -334,6 +334,17 @@ printf '.claude/skills\n' > "$R/.starter-kit-declined"
   && ok "and the install without the kit's skills lints green" \
   || { bad "an install with the skills declined fails its lint:"; grep -E '^FAIL|Error' "$WORK/declined-first-lint.log" | head -3 | sed 's/^/         /'; }
 
+# A skill of several files was copied as a folder, and the list asked about the
+# folder only: the lines below did nothing, and nothing said so.
+R="$WORK/declined-inside"; fresh_repo "$R"
+printf '%s\n' '.claude/skills/semver/tests/' '.claude/skills/ai-engineering-workspace-audit/SKILL.md' > "$R/.starter-kit-declined"
+"$BOOTSTRAP" --tool claude --with-meta --target "$R" > "$WORK/declined-inside.log" 2>&1
+[ ! -e "$R/.claude/skills/semver/tests" ] && [ ! -e "$R/.claude/skills/ai-engineering-workspace-audit" ] \
+  && [ -x "$R/.claude/skills/semver/scripts/semver_tool.py" ] \
+  && [ "$(grep -c 'declined in \.starter-kit-declined' "$WORK/declined-inside.log")" -eq 2 ] \
+  && ok "a folder or a file inside a skill stays out too, and the rest of the skill goes in" \
+  || bad "a declined part of a skill was installed: $(cd "$R" && find .claude/skills -path '*semver/tests*' -o -path '*workspace-audit*' | tr '\n' ' ')"
+
 # The two files the installer writes without copying one: it extends the first
 # and infers the second, and asked the list about neither.
 R="$WORK/declined-written"; fresh_repo "$R"; echo '* text=auto' > "$R/.gitattributes"
@@ -880,6 +891,16 @@ listed="$(sed -n '/not committed/,/^Next steps/p' "$WORK/open-env.out")"
   && [[ "$(printf '%s' "$listed" | tr -s ' \n' '  ')" == *"Leave every .env file out of that commit"*"?? services/"* ]] \
   && ok "and the warning about uncommitted files does not send it into a commit" \
   || bad "the warning about uncommitted files asks for a commit with .env in it: $(printf '%s' "$listed" | tr -s ' \n' '  ' | cut -c1-300)"
+# `git add -A` ran before the installer: the file is no longer untracked.
+X="$WORK/staged-env"; fresh_repo "$X"; mkdir "$X/cfg"; echo a > "$X/a.txt"; echo K= > "$X/.env.example"; git -C "$X" add -A
+"$BOOTSTRAP" --tool agents --target "$X" > "$WORK/staged-control.out" 2>&1
+X="$WORK/staged-env2"; fresh_repo "$X"; mkdir "$X/cfg"; echo K=1 > "$X/cfg/.env"; git -C "$X" add -A
+"$BOOTSTRAP" --tool agents --target "$X" > "$WORK/staged-env.out" 2>&1
+flat "$WORK/staged-env.out" | grep 'Leave every \.env file out of that commit.*A cfg/\.env' >/dev/null \
+  && ! grep -q 'Leave every' "$WORK/staged-control.out" \
+  && ok "also where it is staged already; a staged .env.example is no reason for that sentence" \
+  || bad "the warning asks for a commit of a .env that is staged, or warns of a .env.example"
+X="$WORK/open-env"
 printf '.env\n.env.local\n' > "$X/.gitignore"
 "$BOOTSTRAP" --tool agents --target "$X" > "$WORK/open-env2.out" 2>&1
 ! grep -q 'git does not ignore' "$WORK/open-env2.out" && ok "control — once git ignores them, the run says nothing" \
@@ -1535,13 +1556,13 @@ nested_kit() { # $1 = dir to make into a copy of the kit's repository
 }
 N="$WORK/nested-clone"; fresh_repo "$N"; nested_kit "$N/agentic-engineering-starter-kit"
 git -C "$N/agentic-engineering-starter-kit" init -q -b main
-out="$("$N/agentic-engineering-starter-kit/starter-kit/bootstrap.sh" --tool claude --target "$N" </dev/null 2>&1)"; rc=$?
+out="$("$N/agentic-engineering-starter-kit/starter-kit/bootstrap.sh" --tool claude --with-meta --target "$N" </dev/null 2>&1)"; rc=$?
 left="$(git -C "$N" status --short | grep -v '^?? agentic-engineering-starter-kit/$')"
 [ "$rc" -ne 0 ] && [ -z "$left" ] \
   && ok "a clone of the kit inside the target is refused, and nothing is written" \
   || bad "nested clone: exit $rc, wrote: $(echo "$left" | tr '\n' ' ')"
-[[ "$out" == *"outside"* ]] && [[ "$out" == *"mktemp -d"* ]] \
-  && ok "and the refusal says how to clone it outside the project" \
+[[ "$out" == *"outside"* ]] && [[ "$out" == *"mktemp -d"* ]] && [[ "$out" == *"--target $N --tool claude --with-meta"* ]] \
+  && ok "and the refusal says how to clone it outside the project, with every option of this run" \
   || bad "the nested-clone refusal does not say where to clone instead: $(printf '%s' "$out" | head -3 | tr '\n' ' ')"
 N="$WORK/nested-copy"; fresh_repo "$N"; nested_kit "$N/vendor/kit"
 "$N/vendor/kit/starter-kit/bootstrap.sh" --tool claude --target "$N" </dev/null >/dev/null 2>&1; rc=$?
@@ -1582,6 +1603,22 @@ out="$(PATH="$WORK/half-bin:$PATH" "$BOOTSTRAP" --tool claude --target "$X" </de
 grep -q '^# >>> starter-kit registries' "$X/.gitattributes" && [ -n "$(created "$out")" ] && [[ "$(created "$out")" != *gitattributes* ]] \
   && ok "and the files it says to remove leave out the project's own .gitattributes, to which a block was added" \
   || bad "the message asks to remove a file of the project's own"
+# The same for that block. The file is the project's own, so it stays; a second run
+# took the half for the whole and said nothing.
+X="$WORK/half-block"; fresh_repo "$X"; echo "* text=auto" > "$X/.gitattributes"; mkdir -p "$WORK/half-grep"
+{ echo '#!/bin/sh'
+  echo 'case "$*" in *gitattributes.template*) echo "grep: write error: No space left on device" >&2; exit 2 ;; esac'
+  echo "exec '$(command -v grep)' \"\$@\""; } > "$WORK/half-grep/grep"; chmod +x "$WORK/half-grep/grep"
+out="$(PATH="$WORK/half-grep:$PATH" "$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [[ "$out" == *"could not write .gitattributes"*"may stand at the end of .gitattributes"* ]] \
+  && grep -q '^\* text=auto' "$X/.gitattributes" \
+  && ok "a block that could not be added whole ends the run, which says to take the half out again" \
+  || bad "a block added halfway: exit $rc, .gitattributes has $(wc -l < "$X/.gitattributes" 2>/dev/null | tr -d ' ') lines: $(printf '%s\n' "$out" | grep -m1 gitattributes)"
+X="$WORK/no-init"; fresh_repo "$X"; mkdir "$X/scripts"; echo 'raise SystemExit("no such command")' > "$X/scripts/registry_tool.py"
+out="$("$BOOTSTRAP" --tool claude --alongside-existing --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [[ "$out" == *"could not write registries.json"* ]] \
+  && ok "and so does a registries.json that the tool did not write" \
+  || bad "registries.json was not written, and the run ended with exit $rc"
 X="$WORK/dangling-link"; fresh_repo "$X"
 if ln -s nowhere.mk "$X/Makefile" 2>/dev/null && [ -L "$X/Makefile" ]; then
   out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
@@ -1771,8 +1808,10 @@ out="$(PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --with-meta --sourc
   && ok "and the next run, with Python, is a first install" \
   || bad "the run after a failed one is taken for a re-run"
 PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null >/dev/null 2>&1; rc=$?
-[ "$rc" -eq 0 ] && ok "control — a re-run that has no registries.json to write is not stopped" \
-  || bad "control: a re-run on a finished install was stopped (exit $rc)"
+X="$WORK/no-python-declined"; fresh_repo "$X"; echo registries.json > "$X/.starter-kit-declined"
+PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null >/dev/null 2>&1; rc2=$?
+[ "$rc" -eq 0 ] && [ "$rc2" -eq 0 ] && ok "control — a run that has no registries.json to write is not stopped" \
+  || bad "control: a run was stopped that writes no registries.json (exit $rc on a re-run, $rc2 where it is declined)"
 
 echo "=== no make on the machine ==="
 # Every step the installer prints runs through make, and Git Bash on Windows
@@ -1801,6 +1840,15 @@ out="$("$BOOTSTRAP" --tool claude --source-paths './src/**, lib/**' --target "$X
 [[ "$out" == *"--source-paths 'packages/my api/src/**,packages/my api/lib/**'"* ]] \
   && ok "and the command for the top names the source paths from there" \
   || bad "the command for the top has source paths that lead nowhere: $(printf '%s\n' "$out" | grep -- '--target' | sed 's/^ *//')"
+# Nobody was asked about the workspace at the top.
+X="$WORK/mono-own"; fresh_repo "$X"; mkdir -p "$X/packages/api/.claude/rules"
+echo "# ours" > "$X/CLAUDE.md"; echo "# ours" > "$X/packages/api/.claude/rules/house.md"
+out="$("$BOOTSTRAP" --tool claude --alongside-existing --target "$X/packages/api" </dev/null 2>&1)"
+cmd="$(printf '%s\n' "$out" | grep -F -- "--target $X --tool" | head -1)"
+out="$(eval "$cmd" </dev/null 2>&1)"; rc=$?
+[ -n "$cmd" ] && [ "$rc" -ne 0 ] && [[ "$out" == *"STOP: "*"CLAUDE.md"* ]] \
+  && ok "and leaves out --alongside-existing, which was said about the package" \
+  || bad "pasted, the command for the top does not stop at the workspace there (exit $rc): ${cmd:-no command}"
 X="$WORK/no-git"; mkdir -p "$X"
 out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"
 [[ "$out" != *"not the top of"* ]] && ! grep -q 'not the top of' "$WORK/run1.log" \
@@ -1830,6 +1878,15 @@ if ln -s ../.agents/skills "$X/.claude/skills" 2>/dev/null && [ -L "$X/.claude/s
   grep -q "\.gitignore:1: '\*\.d' .*changelog\.d/" "$WORK/ignored-link.log" \
     && ok "also where the skills lie behind a symbolic link" \
     || bad "with .claude/skills a link, the files git ignores are not named"
+fi
+X="$WORK/docs-repo"; fresh_repo "$X"; echo d > "$X/d.md"; git -C "$X" add -A; git -C "$X" commit -q -m d
+X="$WORK/ignored-submodule"; fresh_repo "$X"; printf '*.d\n' > "$X/.gitignore"
+if git -C "$X" -c protocol.file.allow=always submodule --quiet add "$WORK/docs-repo" docs >/dev/null 2>&1; then
+  "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/ignored-submodule.log" 2>&1
+  grep -q "\.gitignore:1: '\*\.d' .*changelog\.d/" "$WORK/ignored-submodule.log" \
+    && ok "and where docs/ is a submodule" || bad "with docs/ a submodule, the files git ignores are not named"
+else
+  echo "  skip — git adds no submodule here"
 fi
 X="$WORK/ignored-control"; fresh_repo "$X"; printf 'node_modules/\ndist/\n*.log\n' > "$X/.gitignore"
 "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/ignored3.log" 2>&1
@@ -1897,6 +1954,18 @@ out="$(flat "$WORK/own-lint-yml.log")"
 [[ "$out" == *".github/workflows/lint.yml was already here"*"run 'make lint'"* ]] && [[ "$out" != *"the installed workflow runs"* ]] \
   && ok "a lint.yml of the project's own: the run says that it has to run 'make lint'" \
   || bad "a lint.yml of the project's own: nothing says that no CI runs the kit's gates"
+left=""
+for run in "make -s lint" "make -j4 lint" "make eslint lint" "make CI=1 lint" "make lint-js" "make -C web lint" "npm run make-lint"; do
+  X="$WORK/runs-lint"; rm -rf "$X"; fresh_repo "$X"; mkdir -p "$X/.github/workflows"
+  printf 'name: lint\non: [pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: %s\n' "$run" > "$X/.github/workflows/lint.yml"
+  "$BOOTSTRAP" --tool agents --target "$X" </dev/null > "$WORK/runs-lint.log" 2>&1
+  said=no; grep -q 'lint.yml was already here' "$WORK/runs-lint.log" && said=yes
+  case "$run" in *-js|*-C*|npm*) want=yes ;; *) want=no ;; esac
+  [ "$said" = "$want" ] || left="$left [$run: $said]"
+done
+[ -z "$left" ] && ok "one that runs lint with options or beside another target is not told so, one that runs another lint is" \
+  || bad "what the run says about a lint.yml that was already here is wrong for:$left"
+X="$WORK/own-lint-yml"
 printf 'include registry.mk\nlint: registry-drift registry-ids kb-shape graph-links ci-lint-coverage\n' >> "$X/Makefile"
 out="$( cd "$X" && make ci-lint-coverage 2>&1 )"; rc=$?
 [ "$rc" -eq 0 ] && [[ "$out" == *"NOTE: "*"registry-drift"*"Have CI run 'make lint'"* ]] \
@@ -1988,6 +2057,13 @@ for mf in makefile GNUmakefile; do
   [ "$rc" -eq 0 ] && [[ "$out" == *check-registry-drift.sh* ]] && [[ "$out" != *"SKIP: no Makefile"* ]] \
     && ok "$mf: and with those two lines 'make lint' runs them" || bad "$mf: the two lines do not chain the gates (exit $rc)"
 done
+
+# Rules for GNU make in one file, and a small Makefile for another make.
+X="$WORK/mk-both"; fresh_repo "$X"; printf 'lint:\n\t@echo ours\n' > "$X/GNUmakefile"; printf 'lint:\n\tgmake lint\n' > "$X/Makefile"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/mk-both.log" 2>&1
+grep -q "your GNUmakefile\. Its 'make lint' does not reach" "$WORK/mk-both.log" \
+  && ok "with a GNUmakefile and a Makefile there, the lines are for the one that make reads" \
+  || bad "the gates are to be chained into a file make does not read: $(grep "Its 'make lint'" "$WORK/mk-both.log")"
 
 # '%: ; @:' passes words on to a target. It answers for a target that is not
 # there, so the run left 'include registry.mk' out, and every gate did nothing.

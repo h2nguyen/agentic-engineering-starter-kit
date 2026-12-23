@@ -629,12 +629,12 @@ the file:
 
 ```text
 # one path per line, relative to the repository root; a reason after '#'
-.claude/skills/semver/                   # the organisation plugin ships it
-.claude/skills/prompt-enhancer/SKILL.md  # same
+.claude/skills/semver/           # the organisation plugin ships it
+.claude/skills/prompt-enhancer/  # same
 ```
 
 A listed file is not installed; a listed directory covers everything beneath
-it. The installer reports each as "declined" under "Skipped", and never
+it. To leave a skill out, list its directory. The installer reports each as "declined" under "Skipped", and never
 writes to the list. The list is yours and states an intent — it is not a
 record of what is installed: `.starter-kit-version` names the kit, not the files (ADR-0024 in the kit's repository).
 

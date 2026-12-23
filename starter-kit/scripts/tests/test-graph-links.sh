@@ -384,6 +384,31 @@ contract_shape_gate_reads_entries() {
     || ok "control: an entry below a code block that is never closed is still checked"
 }
 
+# A block read too long hides what stands below it: here a broken Related line and
+# a heading that is no entry, each in plain sight.
+contract_shape_gate_ends_a_block_where_it_ends() {
+  local repo="$WORK/blocks" kb entry out
+  scaffold "$repo" .claude/rules
+  kb="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; entry="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-14-flaky-fixture.md"
+  hides() { # $1 = what the case is; $2 = the Symptom's lines
+    write_entry "$repo" flaky-fixture "not a token"
+    awk -v s="$2" '/^\*\*Symptom:/ { print "**Symptom:** the log says\n" s "\n"; next } { print }' "$entry" > "$repo/entry.new"
+    mv "$repo/entry.new" "$entry"
+    ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+    out="$(shape_gate "$repo")" && { bad "$1 hides the broken Related line below it"; show "$out"; } || ok "$1 hides nothing below it"
+  }
+  # shellcheck disable=SC2016
+  hides "a line that begins and ends with backticks" '```npm ERR! code ELIFECYCLE```'
+  # shellcheck disable=SC2016
+  hides "a block with a line such as \`\`\`bash in it" '```text\none\n```bash\ntwo\n```'
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # shellcheck disable=SC2016
+  { printf '# Debugging Knowledge Base\n\n```\nnever closed\n\n'; sed 1d "$kb" | awk '{ print } /BEGIN GENERATED: / { print "\n## Not an entry" }'; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$kb"
+  out="$(shape_gate "$repo")" && { bad "a block never closed in the introduction hides a heading in the region"; show "$out"; } \
+    || ok "a block never closed in the introduction hides nothing in the region"
+}
+
 # A knowledge base often shows its own format above the entries. `adopt` leaves
 # such a sample where it is, and this gate then asked for the sample's fields.
 contract_shape_gate_leaves_samples_alone() {
@@ -476,6 +501,7 @@ fi
 echo ""
 echo "=== contract: the shape gate reads entries ==="
 contract_shape_gate_reads_entries
+contract_shape_gate_ends_a_block_where_it_ends
 contract_shape_gate_leaves_samples_alone
 contract_shape_gate_reads_registries_json
 contract_shape_gate_knows_recorded_pairs

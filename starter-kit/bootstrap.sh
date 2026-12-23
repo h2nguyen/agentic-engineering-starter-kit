@@ -443,6 +443,7 @@ not_written() { # $1 = target-relative path; $2 = "mine" where the file was here
   {
     echo "ERROR: could not write $1 in $TARGET. The line above says why."
     echo "The install stopped there and is not complete."
+    [ "${2:-}" != mine ] || echo "Half of the kit's block may stand at the end of $1: take it out again first."
     if [ -n "$_new" ]; then
       echo "This run had created:"; printf '%s' "$_new"
       echo "Remove the cause and these files, then run the same command again."
@@ -477,8 +478,7 @@ retarget_rule_links() { # $1 = target-relative file: rewrite .claude/rules/ link
 }
 
 install_dir() { # $1 = kit-relative src dir, $2 = target-relative dst dir
-  local src="$KIT_DIR/$1" dst="$TARGET/$2"
-  if there "$dst"; then
+  if there "$TARGET/$2"; then
     SKIPPED+=("$2 (already exists — left untouched)")
     return 1
   fi
@@ -486,9 +486,7 @@ install_dir() { # $1 = kit-relative src dir, $2 = target-relative dst dir
     SKIPPED+=("$2/ (declined in $DECLINE_LIST)")
     return 1
   fi
-  { mkdir -p "$(dirname "$dst")" && cp -r "$src" "$dst"; } || not_written "$2/"
-  INSTALLED+=("$2/")
-  return 0
+  install_tree "$1" "$2"  # file by file: the decline list may name one of them
 }
 
 install_tree() { # $1 = kit-relative src dir, $2 = target-relative dst dir
@@ -663,9 +661,9 @@ install_file scripts/python.sh scripts/python.sh x || true
 # make reads the first of GNUmakefile, makefile and Makefile, and no other: beside
 # one of the first two, the kit's file would lie there unread.
 _own_makefile=""
-if [ ! -e "$TARGET/Makefile" ]; then
-  for _mk in makefile GNUmakefile; do if [ -e "$TARGET/$_mk" ]; then _own_makefile="$_mk"; fi; done
-fi
+for _mk in makefile GNUmakefile; do  # -ef: on a disk that ignores case, `makefile` is the Makefile
+  if [ -e "$TARGET/$_mk" ] && ! [ "$TARGET/$_mk" -ef "$TARGET/Makefile" ]; then _own_makefile="$_mk"; fi
+done
 if [ -n "$_own_makefile" ]; then
   SKIPPED+=("Makefile (make reads your $_own_makefile, and would never read this one)")
   MAKEFILE_KEPT=1
@@ -684,9 +682,9 @@ if [ -f "$TARGET/.gitattributes" ]; then
     SKIPPED+=(".gitattributes (declined in $DECLINE_LIST)")
   else
     {
-      printf '\n# %s\n' "$ATTRIBUTES_MARK"
-      grep -vE '^#|^$' "$KIT_DIR/gitattributes.template"
-      printf '# <<< starter-kit registries <<<\n'
+      printf '\n# %s\n' "$ATTRIBUTES_MARK" \
+        && grep -vE '^#|^$' "$KIT_DIR/gitattributes.template" \
+        && printf '# <<< starter-kit registries <<<\n'
     } >> "$TARGET/.gitattributes" || not_written .gitattributes mine
     INSTALLED+=(".gitattributes (registry block appended to your existing file)")
   fi
@@ -937,7 +935,8 @@ if [ -n "$_prefix" ]; then
   echo "  registries.json at the top and skip where there is none, so 'make lint' checks nothing"
   echo "  here, and GitHub reads .github/workflows/ only there. Remove what was installed here and"
   echo "  install at the top:"
-  echo "      $(q "$0") --target $(q "$_top") $(SOURCE_PATHS="$_paths"; given_options)"
+  # Not --alongside-existing: that was agreed to for this folder, not for the top.
+  echo "      $(q "$0") --target $(q "$_top") $(ALONGSIDE=0; SOURCE_PATHS="$_paths"; given_options)"
   echo "  or, where this folder is a project of its own, run 'git init' in it first."
 fi
 # What git ignores stays on this machine: the gates pass here and fail in the
@@ -991,7 +990,8 @@ if [ -n "$_env" ]; then UNFINISHED="$(printf '%s\n' "$UNFINISHED" | grep -vxF "$
 if [ "$RERUN" -eq 0 ] && [ -n "$UNFINISHED" ]; then
   echo ""
   echo "WARNING: these files had changes before this run that are not committed. Commit or stash them"
-  if [ -n "$_env" ]; then
+  if [ -n "$_env" ] || printf '%s\n' "$UNFINISHED" | grep -vE '\.env\.(example|sample|template)"?$' \
+       | grep -E '[ /"]\.env(\.[^/]*)?"?$' >/dev/null; then  # staged ones are in no list of untracked files
     echo "  first, and only them, or the commit of this install takes them in. Leave every .env file out"
     echo "  of that commit, also one inside a folder named here:"
   else
@@ -1047,6 +1047,12 @@ say_makefile() {
   echo "     The 'lint' line you have stays as it is: make runs what both lines name. If it does not"
   echo "     run your tests, your linter and your type check, put their targets on the new line too:"
   echo "     a CI job that runs 'make lint' runs nothing else."
+}
+# With options and beside other targets too; `make -C web lint` is another folder's.
+a_workflow_runs_lint() {
+  cat "$TARGET"/.github/workflows/*.y*ml 2>/dev/null \
+    | grep -E '(^|[^[:alnum:]_.-])g?make([[:space:]]+[^[:space:];&|]+)*[[:space:]]+lint([^[:alnum:]_.-]|$)' \
+    | grep -vE '[[:space:]](-C|-f|--directory|--file|--makefile)' >/dev/null
 }
 # GitHub names a check after the job's `name:`, or else its key; a matrix and a
 # called workflow add to that name. Prints each other workflow with a check `lint`.
@@ -1225,8 +1231,7 @@ else
     echo "       a target each, named on the 'lint:' line: a CI job that runs 'make lint' runs nothing"
     echo "       else."
   fi
-  if kept .github/workflows/lint.yml \
-     && ! cat "$TARGET"/.github/workflows/*.y*ml 2>/dev/null | grep 'make lint' >/dev/null; then
+  if kept .github/workflows/lint.yml && ! a_workflow_runs_lint; then
     echo "     - .github/workflows/lint.yml was already here, and no workflow runs 'make lint', so no"
     echo "       CI runs the kit's gates. Have one that starts on a pull request run 'make lint', after"
     echo "       the steps that set up Python 3 and what your project's tests need."

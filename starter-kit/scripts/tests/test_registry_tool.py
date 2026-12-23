@@ -1601,6 +1601,19 @@ class TestInit(unittest.TestCase):
                 self.assertEqual(rt.main(["check", "--registry", "adr"]), 1)  # both claim ADR-0007
                 os.remove(f"docs/decisions/{name}")
 
+    def test_a_sample_entry_does_not_decide_the_knowledge_bases_scheme(self):
+        # The format shown at the top is no entry: init froze a project's date-named
+        # entries out, because the sample had a number.
+        for opened, closed in (("```markdown", "```"), ("<!--", "-->")):
+            with self.subTest(opened):
+                sample = f"# KB\n\n{opened}\n## BUG-0001: Title\n{closed}\n\n"
+                self.write("docs/DEBUGGING-KNOWLEDGE-BASE.md", sample)
+                self.assertEqual(self.registry(self.init("--force"), "debugging-kb")["id_scheme"], "slug")
+                # Control: the same heading outside the block is an entry.
+                self.write("docs/DEBUGGING-KNOWLEDGE-BASE.md", sample + "## ISSUE-042: Real\n")
+                kb = self.registry(self.init("--force"), "debugging-kb")
+                self.assertEqual((kb["id_scheme"], kb["id_prefix"], kb["id_width"]), ("numeric", "ISSUE", 3))
+
     def test_one_file_without_a_number_does_not_hide_the_convention_of_the_others(self):
         self.write("docs/adr/0001-first.md", self.MADR % "First")
         self.write("docs/adr/0002-second.md", self.MADR % "Second")
@@ -1898,6 +1911,16 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertIn(hidden, below)
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
         self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.1.0"), 0)
+
+    def test_a_sample_of_the_format_is_not_taken_for_the_section(self):
+        sample = "```markdown\n## [Unreleased]\n\n### Added\n\n- A sample.\n```"
+        self.write("CHANGELOG.md", f"# C\n\nWrite it like this:\n\n{sample}\n\n## [Unreleased]\n\n"
+                                   "### Added\n\n- The real one.\n\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        above, region = self.read("CHANGELOG.md").split("BEGIN GENERATED: changelog", 1)
+        self.assertIn(sample, above)
+        self.assertIn("- The real one.", region)
+        self.assertNotIn("A sample.", region)
 
     def test_headings_kept_in_a_comment_are_no_empty_headings_of_a_release(self):
         # They stay below the region, so a release puts its section above them.

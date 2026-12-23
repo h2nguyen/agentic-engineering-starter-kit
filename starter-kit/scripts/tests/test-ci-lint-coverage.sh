@@ -331,6 +331,14 @@ scenario_files "a called workflow runs in its own directory, whatever default it
   "lint.yml=$REUSABLE" \
   "ci.yml=name: caller\non:\n  pull_request:\ndefaults:\n  run:\n    working-directory: elsewhere\njobs:\n  call:\n    uses: ./.github/workflows/lint.yml\n"
 
+# GitHub accepts names in that list and nothing else. The gate ended in a Python error.
+dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
+printf '%b' "$MAKEFILE" > "$dir/Makefile"
+printf 'name: x\non:\n  - push:\n      branches: [main]\njobs:\n  a:\n    steps:\n      - run: make lint\n' > "$dir/.github/workflows/ci.yml"
+out="$( cd "$dir" && "$GATE" 2>&1 )" && bad "a workflow with a trigger list GitHub refuses counts as coverage" \
+  || { [[ "$out" == *"run in no workflow"* && "$out" != *Traceback* ]] && ok "a trigger list GitHub refuses starts nothing, and the gate says so" \
+       || bad "a trigger list GitHub refuses: $(printf '%s\n' "$out" | tail -1)"; }
+
 # --- another platform runs the CI ---------------------------------------------
 beside() { # $1 = the workflow's trigger, $2 = another platform's file, or nothing → output, status
   local dir; dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
@@ -355,6 +363,16 @@ scenario "an exempted make variable is no stale entry, and exempts what stands i
   'CHECKS := alpha beta\nlint: $(CHECKS) gamma\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n" '$(CHECKS)  # run by hand\n'
 scenario "an exempted closing backslash is no stale entry, and exempts the lines below it" 0 \
   'lint: gamma \\\n  alpha beta\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n" '\\  # the line goes on\n'
+scenario "nor is one for the pieces of a make function on the line" 0 \
+  'lint: eslint $(addprefix check-,js py)\neslint check-js check-py:\n\t@true\n' \
+  "${HEADER}      - run: make eslint check-js check-py\n" '$(addprefix\ncheck-,js\npy)\n'
+scenario "nor one for a last name that touches the backslash" 0 \
+  'lint: gamma tsc\\\n  alpha\nalpha gamma tsc:\n\t@true\n' "${HEADER}      - run: make gamma tsc alpha\n" 'tsc\\\n'
+scenario "control: a word of the line's help text is stale in the list, and exempts nothing" 1 \
+  'CHECKS := alpha beta\nlint: $(CHECKS) gamma  ## run all\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n" 'run\n'
+scenario "control: a target that make takes from no place on the line is stale in the list" 1 \
+  'lint: eslint $(addprefix check-,js py)\neslint check-js check-py:\n\t@true\n' \
+  "${HEADER}      - run: make eslint check-js check-py\n" 'check-go\n'
 scenario "control: without the entry the targets in the variable have to run in CI" 1 \
   'CHECKS := alpha beta\nlint: $(CHECKS) gamma\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n"
 scenario "control: an exemption for a variable that is not on the line is stale" 1 \
@@ -372,6 +390,8 @@ installed() { # $1 = gate scripts present in scripts/, $2 = gate scripts the lin
   for gate in $1; do : > "$dir/scripts/$gate"; done
   { printf 'lint:\n'; for gate in $2; do printf '\t@./scripts/%s\n' "$gate"; done; } > "$dir/Makefile"
   printf "${HEADER}      - run: make lint\n" > "$dir/.github/workflows/lint.yml"
+  [ -z "${3:-}" ] || { printf 'name: w\non:\n  schedule:\n    - cron: "1 1 * * 1"\njobs:\n  a:\n    steps:\n      - run: ls\n' \
+    > "$dir/.github/workflows/lint.yml"; : > "$dir/$3"; }
   ( cd "$dir" && "$GATE" 2>&1 )
 }
 out="$(installed "$ALL_GATES" "$ALL_GATES")" \
@@ -388,6 +408,10 @@ for missing in $ALL_GATES; do
     esac
   fi
 done
+installed "$ALL_GATES" "$ALL_GATES" Jenkinsfile >/dev/null \
+  && ! installed "$ALL_GATES" "${ALL_GATES/check-kb-shape.sh /}" Jenkinsfile >/dev/null \
+  && ok "also where no workflow is judged, because another platform runs the CI" \
+  || bad "beside a Jenkinsfile a gate that lint never runs passes unseen"
 # Older installs. A gate the repository never received is not owed: each
 # release added gates, and a repository is held to the ones it has.
 out="$(installed "check-registry-drift.sh check-registry-ids.sh check-kb-shape.sh check-ci-lint-coverage.sh" \
