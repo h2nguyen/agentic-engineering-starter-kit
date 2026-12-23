@@ -70,8 +70,10 @@ instead: it works without the kit.
    particular project.
 6. **Fill in what only the project can supply**, in the target:
    - the constitution's `<placeholders>` — the project in one paragraph, its
-     stack, and its commands. Run a command before you write it down; leave
-     out what does not exist;
+     commands (the one that runs a single test included) and its traps: ask the
+     user what misled people before. Leave out what does not exist, and what
+     the files show anyway, such as a list of frameworks. Run a command before
+     you write it down;
    - the project's own tests, in the `Makefile` the installer added: replace
      the two lines under `test:` with the command that runs them all. Until
      then `make test` fails, and CI runs none of them. A CI run starts from a
@@ -107,9 +109,7 @@ instead: it works without the kit.
 8. **Verify.** In the target, `make constitution` and then `make lint` must
    each exit 0. `make constitution` is the check on step 6: it names every
    template placeholder still in the constitution or in
-   `project-annotations.md`, and every link to a file that does not exist — the
-   template links two example rules, `testing.md`
-   and `security.md`; delete the lines unless the project has those files.
+   `project-annotations.md`, and every link to a file that does not exist.
    `make lint` does not check either, so it is not enough alone. It must show
    an `OK:` line for each gate and no `FAIL`. If the project has tests, it must
    run them: break one assertion, see `make lint` fail, and undo it. A failure

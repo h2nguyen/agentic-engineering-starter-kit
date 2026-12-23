@@ -905,8 +905,8 @@ else
       for _n in $_unlinked; do echo "           $RULES_DIR/$_n"; done
     fi
   elif [ -f "$TARGET/$CONSTITUTION" ]; then
-    echo "     - $CONSTITUTION: replace every <placeholder> with what this project has, and delete the"
-    echo "       rows, commands and links that do not apply. Run a command before you write it down."
+    echo "     - $CONSTITUTION: replace every <placeholder> with what this project has, and delete each"
+    echo "       row it has nothing for. Run a command before you write it down."
   fi
   if [ "$MAKEFILE_KEPT" -eq 0 ]; then
     echo "     - Makefile, under 'test:': the command that runs this project's own tests. Until it is"

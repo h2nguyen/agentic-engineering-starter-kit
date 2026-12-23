@@ -25,6 +25,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 
 - Installs for Codex and other `AGENTS.md` tools, Cursor and GitHub Copilot get the kit's skills, in `.agents/skills/`, which these tools load themselves: `prompt-enhancer`, `semver`, `registry-entry` and `registry-conflict-triage`, and with `--with-meta` also `ai-engineering-workspace-audit` and `workspace-graph`. Until now only Claude Code got them. On an existing install, upgrade step 1 adds them; list a path in `.starter-kit-declined` to keep one out. ADR-0027 records the decision.
 - `registry_tool.py init` declares `.agents/skills/` to the typed-link gate where that directory exists, so a first install checks the links in those skills. An existing `registries.json` is not changed, and upgrade step 4 gives the entry to add.
+- The constitution template has a row for the command that runs one test, rows for installing and starting the program and for the type check or build, and a section for the project's traps.
+- It names the skill that does the work where the rule stands: `registry-entry`, `registry-conflict-triage` and `semver`. Codex shows its model only the names of skills, and off Claude Code no tool loads the rule files.
 
 <!-- category: Changed -->
 ### Changed
@@ -33,6 +35,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - For a repository with a Makefile of its own, the installer says that the project's test target belongs on the `lint:` line, because the installed workflow runs `make lint` and nothing else.
 - An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
+- The template asks for no stack table: an agent reads the stack from the build files. The commands are a table of placeholders, so `make constitution` names the ones nobody filled in; `make dev`, which no install has, is gone. Every rule is complete in its row, and the list of rule files says for which work to open each. An existing constitution is yours and is not changed: compare it with `starter-kit/constitution.md.template` and take over what helps.
 - The guide opens with a reading path for newcomers, less than a quarter of its
   text, and links its sections. Its steps for a new and an existing project
   start with the installer, are numbered through, and name the command for a
@@ -103,6 +106,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
   `NNNN-title-with-dashes.md`; the kit supports both.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
+- The template no longer links `testing.md` and `security.md`, two files that no install has.
 - Both opt-in weekly workflows use the network, not only the check for a newer
   kit. The installer's question, `INSTALLING.md`, the setup prompt and the README
   now say so, and that with a secret set the feedback digest lets a Claude model

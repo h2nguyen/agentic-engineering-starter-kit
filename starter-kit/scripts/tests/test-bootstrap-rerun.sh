@@ -552,9 +552,9 @@ for tool in claude agents cursor copilot; do
   [ -z "$stale" ] && ok "$tool: no installed file tells its reader to copy it to where it already is" \
     || bad "$tool: installed and still saying 'Copy to': $stale"
   # Installed is not onboarded. The link gate above is green on a constitution
-  # that still has every template placeholder and two links to example rules
-  # nobody wrote — which is how one was committed that way. The constitution
-  # check is what reads it: every such line, in this layout's paths.
+  # that still has every template placeholder — which is how one was committed
+  # that way. The constitution check is what reads it: every such line, in
+  # this layout's paths.
   ( cd "$R" && make constitution > "$WORK/constitution-$tool.log" 2>&1 ); rc=$?
   [ "$rc" -ne 0 ] && ok "$tool: 'make constitution' fails on a constitution nobody has filled in" \
     || bad "$tool: 'make constitution' passed on the untouched template"
@@ -569,16 +569,42 @@ for tool in claude agents cursor copilot; do
   done
   [ -z "$unreported" ] && ok "$tool: every template line that opens a placeholder is reported by number" \
     || bad "$tool: template placeholder lines the check did not report:$unreported"
-  grep -qF "link '$rule_href/testing.md' names a file that does not exist" "$WORK/constitution-$tool.log" \
-    && grep -qF "link '$rule_href/security.md' names a file that does not exist" "$WORK/constitution-$tool.log" \
-    && ok "$tool: and the two example rules the template links to, which no install has" \
-    || bad "$tool: the links to testing.md and security.md were not reported"
-  # What filling it in comes to, mechanically: every placeholder line and both
-  # example links gone. The Debugging section keeps its angle brackets — a
-  # command argument in a fence, two token shapes in backticks — and must pass.
+  # A link to a file no install has was in every new constitution, twice, and
+  # every adopter had to find out that the file was an example and not lost.
+  dead="$(grep 'names a file that does not exist' "$WORK/constitution-$tool.log" || true)"
+  [ -z "$dead" ] && ok "$tool: every link in the template names a file this install has" \
+    || bad "$tool: the template links to files no install has: $(printf '%s' "$dead" | cut -c1-120 | tr '\n' ' ')"
   cp "$c" "$WORK/constitution-$tool.orig"; cp "$pa" "$WORK/annotations-$tool.orig"
-  awk '/^## Debugging/ {keep=1} keep || !(/</ || /testing\.md/ || /security\.md/ || /^constraints that shape/)' \
-    "$WORK/constitution-$tool.orig" > "$c"
+  printf '\n[a rule nobody wrote](%s/security.md)\n' "$rule_href" >> "$c"
+  ( cd "$R" && make constitution > "$WORK/constitution-$tool-dead.log" 2>&1 )
+  grep -qF "link '$rule_href/security.md' names a file that does not exist" "$WORK/constitution-$tool-dead.log" \
+    && ok "$tool: control — a link to a rule nobody wrote is reported" \
+    || bad "$tool: control: a dead link added to the constitution was not reported"
+  # Off Claude Code the constitution is all that is certain to be read, and
+  # Codex shows its model a skill's name and path, not its description. So the
+  # constitution names the skill, and may only name one the install has.
+  case "$tool" in claude) skills=.claude/skills ;; *) skills=.agents/skills ;; esac
+  named=""; absent=""
+  for s in "$KIT_DIR"/skills/*/; do
+    s="$(basename "$s")"
+    grep -qF "\`$s\`" "$WORK/constitution-$tool.orig" || continue
+    named="$named $s"; [ -f "$R/$skills/$s/SKILL.md" ] || absent="$absent $s"
+  done
+  case "$named" in *registry-entry*) ok "$tool: the constitution names the skills of its rules:$named" ;;
+    *) bad "$tool: the constitution does not name the registry-entry skill (named:$named)" ;; esac
+  [ -z "$absent" ] && ok "$tool: and each skill it names is installed in $skills/" \
+    || bad "$tool: the constitution names skills this install does not have:$absent"
+  slots="$(sed -n 's/^FAIL: .* — unfilled placeholder .<\(.*\)>.$/\1/p' "$WORK/constitution-$tool.log")"
+  [[ "$slots" == *"one test"* ]] && grep -q '^## Traps' "$WORK/constitution-$tool.orig" \
+    && ok "$tool: it asks for the command that runs one test, and has a place for the project's traps" \
+    || bad "$tool: nothing asks for the command that runs one test, or for the project's traps"
+  # What filling it in comes to, mechanically: every placeholder line gone.
+  # The Debugging section keeps its angle brackets — a command argument in a
+  # fence — and must pass.
+  awk '/^## Debugging/ {keep=1} keep || !/</' "$WORK/constitution-$tool.orig" > "$c"
+  grep -qi '^|.*\(password\|secret\|token\)' "$c" \
+    && ok "$tool: with every open line deleted, the row on secrets is still there" \
+    || bad "$tool: with every open line deleted, nothing about secrets is left"
   ( cd "$R" && make constitution > "$WORK/constitution-$tool.log" 2>&1 ); rc=$?
   [ "$rc" -ne 0 ] && ! grep -q "^FAIL: ${c#"$R"/}:" "$WORK/constitution-$tool.log" \
     && ok "$tool: with the constitution filled in, what is left to report is project-annotations.md alone" \

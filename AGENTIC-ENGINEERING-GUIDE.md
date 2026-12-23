@@ -255,8 +255,8 @@ your-repo/
 **Design rules**
 
 1. Target ≤ ~200 lines. If it grows past that, relocate detail into rule files or skills and leave pointers.
-2. Structure: identity → working principles → stack/commands → non-negotiable rules table → artifact index → debugging protocol.
-3. Every non-negotiable rule is one table row: the imperative + the link to its rule file. No explanations inline.
+2. Structure: identity → working principles → commands → traps → non-negotiable rules table → rule index → debugging protocol. No stack table and no list of directories: an agent reads those from the files, and a copy goes stale.
+3. Every non-negotiable rule is one table row: the imperative + the link to its rule file. No explanations inline. The imperative is complete in its row, because most tools load no rule file by themselves. Where a skill does the work, the row names it.
 4. State facts an agent needs for decisions (ports, credentials locations, command names) — not narrative history.
 5. It is versioned and PR-reviewed like code. Wrong constitution lines are bugs.
 
@@ -265,85 +265,69 @@ your-repo/
 ````markdown
 # Agent Constitution — <Project Name>
 
-<One paragraph: what this system is, who uses it, the one or two domain
-constraints that shape everything (compliance regime, multi-tenancy, …).>
+<What this system does, who uses it, and the facts that shape the code but are not in the files, such as the version in production.>
 
 ## Working Principles
 
-1. **Think before coding.** State assumptions; surface ambiguity before implementing.
-2. **Simplicity first.** Minimum code that solves the problem; no speculative abstractions.
-3. **Surgical changes.** Touch only what the task requires; match existing style.
-4. **Goal-driven execution.** Every task becomes a verifiable goal; write the test first.
-5. **Plan-first for non-trivial work.** Questions → Research → Structure → Plan → Implement; only blocking questions pause the work.
-
-Full text + litmus tests: [`.claude/rules/working-principles.md`](.claude/rules/working-principles.md)
-
-## Tech Stack
-
-| Layer | Technology |
-|---|---|
-| Backend | <language, framework, versions> |
-| Frontend | <framework, versions> |
-| Database | <engine, migration tool> |
-| Infrastructure | <IaC, containers/orchestration, CI/CD> |
-| Auth | <identity provider, AuthN/AuthZ model> |
-| Messaging / Integration | <message bus, event streams, external APIs> |
-| Testing | <frameworks per layer> |
+1. **Think before coding.** Say what you assume. Ask when the task can mean two things.
+2. **Simplicity first.** Write the least code that solves the problem. Build nothing for later.
+3. **Surgical changes.** Change only what the task needs, in the style of the file you are in.
+4. **Goal-driven execution.** Turn the task into a check that can fail. Before you say it works, run the check and show the command and its result. Never weaken a test or a check to make it pass.
+5. **Plan first when the task is not small.** Questions → Research → Structure → Plan → Implement. Stop only for a question the user has to answer.
 
 ## Commands
 
-```bash
-make dev          # start local stack
-make test         # full test suite
-make lint         # lint + enforcement checks (must pass before any PR)
-make registry-generate   # rebuild CHANGELOG.md and the knowledge base from fragments
-make graph-impact NODE=RULE:documentation   # what cites an artifact — run before renaming, deleting or rewriting it
-```
+| To | Run |
+|---|---|
+| Install what the project needs | <install command> |
+| Start the program | <start command> |
+| Run all tests | <test command> |
+| Run one test | <test command with one file or one test name> |
+| Check types or build | <type-check command or build command> |
+| Run every check | `make lint` — it must pass before every pull request |
+| See what cites a rule, skill or script, before you rename or delete it | `make graph-impact NODE=RULE:documentation` |
+
+## Traps
+
+What the code does not show, one line each. When the user corrects the same mistake twice, propose a line here.
+
+- <where the code misleads, and what to do instead>
+- <which command fails without a clear reason, and what to do then>
 
 ## Non-Negotiable Rules
 
 | Rule | Detail |
 |---|---|
-| **Git** | Never commit to main. Branch prefixes: feat/, fix/, chore/, docs/ |
-| **TDD** | Failing test first. Bug fixes need a regression test before the fix. |
-| **Security** | <e.g. every endpoint authenticated by default; secrets only via env/secret manager> — see rule file |
-| **Documentation** | Docs are part of the change — updated in the same PR — see [`documentation.md`](.claude/rules/documentation.md) |
-| **Comments & annotations** | Front matter stays; narration goes; what survives is one line plus a pointer. Never strip protected marker shapes; no sweeps — see [`comments-and-annotations.md`](.claude/rules/comments-and-annotations.md) |
-| **Versioning** | SemVer 2.0.0; new functionality = MINOR, never PATCH; changelog bullet in the same PR — see [`versioning-and-changelog.md`](.claude/rules/versioning-and-changelog.md) |
-| **Registries** | Changelog, knowledge-base and decision-record entries are new files under a fragment directory, never appended lines; run `make registry-generate` — see [`shared-registries.md`](.claude/rules/shared-registries.md) |
-| **<Domain rule 1>** | <one-line imperative> — see [`.claude/rules/<domain>.md`](.claude/rules/<domain>.md) |
-| **<Domain rule 2>** | <one-line imperative> — see rule file |
+| **Git** | Never commit to the default branch. Name a branch `feat/…`, `fix/…`, `docs/…` or `chore/…` |
+| **Tests** | Write the test first and see it fail. A bug fix comes with a test that fails without it |
+| **Secrets** | Never write a password, key or token into a file git tracks, a log or a prompt |
+| **Documentation** | Update the documentation in the same pull request as the behaviour — [documentation](.claude/rules/documentation.md) |
+| **Comments** | Add a comment or note only for a reason the work itself cannot show: one line, at most three. Keep doc comments and every marker a tool reads. Leave other comments alone — [comments-and-annotations](.claude/rules/comments-and-annotations.md) |
+| **Versioning** | New functionality is at least MINOR, never PATCH; for a hard case use the `semver` skill. A change users notice gets a changelog entry in the same pull request — [versioning-and-changelog](.claude/rules/versioning-and-changelog.md) |
+| **Registries** | An entry in the changelog, the knowledge base or the decision records is a new file, never an added line. Use the `registry-entry` skill, then run `make registry-generate`; for a merge conflict there, use `registry-conflict-triage` — [shared-registries](.claude/rules/shared-registries.md) |
+| **<Area, such as Access or Database>** | <one rule without exceptions, such as: every endpoint checks the rights of the signed-in user. Link its rule file if it has one> |
 
 ## Detailed Rules
 
-- [`working-principles.md`](.claude/rules/working-principles.md) — process directives
-- [`documentation.md`](.claude/rules/documentation.md) — docs-with-the-change, ADR format (Michael Nygard), where rationale lives, typed links between artifacts
-- [`comments-and-annotations.md`](.claude/rules/comments-and-annotations.md) — self-explaining work in every domain: structure before annotation, the one-line brevity standard, protected marker shapes (never strip), no annotation sweeps
-- [`project-annotations.md`](.claude/rules/project-annotations.md) — this project's half of that rule: what its pointers stand for here, and the marker shapes our own tooling reads
-- [`versioning-and-changelog.md`](.claude/rules/versioning-and-changelog.md) — SemVer levels, Keep-a-Changelog discipline
-- [`shared-registries.md`](.claude/rules/shared-registries.md) — fragment layout for files many PRs append to, identifier schemes, merge behaviour
-- [`testing.md`](.claude/rules/testing.md) — test conventions, known flake traps
-- [`security.md`](.claude/rules/security.md) — AuthN/AuthZ defaults, secret handling, data classification
-- <add one line per rule file as they accumulate — infrastructure, messaging/integration, and other cross-cutting concerns earn one early>
+Open a file before you do the work named beside it, unless your tool has loaded it already.
+
+- [working-principles](.claude/rules/working-principles.md) — a task that is not small
+- [documentation](.claude/rules/documentation.md) — changing behaviour, recording a decision, renaming a rule, skill or script
+- [comments-and-annotations](.claude/rules/comments-and-annotations.md) — writing, shortening or deleting a comment
+- [project-annotations](.claude/rules/project-annotations.md) — the same; it holds this project's identifiers and markers
+- [versioning-and-changelog](.claude/rules/versioning-and-changelog.md) — choosing a version number, writing a changelog entry, releasing
+- [shared-registries](.claude/rules/shared-registries.md) — adding to or merging the changelog, the knowledge base or the decision records
+- <one line for each rule file you add: the link, and the work it is for>
 
 ## Debugging
 
-Before investigating any bug, search `docs/DEBUGGING-KNOWLEDGE-BASE.md`.
-After resolving a non-obvious bug (>30 min), add an entry — as a new file, not
-an appended line:
+Before you investigate a bug, search `docs/DEBUGGING-KNOWLEDGE-BASE.md` for the symptom.
+If the first explanation was wrong, the cause was not where the symptom was, or the first fix did not hold, add an entry with the `registry-entry` skill, or by hand:
 
 ```bash
-./scripts/python.sh scripts/registry_tool.py new --registry debugging-kb --title "<symptom>"
+./scripts/python.sh scripts/registry_tool.py new --registry debugging-kb --title "<symptom>"   # fill in the file it names, then:
 make registry-generate
 ```
-
-`scripts/python.sh` finds Python under whatever name this machine gives it
-(`python3`, `python`, `py`). The rules write every command that way; a command
-added here does too.
-
-Fields: Symptom → Investigation Trail → Root Cause → Fix → Prevention → Debug
-Shortcut, and a `Related:` line naming the rule or check that now prevents it
-(`RULE:<rule file name>`, `SCRIPT:<check script name>`).
 ````
 
 ### 3.3 Rule files
@@ -868,9 +852,9 @@ Use this to locate yourself and pick the next step. Don't skip levels — each o
 **Day 1 — Level 1 (≈ 1–2 hours):**
 
 1. Clone the kit outside your project and run `./starter-kit/bootstrap.sh --target /path/to/your-repo` from the clone ([`INSTALLING.md`](INSTALLING.md)) — it detects which agentic tool the repo uses (or asks), then installs the constitution, the universal rule files (working principles, documentation, comments & annotations, versioning & changelog, shared registries), the knowledge-base and changelog skeletons in their fragment layout, the `.gitattributes` that makes registry merges behave, the gate that resolves typed links between artifacts (§3.12), the templates the workspace will grow from (`docs/agent-templates/`), and a lint target wired into a CI workflow — to that tool's expected locations. The registry layer is a day-1 default rather than a later upgrade for one reason: retrofitting it is cheap while the registries are empty and expensive once their identifiers are cited (§3.11). Manual copy per the starter-kit README works too — or skip the copying entirely and paste `starter-kit/SETUP-PROMPT.md` into an agent session: the prompt drives the whole setup (detect → mine → install → verify) and carries its own fallback specs, so it also works in repos where the kit isn't present.
-2. Fill in the constitution: identity paragraph, stack table — including the infrastructure, auth, and messaging/integration rows — the commands that exist so far, and the 3–5 rules you already know are non-negotiable (branch discipline, TDD stance, secret handling). Then `project-annotations.md`, the project's half of the comments-and-annotations rule — what the rule's pointers stand for here and the marker shapes the project's own tooling reads; the starter-kit README's adoption note says how. The rule itself is used as shipped.
+2. Fill in the constitution: the identity paragraph, the commands that exist so far (the one that runs a single test included), the traps you know, and the 3–5 rules you already know are non-negotiable (branch discipline, TDD stance, secret handling). Then `project-annotations.md`, the project's half of the comments-and-annotations rule — what the rule's pointers stand for here and the marker shapes the project's own tooling reads; the starter-kit README's adoption note says how. The rule itself is used as shipped.
 3. Enable the common generic skills worth having from day one — `starter-kit/skills/common-catalog.md` lists them with adoption notes; the prompt-enhancer and semver skills already ship in the kit, and architecture review / architecture docs are one copy away.
-4. Run `make constitution`, then `make lint`. The first fails for as long as the constitution or `project-annotations.md` still carries a template placeholder, or the constitution links to a rule file that was never written — the template's `testing.md` and `security.md` lines are examples — and `make lint` checks neither, so a green lint alone does not mean step 2 is finished.
+4. Run `make constitution`, then `make lint`. The first fails for as long as the constitution or `project-annotations.md` still carries a template placeholder, or the constitution links to a file that does not exist. `make lint` checks neither, so a green lint alone does not mean step 2 is finished.
 5. Commit. The setup is live: every agent session now starts from the contract.
 
 **Week 1 — Level 2:**

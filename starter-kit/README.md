@@ -158,8 +158,8 @@ until it stops naming placeholders and links to files that do not exist, run
 ## Bootstrap order (Level 1 — guide § 4.2)
 
 1. Run `bootstrap.sh` (or copy manually per the table above).
-2. Fill in the constitution: identity, stack table (including the infrastructure,
-   auth, and messaging/integration rows), commands, and the 3–5 rules you already
+2. Fill in the constitution: what the system is, its commands (the one that
+   runs a single test included), its traps, and the 3–5 rules you already
    know are non-negotiable. Then `project-annotations.md`, the project's half
    of the comments-and-annotations rule —
    [how](#adopting-the-comments-and-annotations-rule). Then the command that
@@ -167,10 +167,8 @@ until it stops naming placeholders and links to files that do not exist, run
    it is there, `make test` fails and `make lint` runs none of them.
 3. Run `make constitution`. It lists, by line, every template placeholder
    still in the constitution or in `project-annotations.md`, and every link
-   in the constitution to a file that does not exist —
-   the template links two example rules, `testing.md` and `security.md`, that
-   no install has. It passes when step 2 is really done; `make lint` does not
-   look at either.
+   in the constitution to a file that does not exist. It passes when step 2
+   is really done; `make lint` does not look at either.
 4. Run `make lint`. All five gates should pass on a fresh install with no
    `git config` and no other setup — that is the check that the registry layer
    actually landed rather than merely being present.
@@ -543,7 +541,7 @@ say which file is missing.
 | `this kit is inside the project it would install into` (installer) | The kit was cloned or copied, as a whole repository, into the target | Clone it outside the project and run it from there; remove the copy inside. Nothing was written |
 | `does not link this rule` (`make constitution`) | The recorded tool's entry point has no link to this rule | Add the link to the named file. Use `docs/agent-rules/…` in `AGENTS.md` and `../docs/agent-rules/…` in `.github/copilot-instructions.md` |
 | `more than one agentic tool is set up … no --tool was given` | The installer found the files of several agent tools and nobody to ask | Re-run with `--tool` naming the one to install for. Nothing was written |
-| `link '…' names a file that does not exist` or `unfilled placeholder '<…>'` (`make constitution`) | The constitution points at a rule that was never written — the template's `testing.md` and `security.md` are examples — or it or `project-annotations.md` still has template text in it | Write the file, fix the link or delete the line; replace the placeholder or delete the row. Angle brackets that are meant to stay go in backticks |
+| `link '…' names a file that does not exist` or `unfilled placeholder '<…>'` (`make constitution`) | The constitution points at a file that does not exist, or it or `project-annotations.md` still has template text in it | Write the file, fix the link or delete the line; replace the placeholder or delete the row. Angle brackets that are meant to stay go in backticks |
 | `CHANGELOG.md is out of date with changelog.d/` | A fragment was added or changed and the file was not regenerated, or somebody typed into the generated part | `make registry-generate`, and commit the result with the fragment. If the message says `BEFORE YOU REGENERATE`, first move the lines it names into a fragment: regenerating deletes them |
 | `still contains the template placeholder` | A fragment created by `registry_tool.py new` was not filled in | Fill in the fields, or delete the fragment |
 | `… is named by date, and this registry numbers its records` | A fragment was named `YYYY-MM-DD-<slug>.md` where `registries.json` declares `"id_scheme": "numeric"`. At width 4 it would be read as record number `<year>` | Rename it to the numbered form the message shows; `registry_tool.py new --registry <name> --title "…"` allocates the number. If the records really are date-named and the declaration is wrong — an install made before this was fixed — set `"id_scheme": "slug"` for that registry |
@@ -560,8 +558,8 @@ on these things:
 
 | It reports | For instance |
 |---|---|
-| A relative Markdown link to a file or directory that does not exist | The template's `testing.md` and `security.md` lines, left in a project that never wrote those rules; a rule that was renamed without its index line |
-| A template placeholder nobody filled in: `<…>` that opens with a letter and contains a space, outside code | `<Project Name>`, `<language, framework, versions>`, `<add one line per rule file …>`, and every `<fill in: …>` of `project-annotations.md` |
+| A relative Markdown link to a file or directory that does not exist | A rule that was renamed without its index line; the example lines for `testing.md` and `security.md` that the template of kit 5.0.0 and older had |
+| A template placeholder nobody filled in: `<…>` that opens with a letter and contains a space, outside code | `<Project Name>`, `<test command>`, `<one line for each rule file you add …>`, and every `<fill in: …>` of `project-annotations.md` |
 | A missing entry point for the recorded tool, or a rule under `docs/agent-rules/` missing from the active rule index on `agents`, `cursor` or `copilot` | On an `agents` install, a rule linked only from `CLAUDE.md` is missing from `AGENTS.md` |
 
 `make lint` checks neither. The typed-link gate resolves `Related:`,

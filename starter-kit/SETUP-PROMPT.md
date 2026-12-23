@@ -271,8 +271,7 @@ Appendix A.7 — the sequence:
    in this session, and the test command ran the project's own tests: with one
    assertion broken, it and the umbrella lint target fail.
 3. Every internal link in the new files resolves — `make constitution`
-   checks the constitution's, and reports a template example rule that this
-   project never wrote — and every typed link (Appendix A.10): `make
+   checks the constitution's — and every typed link (Appendix A.10): `make
    graph-links` where the kit is present, by hand otherwise.
 4. The umbrella lint target passes, and every check chained into it is reachable
    from a CI workflow step. Reachable is not run: a workflow starts on the
@@ -356,12 +355,12 @@ table, the documentation wins.
 
 ```
 # Agent Constitution — <project>
-1. Identity — one paragraph: what the system is + the 1–2 constraints that shape everything
+1. Identity — one paragraph: what the system is + the facts that shape the code but are not in the files
 2. Working Principles — the five from A.3, one line each, linked to the rule file
-3. Tech Stack table — backend / frontend / database / infrastructure / auth (AuthN+AuthZ) / messaging+integration / testing
-4. Commands — dev, test, lint (each verified to run)
-5. Non-Negotiable Rules table — one row per rule: imperative + link (git discipline, TDD stance, security defaults, docs-with-the-change, comments and annotations, versioning discipline first)
-6. Detailed Rules index — one line per rule file
+3. Commands — install, start, all tests, one test, type check or build, lint (each verified to run)
+4. Traps — one line each: where the code misleads, which command fails without a clear reason
+5. Non-Negotiable Rules table — one row per rule: the imperative, complete in its row, + link (git discipline, TDD stance, security defaults, docs-with-the-change, comments and annotations, versioning discipline first)
+6. Detailed Rules index — one line per rule file: the link, and the work it is for
 7. Debugging protocol — search the KB before investigating; write an entry after any non-obvious bug (A.4)
 ```
 

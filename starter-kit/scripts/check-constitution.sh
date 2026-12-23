@@ -165,7 +165,7 @@ if problems:
     print("")
     print("%d problem(s) in %s." % (len(problems), ", ".join(files)))
     print("  A dead link: write the file, point the link at the one that exists, or delete")
-    print("  the line — the template's example rules are examples, not files you were given.")
+    print("  the line.")
     print("  A placeholder: replace it with what this project has, or delete the row.")
     print("  Angle brackets that are meant to stay go in `backticks` or a fenced block.")
     print("  An unlinked rule: link it from the constitution, the way the kit's template")
