@@ -664,6 +664,23 @@ for tool in claude agents cursor copilot; do
   [ "$rc" -ne 0 ] && case "$out" in *"none of this project's own tests ran"*"under 'test:'"*) true ;; *) false ;; esac \
     && ok "$tool: 'make test' fails until it has the project's tests to run, and says where they go" \
     || bad "$tool: 'make test' on a fresh install: exit $rc, and it ran none of the project's tests"
+  # The run told Cursor users to move the kit's rules to .cursor/rules/*.mdc.
+  # Nothing of the kit looks for its rules there: the next upgrade found none,
+  # and a re-run of the installer put a second copy of each beside the moved ones.
+  if [ "$tool" = cursor ]; then
+    flat "$WORK/boot-$tool.out" | grep 'Leave them there:.*\.cursor/rules/<name>\.mdc' >/dev/null \
+      && ok "$tool: the run says to leave the kit's rules in place, and where a rule of your own goes" \
+      || bad "$tool: the run does not say to leave the kit's rules where its own tools look for them"
+    M="$WORK/moved-rules"; cp -R "$R" "$M"; mkdir -p "$M/.cursor/rules"
+    for f in "$M"/docs/agent-rules/*.md; do mv "$f" "$M/.cursor/rules/$(basename "$f" .md).mdc"; done
+    if "$KIT_DIR/upgrade-rules.sh" --target "$M" > "$WORK/moved-rules.log" 2>&1; then
+      bad "control: upgrade-rules.sh finds the rules in .cursor/rules/, so the note is out of date"
+    else
+      grep -q 'no rule the kit ships' "$WORK/moved-rules.log" \
+        && ok "control — with the kit's rules moved there, upgrade-rules.sh finds none of them" \
+        || bad "control: upgrade-rules.sh failed for another reason: $(head -1 "$WORK/moved-rules.log")"
+    fi
+  fi
   # A file the installer has put in place is at its destination. A header that
   # still says to copy it there is an instruction with nothing left to do —
   # read, in the installed Makefile and workflow, by every later session. The

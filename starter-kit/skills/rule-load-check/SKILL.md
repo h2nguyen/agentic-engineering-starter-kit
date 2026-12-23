@@ -129,8 +129,10 @@ the others.
 - Tempted to fix a header on the spot → do not. An edit made now is not
   visible to this session. Propose the change, and re-run the check in
   another new session after it is made.
-- A tool other than Claude Code → this check does not apply. There a rule is
-  read when the constitution links to it, and there is no load class.
+- A tool other than Claude Code → this check does not apply, because each tool
+  loads files in its own way. Ask the tool instead: `copilot instruction list`
+  and `copilot skill list` name the files, `codex debug prompt-input <text>`
+  prints what the model gets.
 
 ## Links
 

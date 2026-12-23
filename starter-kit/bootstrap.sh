@@ -1252,14 +1252,14 @@ if [ "$TOOL" = claude ] && [ -n "$UNBOUND" ]; then
   echo "  $KIT_DIR/README.md shows it)."
 fi
 if [ "$TOOL" != claude ] && [ -n "$SOURCE_PATHS" ]; then
-  echo "  Note ($TOOL): --source-paths was ignored. Only Claude Code loads a rule by path; here a"
-  echo "  rule is read when the constitution links to it, so there is no load class to set."
+  echo "  Note ($TOOL): --source-paths was ignored. The installer binds a rule to paths on Claude"
+  echo "  Code only. Here the agent opens a rule because the constitution links to it."
 fi
 case "$TOOL" in
   cursor)
-    echo "  Note (cursor): the rules are in docs/agent-rules/. Cursor reads the ones AGENTS.md links."
-    echo "  Cursor also supports scoped project rules in .cursor/rules/*.mdc — migrate there"
-    echo "  if you want per-path triggers (frontmatter required; see Cursor's docs)."
+    echo "  Note (cursor): the kit's rules are in docs/agent-rules/, linked from AGENTS.md. Leave them"
+    echo "  there: the installer and the upgrade tools look for them only there. For a rule of your"
+    echo "  own that Cursor loads by path, use .cursor/rules/<name>.mdc (see Cursor's docs)."
     ;;
 esac
 if [ "$TOOL" != claude ]; then

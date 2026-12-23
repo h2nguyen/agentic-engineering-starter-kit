@@ -697,20 +697,23 @@ The setup is a system of *concepts*; the tool determines only file names and loc
 | Concept | Claude Code form | Generic form |
 |---|---|---|
 | Constitution | `CLAUDE.md` | `AGENTS.md` (the cross-tool convention) or your tool's instruction file |
-| Rules | `.claude/rules/` | Any always-loaded instruction set / system-prompt fragments |
+| Rules | `.claude/rules/` | Files the constitution links to; Cursor and GitHub Copilot also load rule files of your own by path |
 | Skills | `.claude/skills/` | `.agents/skills/<name>/SKILL.md`, the Agent Skills format Codex, Cursor and GitHub Copilot load; elsewhere prompt playbooks and workflow templates |
-| Subagents | `.claude/agents/` | Multi-agent frameworks' role definitions; separate reviewer bots |
+| Subagents | `.claude/agents/` | Agent files of the tool's own (Codex, Cursor and GitHub Copilot have them); elsewhere a review checklist or a reviewer bot |
 | Enforcement | `make lint` scripts | Plain CI — this layer has nothing agent-specific and works everywhere |
 | Knowledge base | KB doc | Works verbatim with any tool (and helps humans just as much) |
-| Hooks / MCP | harness-specific | Devcontainer setup scripts / tool plugins — same intent, different plumbing |
+| Hooks / MCP | `.claude/settings.json`, `.mcp.json` | Codex, Cursor and GitHub Copilot have both, each in a format of its own |
 
 Concrete file locations for widely-used tools (conventions move fast — treat your tool's current docs as authoritative):
 
 | Artifact | Claude Code | `AGENTS.md`-convention tools | Cursor | GitHub Copilot |
 |---|---|---|---|---|
 | Constitution | `CLAUDE.md` | `AGENTS.md` at repo root | `AGENTS.md` (also legacy `.cursorrules`) | `.github/copilot-instructions.md` |
-| Rules | `.claude/rules/*.md` | `docs/agent-rules/*.md`, linked from `AGENTS.md` | `.cursor/rules/*.mdc` | `.github/instructions/*.instructions.md` |
+| The kit's rules | `.claude/rules/*.md` | `docs/agent-rules/*.md`, linked from the constitution | same | same |
+| Your own rules, loaded by path | `.claude/rules/*.md` with `paths:` | an `AGENTS.md` in that directory; Codex reads it when it is started there | `.cursor/rules/*.mdc` with `globs` | `.github/instructions/*.instructions.md` with `applyTo` |
 | Skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` (Codex); a playbook doc linked from `AGENTS.md` where the tool loads no skills | `.agents/skills/<name>/SKILL.md` (also `.cursor/skills/`) | `.agents/skills/<name>/SKILL.md` (also `.github/skills/`) |
+| Subagents | `.claude/agents/*.md` | `.codex/agents/*.toml` in Codex | `.cursor/agents/*.md` | `.github/agents/*.agent.md` |
+| Hooks | `.claude/settings.json` | `.codex/hooks.json` in Codex | `.cursor/hooks.json` | `.github/hooks/*.json` |
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` | same — plain doc, tool-independent | same | same |
 | Enforcement scripts | `scripts/check-*` + lint target | same — plain CI, tool-independent | same | same |
 | Typed links + link gate | `Related:` / `Enforces:` / `Hands off to:` lines, `scripts/graph_tool.py` | same — plain text and plain CI; a token names a file, not a path, so it resolves in every layout | same | same |
@@ -722,7 +725,7 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 
 **One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way. Claude Code reads `AGENTS.md` by itself only while there is no `CLAUDE.md` in the directory it was started in or above it. With both files and without that line it reads `CLAUDE.md` alone, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the line is missing.
 
-The starter kit's **`bootstrap.sh`** encodes this mapping: it detects which tool your repo uses, is told via `--tool`, or asks — when it finds none, and when it finds the files of several, which it never chooses between; with nobody to ask it stops before writing — then installs the constitution, the universal rule files, the day-1 skills and the knowledge-base skeleton to the right locations. What is written for Claude Code alone — the workspace-graph hook, the rule-load-check skill, the agent-coach subagent — is left out elsewhere, with a note that says so.
+The starter kit's **`bootstrap.sh`** encodes this mapping: it detects which tool your repo uses, is told via `--tool`, or asks — when it finds none, and when it finds the files of several, which it never chooses between; with nobody to ask it stops before writing — then installs the constitution, the universal rule files, the day-1 skills and the knowledge-base skeleton to the right locations. The rows for your own rules, for subagents and for hooks say where your tool looks. The installer writes there on Claude Code only: the workspace-graph hook and, with `--with-meta`, the agent-coach subagent. Elsewhere it leaves these two and the rule-load-check skill out, with a note that says so.
 
 Two layers are 100 % portable regardless of tool — the enforcement scripts and the knowledge base. Build those first if you're unsure which agent tooling you'll standardize on; they also pay off for the humans on the team.
 

@@ -365,6 +365,8 @@ Appendix A.7 — the sequence:
 | Constitution | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` | `.github/copilot-instructions.md` |
 | Rule files | `.claude/rules/*.md` | `docs/agent-rules/*.md` (linked from constitution) | `.cursor/rules/*.mdc` or `docs/agent-rules/` | `.github/instructions/*.instructions.md` or `docs/agent-rules/` |
 | Skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` (Codex loads them; elsewhere a playbook doc linked from the constitution) | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
+| Subagents | `.claude/agents/*.md` | `.codex/agents/*.toml` in Codex | `.cursor/agents/*.md` | `.github/agents/*.agent.md` |
+| Hooks | `.claude/settings.json` | `.codex/hooks.json` in Codex | `.cursor/hooks.json` | `.github/hooks/*.json` |
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` — identical for every tool | | | |
 | Enforcement | `scripts/check-*` + lint target — identical for every tool | | | |
 
@@ -372,7 +374,10 @@ Claude Code reads `AGENTS.md` by itself only where there is no `CLAUDE.md`. With
 both, put the line `@AGENTS.md` into `CLAUDE.md`.
 
 Conventions move fast — if the tool's current documentation disagrees with this
-table, the documentation wins.
+table, the documentation wins. One exception: with the kit, leave its rules
+where `bootstrap.sh` puts them, because its upgrade tools look for them only
+there. The second place in the rule-file cells is then for rules of the
+project's own.
 
 ### A.2 Constitution outline
 

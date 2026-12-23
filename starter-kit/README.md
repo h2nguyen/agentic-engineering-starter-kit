@@ -514,8 +514,12 @@ Four things to know before relying on it:
   read, reads one file per load class, and backs each claim with a quoted
   last line that is then compared with the file.
 
-The other tools read a rule when the constitution links to it; there is no
-load class to set, and `--source-paths` does nothing there.
+On the other tools the agent opens a rule of the kit because the constitution
+links to it, and `--source-paths` does nothing. Leave the kit's rules in
+`docs/agent-rules/` there: the installer, `upgrade-rules.sh` and
+`kit-status.sh` look for them only in that place. A rule of your own can load
+by path. Cursor reads it from `.cursor/rules/<name>.mdc` (`globs`), GitHub
+Copilot from `.github/instructions/<name>.instructions.md` (`applyTo`).
 
 ## Declining what the kit installs
 
