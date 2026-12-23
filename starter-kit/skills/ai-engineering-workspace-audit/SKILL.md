@@ -110,9 +110,10 @@ a skill only when it triggers:
   richer.
 
 Which class a rule file falls in depends on the tool. Claude Code loads every
-file in `.claude/rules/` that has no `paths:` front matter into every session;
-a tool that loads only its constitution reads a rule file when the constitution
-links to it. Say which you assumed.
+file in `.claude/rules/` that has no `paths:` front matter into every session.
+The other tools load nothing from `docs/agent-rules/`: an agent has such a rule
+only after it opened the file, so check that the constitution says before which
+work to open it. Say which tool you assumed.
 
 Treat files over their class budget as candidates for the Phase 3 remediation
 ladder, not for summarization — summarizing first is exactly how context and

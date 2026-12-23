@@ -1107,8 +1107,8 @@ else
   say_makefile; say_adopt
   step "Fill in what only this project can supply:"
   if kept "$CONSTITUTION"; then
-    # Off Claude Code a rule is read because the constitution links it. One the
-    # project already had does not link the kit's, so nothing would read them.
+    # Off Claude Code an agent opens a rule because the constitution links it. One
+    # the project already had does not link the kit's, so nobody would open them.
     _unlinked=""
     if [ "$TOOL" != claude ]; then
       for _r in "$TARGET/$RULES_DIR"/*.md; do

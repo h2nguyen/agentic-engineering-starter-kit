@@ -68,8 +68,8 @@ points at the Harmonize track. Once the user has approved installing beside
 those files, re-run with `--alongside-existing`; they are still never
 overwritten. Claude Code reads `AGENTS.md` by itself only while there is no
 `CLAUDE.md`, so a new `CLAUDE.md` beside your `AGENTS.md` ends with the line
-`@AGENTS.md`, which brings it in. On every tool but Claude Code a rule is read because the
-constitution links it, so beside a constitution of your own the installer
+`@AGENTS.md`, which brings it in. On every other tool nothing loads the kit's rules: the
+agent opens one because the constitution links it. So beside a constitution of your own the installer
 lists the rules it does not link, and `make constitution` fails until it
 does. A re-run on an install of the kit is never stopped. The installer also
 refuses to run from a clone of the kit inside the project it installs into:

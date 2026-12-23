@@ -16,8 +16,8 @@
 #   2. no `<placeholder like this>` is left outside code.
 # And a third, where .starter-kit-version records a tool other than Claude
 # Code: every rule under docs/agent-rules/ is linked from the constitution.
-# On those tools a rule is read because the constitution links it, and a
-# constitution the project already had links none of the kit's rules.
+# Those tools load no file from there: an agent opens a rule because the
+# constitution links it, and one the project already had links none of them.
 # One more thing is said and is not a failure: where CLAUDE.md, at the root or in
 # .claude/, does not import the root's AGENTS.md, Claude Code reads the first and
 # not the second.

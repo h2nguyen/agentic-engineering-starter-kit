@@ -223,6 +223,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The documentation rule's reference, `starter-kit/README.md`, the `rule-load-check` skill and the installer's closing text now say when a rule with a `paths:` header loads on Claude Code, and when the workspace-graph hook speaks: when the agent uses the tool's own Read, Edit or Write (for the hook: Edit or Write). A file changed through the shell, with `sed -i` for instance, brings neither. The rule's line in the constitution is what the agent has then. Nothing in how the rules load has changed.
 - The installer no longer advises Cursor users to move the kit's rules to `.cursor/rules/*.mdc`. The installer, `upgrade-rules.sh` and `kit-status.sh` look for them only in `docs/agent-rules/`: after a move the next upgrade found none of them, and a re-run wrote a second copy of each.
 - The guide's tool table says where the installer puts the kit's rules, where a rule of your own is loaded by path, and where Codex, Cursor and GitHub Copilot keep subagents and hooks. It named directories the installer never writes to, and called subagents and hooks things only Claude Code has.
+- The README, the guide, the audit skill and two comments no longer say that Codex, Cursor or GitHub Copilot reads a rule because the constitution links to it. Claude Code is the only one that loads the kit's rules. On the others the agent has a rule after it opened the file, and the constitution says before which work to do that.
 
 <!-- category: Security -->
 ### Security

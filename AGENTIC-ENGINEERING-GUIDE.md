@@ -117,7 +117,7 @@ Autonomy is bounded by review gates that keep humans in control of anything hard
 | Artifact | What it is | Load behavior | Home (Claude Code shown) |
 |---|---|---|---|
 | **Constitution** | The always-loaded project contract | Every session | `CLAUDE.md` |
-| **Rule file** | Self-contained source of truth for one domain (testing, security, …) | Always/near-always loaded | `.claude/rules/*.md` |
+| **Rule file** | Self-contained source of truth for one domain (testing, security, …) | Claude Code: every session, or with `paths:` when a matching file is read. Elsewhere: when the agent opens it | `.claude/rules/*.md` |
 | **Skill** | A packaged, multi-step workflow with trigger conditions; may bundle `references/` and `scripts/` | On demand (trigger-matched or `/name`) | `.claude/skills/<name>/SKILL.md` |
 | **Subagent** | A specialist persona with its own instructions, tools, and model | Delegated (separate context) | `.claude/agents/<name>.md` |
 | **Slash command** | A skill, called by a person as `/name` (§3.6) | On demand | `.claude/skills/<name>/SKILL.md`; the older form is `.claude/commands/<name>.md` |
