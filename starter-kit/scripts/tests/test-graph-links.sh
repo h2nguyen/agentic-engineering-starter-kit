@@ -94,7 +94,7 @@ EOF
 # Enforces: RULE:testing § The Rule — every module has a test file.
 echo "OK: tests present"
 EOF
-  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   git -C "$repo" add -A && git -C "$repo" commit -q -m "seed"
 }
 
@@ -117,7 +117,7 @@ write_entry() {
 
 **Related:** $3
 EOF
-  ( cd "$1" && "$PY" scripts/registry_tool.py generate >/dev/null )
+  ( cd "$1" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
 }
 
 older_gates() { # the three gates that predate this one
@@ -343,10 +343,10 @@ contract_shape_gate_reads_entries() {
   write_entry "$repo" flaky-fixture "RULE:testing"
   # A '## ' line in a sample, a longer fence around a shorter one, tildes.
   # shellcheck disable=SC2016
-  printf '\n```markdown\n## Heading in the sample\n```\n\n````text\n```\n## Another\n````\n\n~~~\n## Third\n~~~\n' >> "$entry"
+  printf '\n```markdown\n## Heading in the sample\n\n**Related:** the token goes here\n```\n\n````text\n```\n## Another\n````\n\n~~~\n## Third\n~~~\n' >> "$entry"
   ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
-  out="$(shape_gate "$repo")" && ok "a '## ' line in an entry's code block is not an entry heading" \
-    || { bad "a '## ' line in an entry's code block failed the shape gate"; show "$out"; }
+  out="$(shape_gate "$repo")" && ok "in an entry's code block a '## ' line is no entry heading, and a Related line no list of tokens" \
+    || { bad "a '## ' or a Related line in an entry's code block failed the shape gate"; show "$out"; }
 
   { printf '# Debugging Knowledge Base\n\n## How to use this file\n\nSearch it first.\n'
     sed 1d "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; } > "$repo/kb.new"

@@ -76,8 +76,9 @@ NUM_ID="${PREFIX}-[0-9]{${WIDTH}}"
 ANY_ID="(${SLUG_ID}|${NUM_ID})"
 
 # What the checks read: the file, with a blank line in place of what only looks
-# like the heading of an entry — a '## ' line in a code block, or in the project's
-# own text around the generated region. Blanked, so line numbers stay true.
+# like the shape of an entry — a heading or a Related line in a code block, a
+# heading in the project's own text around the generated region. Blanked, so line
+# numbers stay true.
 READ="$(mktemp)"; trap 'rm -f "$READ"' EXIT
 awk -v entry="## ${PREFIX}-" -v kb="$KB" '
   NR == FNR { if (/BEGIN GENERATED: /) region = 1; next }
@@ -91,7 +92,7 @@ awk -v entry="## ${PREFIX}-" -v kb="$KB" '
   { bare = $0; sub(/^(   |  | )/, "", bare) }
   fence != "" {
     if (index(bare, fence) == 1 && bare ~ /^(`+|~+)[ \t\r]*$/) fence = ""
-    if (/^## /) print ""; else print
+    if (/^(## |[*][*]Related:)/) print ""; else print
     next
   }
   match(bare, /^(```+|~~~+)/) && substr(bare, RLENGTH + 1) !~ /`/ { fence = substr(bare, 1, RLENGTH); print; next }
