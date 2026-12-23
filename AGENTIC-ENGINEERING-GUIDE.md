@@ -215,7 +215,7 @@ your-repo/
 ├── CLAUDE.md                        # constitution (always loaded)
 ├── .mcp.json                        # optional: MCP server declarations
 ├── .claude/
-│   ├── settings.json                # hooks, deny rules, enabled MCP servers
+│   ├── settings.json                # hooks, deny rules
 │   ├── rules/                       # self-contained domain rule files
 │   │   ├── working-principles.md    #   process values (universal — see starter kit)
 │   │   ├── testing.md               #   your test conventions + known traps
@@ -575,7 +575,6 @@ All `PostToolUse` hooks matching one edit run **in parallel**. Two that rewrite 
 
 ```json
 {
-  "enabledMcpjsonServers": [],
   "permissions": {
     "deny": [
       "Read(.env)",
@@ -723,6 +722,7 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 | Enforcement scripts | `scripts/check-*` + lint target | same — plain CI, tool-independent | same | same |
 | Typed links + link gate | `Related:` / `Enforces:` / `Hands off to:` lines, `scripts/graph_tool.py` | same — plain text and plain CI; a token names a file, not a path, so it resolves in every layout | same | same |
 | Feedback to an agent | `Agent-Feedback:` lines, `scripts/feedback_tool.py`, `.agent-feedback-authors` | same — a line in a commit message or comment, read offline | same | same |
+| MCP servers (§4.5) | `.mcp.json` | `.codex/config.toml` in Codex | `.cursor/mcp.json` | `.mcp.json` for the CLI |
 | Preparing a fresh machine (§3.7) | a `SessionStart` hook; in the cloud also the setup script of the environment | Codex: the setup script in the settings of the cloud environment | `install` in `.cursor/environment.json` | `.github/workflows/copilot-setup-steps.yml` on the default branch |
 | Plan before code (§4.6) | `/plan` | `/plan` in Codex | Plan Mode | `/plan` in the CLI |
 | A second look at a diff (§4.6) | `/code-review` | `/review` in Codex | `/agent-review` (not on every plan) | `/review` in the CLI |
@@ -910,7 +910,7 @@ The third starting state: the repo **already has** an agentic workspace — a co
 
 ### 4.5 What to defer
 
-- **MCP servers** — until an external tool is genuinely called repeatedly. Wiring tools nobody invokes is pure maintenance load.
+- **MCP servers** — until an external tool is genuinely called repeatedly. Wiring tools nobody invokes is pure maintenance load, and the names of a server's tools are in the context of every session. When the day comes, ask first whether the service has a command-line tool: an agent can use that at once. If it has none, declare the server in the repository, so that everybody has the same one (§3.10 names the file for each tool), and write a key as a variable, never as text. Review the entry like a new dependency: it is another party's program, and your agent reads what it sends back. In a terminal session Claude Code asks before it starts a server from `.mcp.json`; in the cloud and under `claude -p` it does not ask.
 - **Meta layer** — audits of a five-file workspace are overhead; adopt at real mass.
 - **Model tiering** — a default model everywhere is fine until cost or review depth becomes measurable.
 - **Graph retrieval and execution** — the link gate and its two queries ship on day 1 because a dangling link is silent (§3.12); loading graph neighbourhoods into context, a stored index, and anything that *executes* a hand-off wait for the signals in §5.6.

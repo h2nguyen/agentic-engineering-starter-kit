@@ -59,6 +59,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - An agent that is asked to apply the kit is sent straight to `INSTALLING.md`. Before, it went through `AGENTS.md`, whose section only pointed on.
 - `INSTALLING.md` asks about the two weekly workflows in the report at the end, not before the first run. By then the user has seen what was installed, and a yes is one more run of the installer.
 - The template asks for no stack table: an agent reads the stack from the build files. The commands are a table of placeholders, so `make constitution` names the ones nobody filled in; `make dev`, which no install has, is gone. Every rule is complete in its row, and the list of rule files says for which work to open each. An existing constitution is yours and is not changed: compare it with `starter-kit/constitution.md.template` and take over what helps.
+- The guide says what to do on the day a project needs an external tool (§ 4.5): ask first for a command-line tool, declare a server in the repository, write its key as a variable, and review the entry like a new dependency. The table in § 3.10 names the file for each tool.
 - The guide opens with a reading path for newcomers, less than a quarter of its
   text, and links its sections. Its steps for a new and an existing project
   start with the installer, are numbered through, and name the command for a
@@ -94,6 +95,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- category: Deprecated -->
 
 <!-- category: Removed -->
+### Removed
+
+- The line `"enabledMcpjsonServers": []` in the `settings.json` a fresh install gets. It had no effect. Your own file is not changed.
 
 <!-- category: Fixed -->
 ### Fixed

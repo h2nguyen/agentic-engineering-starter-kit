@@ -1,5 +1,4 @@
 {
-  "enabledMcpjsonServers": [],
   "permissions": {
     "deny": [
       "Read(.env)",
