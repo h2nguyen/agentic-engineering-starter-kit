@@ -43,7 +43,7 @@ ADR-0005 stays in force. "The move is verbatim: no line is summarised away" stil
 
 ## Consequences
 
-**Easier.** The default session loads 534 lines and 4,747 words where it loaded 770 and 6,688. The rules in it are a third shorter; the constitution has fewer lines and more words, because each rule's line in it is complete now (ADR-0029). A project's own rules get that room. A rule that grows shows up in this repository's build even when it is within its own ceiling.
+**Easier.** The default session loads 547 lines and 4,938 words where it loaded 770 and 6,688. The rules in it are a third shorter; the constitution has fewer lines and more words, because each rule's line in it is complete now (ADR-0029). A project's own rules get that room. A rule that grows shows up in this repository's build even when it is within its own ceiling.
 
 **Harder.** A changed directive is changed in two places, and nothing checks that both were. A maintainer who edits a rule has to open its reference.
 
