@@ -438,9 +438,10 @@ with the kit's, whichever version you started from.
    `lint:` line without `kb-shape` or `ci-lint-coverage` passed and no longer
    does. `constitution` is the one target `registry.mk` defines that is yours
    to add or leave ([The constitution check](#the-constitution-check)).
-6. **Run `make lint` and `make registry-test`, and fix what they report.** Each
-   failure of the first names the file, the line and the fix; the second runs
-   the kit's own tests. If your repository had no `scripts/graph_tool.py`
+6. **Run `make registry-generate`, then `make lint` and `make registry-test`,
+   and fix what they report.** The first writes the generated files as this
+   kit's tools do. Each failure of `make lint` names the file, the line and the
+   fix; `make registry-test` runs the kit's own tests. If your repository had no `scripts/graph_tool.py`
    before step 1, expect one kind: a check script whose header still reads
    `# Enforces: <rule> — see <file>` must name its rule as a token,
    `# Enforces: RULE:<name> — <what it checks>`.

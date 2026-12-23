@@ -362,8 +362,10 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     comment (one line or several), a blank line, or the next `## ` heading.
     Anything else would not reach the changelog, and used to vanish with every
     gate green — a `### Fixed` heading, an unindented second line of a bullet,
-    a stray paragraph — so it is an error naming the line. Before the first
-    section, the title and notes for reviewers are allowed and never rendered.
+    a stray paragraph — so it is an error naming the line. A code block in a
+    bullet is carried over as it stands, blank lines and comments included.
+    Before the first section, the title and notes for reviewers are allowed and
+    never rendered.
     """
     known = {c.lower(): c for c in reg.categories}
     lines = read_text(path).splitlines()
@@ -372,10 +374,15 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     current: str | None = None
     bullets: list[str] = []
     comment_from: int | None = None
+    fence = ""
 
     def flush():
         if current and bullets:
             sections.setdefault(current, []).extend(bullets)
+
+    def opened(text: str) -> str:
+        match = re.match(r"(`{3,}|~{3,})[^`]*$", text)
+        return match.group(1) if match else ""
 
     def dropped(index: int, why: str) -> RegistryError:
         return RegistryError(
@@ -384,6 +391,12 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
         )
 
     for index, raw in enumerate(lines, start=1):
+        if fence and (raw[:1].isspace() or not raw):
+            bullets[-1] += "\n" + raw.rstrip()
+            if raw.strip().startswith(fence) and not raw.strip().strip(fence[0]):
+                fence = ""
+            continue
+        fence = ""  # as in Markdown, a line that is not indented ends the block
         if comment_from is not None:
             if "-->" in raw:
                 comment_from = None
@@ -427,11 +440,13 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
                     f"  See {reg.rule_pointer}."
                 )
             bullets.append(raw[2:].rstrip())
+            fence = opened(raw[2:].strip())
         elif bullets and raw[:1].isspace():
             # Only an INDENTED line continues the bullet above it. Anything
             # else — prose, a stray comment — is not swept into the changelog,
             # which is how the template's own guidance used to leak into it.
             bullets[-1] += "\n" + raw.rstrip()
+            fence = opened(stripped)
         elif current is None:
             continue  # notes under the title, before the first section
         elif bullets:
@@ -1576,6 +1591,8 @@ def cmd_adopt(args) -> int:
                 # a comment: nothing is lost, and nothing is silently dropped.
                 moved.append(f"<!-- {line.strip().replace('-->', '-- >')} -->")
                 prose.append(number)
+            else:
+                moved.append("")  # it may stand in a bullet's code block
             after_bullet = False
         fragment = os.path.join(reg.fragments_dir, f"{date}-migrated-from-changelog.md")
         count = sum(1 for l in moved if l[:2] in ("- ", "* ", "+ "))

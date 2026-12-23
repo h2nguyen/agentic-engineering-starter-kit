@@ -28,7 +28,8 @@ them after a deploy, not as pasted commit messages.
 
 Inside a `## <category>` section the generator reads bullets (`- `; `* ` and
 `+ ` are rendered as `- `), their **indented** continuation lines, comments and
-blank lines — and nothing else. Every other line is an error naming the line,
+blank lines — and nothing else. A code block indented under its bullet arrives
+as you wrote it. Every other line is an error naming the line,
 because it would otherwise vanish from the changelog with every check green:
 a `### Fixed` heading (write `## Fixed`), an unindented second line of a bullet,
 a paragraph, a comment that is never closed. Notes for the reviewer go between

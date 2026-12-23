@@ -350,6 +350,34 @@ class TestChangelog(RegistryTestCase):
             self.run_raw("generate", "--registry", "changelog")
         self.assertIn(f"2026-08-29-one.md:{line} —", str(caught.exception))
 
+    CODE = ("- New settings file:\n\n  ```yaml\n  # one\n  ### two\n\n  <!-- three -->\n  - four\n  ```\n"
+            "- Next bullet.\n")
+
+    def test_a_code_block_in_a_bullet_arrives_as_it_was_written(self):
+        # A comment line inside it vanished, its blank lines too, and a line
+        # that opened with ### was refused with advice for a heading.
+        self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n" + self.CODE)
+        self.assertEqual(self.run_tool("generate", "--registry", "changelog"), 0)
+        self.assertIn(self.CODE.replace("file:\n\n", "file:\n"), self.read("CHANGELOG.md"))
+        self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
+    def test_a_code_block_may_open_on_the_bullets_own_line(self):
+        self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n- ```\n  ### x\n  ```\n")
+        self.run_tool("generate", "--registry", "changelog")
+        self.assertIn("- ```\n  ### x\n  ```\n", self.read("CHANGELOG.md"))
+
+    def test_a_comment_after_the_code_block_is_still_guidance(self):
+        self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n" + self.CODE + "\n<!-- guidance -->\n")
+        self.run_tool("generate", "--registry", "changelog")
+        self.assertNotIn("guidance", self.read("CHANGELOG.md"))
+
+    def test_a_code_block_that_is_never_closed_does_not_swallow_the_next_bullet(self):
+        self.write("changelog.d/2026-08-29-one.md", "# A change\n\n## Added\n\n- One:\n  ```\n  x\n- Two.\n\n## Fixed\n\n- Three.\n")
+        self.run_tool("generate", "--registry", "changelog")
+        body = self.read("CHANGELOG.md")
+        self.assertIn("\n- Two.\n", body)
+        self.assertIn("### Fixed\n\n- Three.", body)
+
     def test_a_level_three_heading_is_rejected_not_folded_into_the_section_above(self):
         # CHANGELOG.md itself uses `### Fixed`, so it is the likely slip. It
         # rendered the Fixed bullet under Added — the wrong semver signal.
@@ -1446,6 +1474,12 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertIn("2026-09-02-broken.md", out)
         self.assertNotIn("mend it there", out)
         self.assertEqual(os.listdir(os.path.join(self.root, "changelog.d")), ["2026-09-02-broken.md"])
+
+    def test_a_code_block_in_a_bullet_keeps_its_blank_lines(self):
+        block = "- New file:\n  ```yaml\n  a: 1\n\n  ### b\n  ```\n"
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Added\n\n" + block + "\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn(block, self.read("CHANGELOG.md"))
 
     def test_entries_that_are_not_bullets_are_refused_not_dropped(self):
         before = "# C\n\n## [Unreleased]\n\n### Added\n\n1. Export.\n2. Import.\n\n## [1.0.0]\n\n- Initial.\n"

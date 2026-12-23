@@ -404,7 +404,7 @@ upgrade() { # $1 = scenario name, $2 = dir: an older install, customized and com
   rm -f "$R/Makefile.bak"
 
   # Step 6 — lint reports what the README says to expect, and only that.
-  ( cd "$R" && make lint > "$WORK/$name-step6.log" 2>&1 ); rc=$?
+  ( cd "$R" && make registry-generate && make lint ) > "$WORK/$name-step6.log" 2>&1; rc=$?
   [ "$rc" -ne 0 ] && grep -q "check-payments.sh:2 — Enforces link 'payments' is not a typed link" "$WORK/$name-step6.log" \
     && ok "$name: step 6 — lint names the old-form '# Enforces:' header, with file and line" \
     || bad "$name: lint did not report the old-form Enforces header (exit $rc)"
