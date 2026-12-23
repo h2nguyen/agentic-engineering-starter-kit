@@ -1508,6 +1508,16 @@ for mf in makefile GNUmakefile; do
     && ok "$mf: and with those two lines 'make lint' runs them" || bad "$mf: the two lines do not chain the gates (exit $rc)"
 done
 
+echo "=== the commands it prints can be pasted ==="
+SP="$WORK/Mein Kit"; mkdir -p "$SP"; cp -R "$KIT_DIR" "$SP/starter-kit"; X="$WORK/Mein Projekt"; fresh_repo "$X"
+"$SP/starter-kit/bootstrap.sh" --tool claude --target "$X" </dev/null > /dev/null 2>&1
+"$SP/starter-kit/bootstrap.sh" --tool claude --target "$X" </dev/null > "$WORK/space.log" 2>&1
+cmd="$(sed -n 's/^ *\(.*kit-status\.sh.* --target .*\)$/\1/p' "$WORK/space.log" | head -1)"
+out="$(eval "$cmd" 2>&1)"
+[ -n "$cmd" ] && [[ "$out" != *"No such file"* ]] && [[ "$out" == *"/Mein Kit/starter-kit is a copy"* ]] \
+  && ok "the kit-status command runs from paths with a space in them" \
+  || bad "the printed command does not run from a path with a space: $(printf '%s' "$out" | head -1)"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

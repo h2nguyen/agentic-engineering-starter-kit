@@ -98,6 +98,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+# A path as it can be pasted into a shell.
+q() {
+  case "$1" in
+    *[!A-Za-z0-9_./:~+-]*) printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 # With no --target the installer installs into the current directory, which
 # is right when a project holds a copy of starter-kit/. It is wrong in the
 # kit's own repository: that one carries the guide beside starter-kit/, and
@@ -107,7 +115,7 @@ if [ "$TARGET_GIVEN" -eq 0 ] && [ -f "$TARGET/AGENTIC-ENGINEERING-GUIDE.md" ] \
    && [ "$(cd "$TARGET" && pwd -P)" = "$(cd "$KIT_DIR/.." && pwd -P)" ]; then
   echo "ERROR: this is the starter kit's own repository, not a project to install into." >&2
   echo "Name the repository the kit should be installed into:" >&2
-  echo "    $0 --target /path/to/your-repo" >&2
+  echo "    $(q "$0") --target /path/to/your-repo" >&2
   exit 1
 fi
 
@@ -126,7 +134,7 @@ if [ -f "$_kit_repo/AGENTIC-ENGINEERING-GUIDE.md" ] && [ "$_kit_repo" != "$_targ
         echo "Committed with the project, it becomes an embedded repository nobody else can check"
         echo "out. Nothing was written. Clone the kit outside the project and run it from there:"
         echo "    KIT=\"\$(mktemp -d)/kit\" && git clone --depth 1 <kit url> \"\$KIT\""
-        echo "    \"\$KIT/starter-kit/bootstrap.sh\" --target $TARGET --tool <tool>"
+        echo "    \"\$KIT/starter-kit/bootstrap.sh\" --target $(q "$TARGET") --tool <tool>"
         echo "Then remove the copy inside the project; it is not part of it."
       } >&2
       exit 1
@@ -184,7 +192,7 @@ if [ -z "$TOOL" ]; then
           echo "ERROR: more than one agentic tool is set up in $TARGET, and no --tool was given:"
           printf '%s\n' "$DETECTED" | sed 's/^\([a-z]*\) *\(.*\)$/  \1 (\2)/'
           echo "The installer does not pick one for you. Name the primary tool; nothing was written:"
-          echo "    $0 --tool $CANDIDATES --target $TARGET"
+          echo "    $(q "$0") --tool $CANDIDATES --target $(q "$TARGET")"
         } >&2
         exit 1
       fi
@@ -316,7 +324,7 @@ if [ ! -e "$TARGET/registries.json" ] \
     printf '%s\n' "${_python%%$'\n'*}"
     echo "The installer needs Python, and so does every gate it installs. Nothing was written."
     echo "Install it, or name the interpreter, and run the same command again:"
-    echo "    PYTHON=/path/to/python $0 --target $TARGET --tool $TOOL"
+    echo "    PYTHON=/path/to/python $(q "$0") --target $(q "$TARGET") --tool $TOOL"
   } >&2
   exit 1
 fi
@@ -828,7 +836,7 @@ if [ -n "$_prefix" ]; then
   echo "  registries.json at the top and skip where there is none, so 'make lint' checks nothing"
   echo "  here, and GitHub reads .github/workflows/ only there. Remove what was installed here and"
   echo "  install at the top:"
-  echo "      $0 --target $_top --tool $TOOL"
+  echo "      $(q "$0") --target $(q "$_top") --tool $TOOL"
   echo "  or, where this folder is a project of its own, run 'git init' in it first."
 fi
 # What git ignores stays on this machine: the gates pass here and fail in the
@@ -850,7 +858,7 @@ if [ -n "$_ignored" ]; then
   echo "  Take the line out, or add an exception below it for each directory it hides, such as"
   echo "  '!changelog.d/'."
 fi
-# Without core.fileMode, git's setting on Windows, `git add` records a script as
+# Without core.fileMode, usual on Windows, `git add` records a script as
 # not executable, and 'make lint' in CI ends with "Permission denied".
 if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = false ] && [ ${#INSTALLED[@]} -gt 0 ]; then
   _scripts=""
@@ -861,7 +869,7 @@ if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = fal
     echo ""
     echo "Before you commit: git does not record the executable bit in this checkout (core.fileMode"
     echo "  is false), and CI cannot run the scripts without it. This records it:"
-    echo "      git -C \"$TARGET\" add --chmod=+x$_scripts"
+    echo "      git -C $(q "$TARGET") add --chmod=+x$_scripts"
   fi
 fi
 echo ""
@@ -988,7 +996,7 @@ if [ "$RERUN" -eq 1 ]; then
   step "To move those to this version of the kit, follow 'Upgrading an existing install'"
   echo "     in $KIT_DIR/README.md. Which kit this repository records, what this one"
   echo "     has that it lacks, and the changelog entries in between:"
-  echo "         $(printf '%q' "$KIT_DIR/kit-status.sh") --target $(printf '%q' "$TARGET")"
+  echo "         $(q "$KIT_DIR/kit-status.sh") --target $(q "$TARGET")"
   if [ "$RECORD_NOTE" = existing-install ]; then
     echo "     $VERSION_RECORD was NOT written. This repository had the kit before this run, and"
     echo "     the run replaced none of its files, so a record naming this kit would be false. The"
