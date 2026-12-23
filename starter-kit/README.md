@@ -146,10 +146,8 @@ until it stops naming placeholders and links to files that do not exist, run
 | `agents/_agent-template.md` | `docs/agent-templates/_agent-template.md` | Template — copy to `.claude/agents/<name>.md` per new reviewer; it carries the cross-cutting checks every reviewer runs |
 | `agents/agent-coach.md` | `.claude/agents/agent-coach.md` | Level-4 meta-agent — installed via `bootstrap.sh --with-meta` |
 | `skills/ai-engineering-workspace-audit/` | `.claude/skills/ai-engineering-workspace-audit/` | Level-4 audit skill — installed via `--with-meta` |
-| `commands/ai-engineering-workspace-audit.md` | `.claude/commands/ai-engineering-workspace-audit.md` | Thin `/command` entry for the audit skill — via `--with-meta` |
 | `skills/workspace-graph/SKILL.md` | `.claude/skills/workspace-graph/SKILL.md` | Level-4 skill — impact-before-edit and coverage over the typed links, for the audit and the coach — via `--with-meta` |
 | `workspace-changelog/README.md` | `.claude/workspace-changelog/README.md` | The workspace's own history, one file per setup pass, audit or coach cycle; the README has the entry format — via `--with-meta`. An install with a single `WORKSPACE_CHANGELOG.md` keeps it as the archive |
-| `commands/_command-template.md` | `docs/agent-templates/_command-template.md` | Template — copy to `.claude/commands/<name>.md` per new command (Claude Code only) |
 | `settings.json.template` | `.claude/settings.json` | Registers the workspace-graph hook for its two events ([below](#the-workspace-graph-hook-claude-code)), and keeps Claude Code from reading `.env` files; `.env.example` stays readable. Guide § 3.7 says what still gets past that, and how to add an exception |
 | `hooks/workspace-graph.py` | `.claude/hooks/workspace-graph.py` | Ready to use — after an edit it tells the agent who cites the file; at the end of a turn it holds the turn once if a typed link broke. See [The workspace-graph hook](#the-workspace-graph-hook-claude-code) |
 | `hooks/session-start.sh.template` | `docs/agent-templates/session-start.sh.template` | Template (Claude Code) — nothing runs it. Copy it to `.claude/hooks/session-start.sh` when sessions need environment setup; its header has the steps and the `settings.json` entry |
@@ -247,16 +245,18 @@ with the kit's, whichever version you started from.
    back, pointing at the rule location of your tool.
 
    The kit's skills are also its own, and on Claude Code so are its
-   `agent-coach`, its audit command and the workspace-graph hook. List the ones
-   that differ, then copy each one that no commit of yours has changed (`git log
-   --oneline -- <file>` again). On the other tools it is one line, with
-   `.agents/skills` in place of `.claude/skills`:
+   `agent-coach` and the workspace-graph hook. List the ones that differ, then
+   copy each one that no commit of yours has changed (`git log --oneline --
+   <file>` again). On the other tools it is one line, with `.agents/skills` in
+   place of `.claude/skills`:
    ```bash
    diff -q "$KIT"/starter-kit/hooks/workspace-graph.py .claude/hooks/workspace-graph.py
    diff -rq "$KIT"/starter-kit/skills .claude/skills | grep '^Files'
    diff -q "$KIT"/starter-kit/agents/agent-coach.md .claude/agents/agent-coach.md
-   diff -q "$KIT"/starter-kit/commands/ai-engineering-workspace-audit.md .claude/commands/ai-engineering-workspace-audit.md
    ```
+   Kits up to 5.0.0 also installed `.claude/commands/ai-engineering-workspace-audit.md`
+   with `--with-meta`. You can delete it. Claude Code runs the skill of the same
+   name instead, and never reads this file.
 3. **Update the rule files.** List the rules whose text differs from the
    kit's:
    ```bash

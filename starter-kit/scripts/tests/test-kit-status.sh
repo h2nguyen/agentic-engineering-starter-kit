@@ -64,6 +64,8 @@ cat > "$K/CHANGELOG.md" <<'MD'
 
 - The first release of the test kit.
 MD
+mkdir -p "$K/starter-kit/skills/semver/references"
+echo "Gone in 9.1.0." > "$K/starter-kit/skills/semver/references/gone.md"
 commit_all "$K" "release 9.0.0"; git -C "$K" tag v9.0.0
 V900="$(git -C "$K" rev-parse HEAD)"
 # 9.1.0 changes a rule, a script and a skill, and says so in its changelog.
@@ -71,6 +73,7 @@ printf '\nA sentence release 9.1.0 added.\n' >> "$K/starter-kit/rules/working-pr
 printf '\n# release 9.1.0\n' >> "$K/starter-kit/scripts/check-registry-ids.sh"
 printf '\n# release 9.1.0\n' >> "$K/starter-kit/scripts/graph_tool.py"
 printf '\nA line release 9.1.0 added.\n' >> "$K/starter-kit/skills/semver/SKILL.md"
+rm "$K/starter-kit/skills/semver/references/gone.md"
 cat > "$K/CHANGELOG.md" <<'MD'
 # Changelog
 
@@ -144,6 +147,9 @@ done
 [ "$(printf '%s\n' "$older" | grep -c '^    ')" -eq 4 ] \
   && ok "it lists the four files release 9.1.0 changed as the older kit's, and no other" \
   || bad "the older-kit list has $(printf '%s\n' "$older" | grep -c '^    ') entries, not 4"
+[ "$(class "$out" "retired" | tr -d ' ')" = .claude/skills/semver/references/gone.md ] \
+  && ok "a file the newer kit no longer ships is listed as retired, and is no older kit's file to replace" \
+  || bad "the file release 9.1.0 dropped is not the one 'retired' lists: $(class "$out" "retired" | tr '\n' ' ')"
 # A rule the installer gave a paths: header is the kit's text all the same.
 head -1 "$R/.claude/rules/shared-registries.md" | q '^---$' && ! printf '%s\n' "$out" | q 'shared-registries' \
   && ok "a rule with a paths: header is compared by the text under it, and is not reported" \

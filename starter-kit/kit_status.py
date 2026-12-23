@@ -177,7 +177,9 @@ def is_rule(rel, tool):
 
 
 def owned(rel, tool):
-    """Files that hold nothing of the project: an upgrade replaces them."""
+    """Files that hold nothing of the project: an upgrade replaces them. The
+    audit command is no longer shipped; it stays here, so that the copy an
+    older kit installed is reported as retired."""
     if is_rule(rel, tool):
         return os.path.basename(rel) != "project-annotations.md"
     patterns = ("scripts/*.py", "scripts/check-*.sh", "scripts/python.sh", "scripts/tests/*",

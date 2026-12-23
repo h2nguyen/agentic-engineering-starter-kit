@@ -43,7 +43,7 @@
 #             commit and the tool — kit-status.sh reads it and checks it)
 #   --with-meta (Level-4 opt-in, NOT part of a day-1 install): workspace-audit
 #             skill + workspace-graph skill + workspace-changelog directory;
-#             on claude also the agent-coach subagent and the audit command
+#             on claude also the agent-coach subagent
 #   --with-coach-schedule (opt-in, any tool): .github/workflows/agent-feedback.yml,
 #             a weekly digest of the Agent-Feedback lines on an issue, plus the
 #             coach's proposals there when an ANTHROPIC_API_KEY secret, or else a
@@ -54,7 +54,7 @@
 #             opens an issue when one is newer than .starter-kit-version records.
 #             Asked at a terminal on a first install; never installed unasked.
 #
-# Placeholder templates (rule, check script, skill, reviewer agent, command,
+# Placeholder templates (rule, check script, skill, reviewer agent,
 # SessionStart hook) install to docs/agent-templates/ — unloaded, and where a
 # later session finds them.
 #
@@ -627,7 +627,6 @@ install_template scripts/check-convention.sh.template check-convention.sh.templa
 install_template skills/_template/SKILL.md _skill-template.md
 install_template agents/_agent-template.md _agent-template.md
 if [ "$TOOL" = claude ]; then
-  install_template commands/_command-template.md _command-template.md
   # The SessionStart skeleton is a template too. Installed and registered, it
   # ran in every session, checked nothing and printed "toolchain ready" into
   # the session's context. A project copies it when sessions need environment
@@ -722,7 +721,6 @@ if [ "$WITH_META" -eq 1 ]; then
   case "$TOOL" in
     claude)
       install_file agents/agent-coach.md .claude/agents/agent-coach.md || true
-      install_file commands/ai-engineering-workspace-audit.md .claude/commands/ai-engineering-workspace-audit.md || true
       # One file per run, not one file every run inserts into at the same line.
       # An install that has the single file from an earlier kit keeps it as its archive.
       install_file workspace-changelog/README.md .claude/workspace-changelog/README.md || true
@@ -1050,7 +1048,7 @@ say_later() {
         *"already exists"*)
           _p="${_s%% (*}"
           case "$_p" in
-            scripts/*.py|scripts/check-*.sh|scripts/python.sh|scripts/tests/*|registry.mk|docs/agent-templates/*|docs/rule-reference/*|.claude/hooks/workspace-graph.py|"$SKILLS_DIR"/*|.claude/agents/agent-coach.md|.claude/commands/ai-engineering-workspace-audit.md|"$RULES_DIR"/*.md)
+            scripts/*.py|scripts/check-*.sh|scripts/python.sh|scripts/tests/*|registry.mk|docs/agent-templates/*|docs/rule-reference/*|.claude/hooks/workspace-graph.py|"$SKILLS_DIR"/*|.claude/agents/agent-coach.md|"$RULES_DIR"/*.md)
               [ "$_p" = "$RULES_DIR/project-annotations.md" ] || _kept_kit="$_kept_kit $_p" ;;
           esac ;;
       esac
@@ -1111,7 +1109,6 @@ if [ "$TOOL" != claude ]; then
   echo "  workspace-graph hook ('make graph-impact NODE=…' answers what it would have said) and the"
   echo "  deny rules for .env files in settings.json (here the constitution's Secrets row is all there is)."
   if [ "$WITH_META" -eq 1 ]; then
-    echo "  Of the Level-4 layer the agent-coach subagent and the audit command are left out for the"
-    echo "  same reason; run the ai-engineering-workspace-audit skill by name instead."
+    echo "  Of the Level-4 layer the agent-coach subagent is left out for the same reason."
   fi
 fi

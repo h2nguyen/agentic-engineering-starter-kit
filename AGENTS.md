@@ -75,7 +75,7 @@ A rule names paths as an installed project has them. Here they are:
 | A rule or skill says | In this repository |
 |---|---|
 | `./scripts/python.sh scripts/<tool>.py …` | `starter-kit/scripts/python.sh starter-kit/scripts/<tool>.py …` — the make targets are the same here: `make registry-generate`, `make graph-impact NODE=…`, `make agent-feedback` |
-| `docs/agent-templates/<template>` | `starter-kit/rules/_rule-template.md`, `starter-kit/skills/_template/SKILL.md`, `starter-kit/agents/_agent-template.md`, `starter-kit/commands/_command-template.md`, `starter-kit/scripts/check-convention.sh.template` |
+| `docs/agent-templates/<template>` | `starter-kit/rules/_rule-template.md`, `starter-kit/skills/_template/SKILL.md`, `starter-kit/agents/_agent-template.md`, `starter-kit/scripts/check-convention.sh.template` |
 | `docs/rule-reference/` | `starter-kit/rules/reference/` |
 | `.claude/rules/<rule>.md`, `.claude/skills/<skill>/` | The same path, which is a link: edit the kit's file under `starter-kit/` |
 | The debugging knowledge base | None here; a registry is declared when it exists |

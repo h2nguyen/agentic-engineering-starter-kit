@@ -36,6 +36,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- category: Changed -->
 ### Changed
 
+- `--with-meta` no longer installs `.claude/commands/ai-engineering-workspace-audit.md`, and the template `docs/agent-templates/_command-template.md` is gone. On Claude Code a skill is called as `/<name>` itself, and where a command file has the same name nobody reads the file: `/ai-engineering-workspace-audit` works as before. The guide (§ 3.6) says how to write a skill that only a person can start. In an existing install `kit-status.sh` lists the file as retired, and you can delete it (upgrade step 2). Command files of your own keep working (ADR-0032).
 - `make test` in a fresh install is the project's own tests. It used to run the suites of the kit's own tools and pass, also in a project whose tests failed. You put the command under `test:` in the Makefile. Until then `make test` fails and says so, and `make lint`, which CI runs, stays green and ends with a note that none of the project's tests ran. The kit's suites are the target `registry-test`, which `make lint` still runs.
 - For a repository with a Makefile of its own, the installer says that the project's test target belongs on the `lint:` line, because the installed workflow runs `make lint` and nothing else.
 - An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
@@ -150,6 +151,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - For a file without the generated region the gate names `registry_tool.py adopt` first. Its old advice, to put the two marker lines "where the entries belong", deleted the entries when they were put around them.
 
 <!-- category: Security -->
+### Security
+
+- The `ai-engineering-workspace-audit` skill no longer has the line `allowed-tools: … Bash, Edit, Write`. On Claude Code that line lets every shell command run without a question until the turn ends, `rm -rf` and `git push --force` included, and the audit had it in its read-only `quick` mode too. Without the line your own permission settings decide. You get this with upgrade step 2. If you made commands from the kit's old command template, delete the line there as well.
 
 <!-- END GENERATED: changelog -->
 

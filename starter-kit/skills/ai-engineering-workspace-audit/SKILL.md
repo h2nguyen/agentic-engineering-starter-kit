@@ -14,7 +14,6 @@ description: >
   approval-gated, lossless-first consolidation). Scope is the AI/agent
   configuration only — not application-code audits, security audits, or general
   refactoring. Never deletes learned knowledge without written justification.
-allowed-tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
 # AI Engineering Workspace Audit

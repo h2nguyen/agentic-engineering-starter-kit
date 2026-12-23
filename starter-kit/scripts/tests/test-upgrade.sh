@@ -322,21 +322,20 @@ upgrade() { # $1 = scenario name, $2 = dir: an older install, customized and com
   [ "$(ls "$R/scripts/tests" | grep -v __pycache__)" = "$(ls "$FRESH/scripts/tests")" ] \
     && ok "$name: scripts/tests/ holds exactly the suites a fresh install has — none of the kit's installer suites" \
     || bad "$name: scripts/tests/ differs from a fresh install: $(diff <(ls "$FRESH/scripts/tests") <(ls "$R/scripts/tests" | grep -v __pycache__) | grep '^[<>]' | tr '\n' ' ')"
-  # The second half of step 2, on Claude Code: the kit's skills, hook, coach
-  # and audit command. The README lists the ones that differ and leaves the
+  # The second half of step 2, on Claude Code: the kit's skills, hook and
+  # coach. The README lists the ones that differ and leaves the
   # copying to the reader, file by file; this is that reader, for every file
   # no commit of the adopter's changed. It was not run here until the version
   # record refused an upgrade that had skipped it.
   STEP2LIST="$(block_with 'diff -rq "$KIT"/starter-kit/skills')"
   case "$STEP2LIST" in *'hooks/workspace-graph.py'*'agents/agent-coach.md'*) ;;
-    *) bad "$name: the README's step 2 no longer lists the hook, skills, coach and command to compare" ;; esac
+    *) bad "$name: the README's step 2 no longer lists the hook, skills and coach to compare" ;; esac
   for f in $( cd "$R" && find .claude/skills .claude/hooks/workspace-graph.py .claude/agents/agent-coach.md \
-                .claude/commands/ai-engineering-workspace-audit.md -type f 2>/dev/null ); do
+                -type f 2>/dev/null ); do
     case "$f" in
       .claude/skills/*) src="$KIT_DIR/skills/${f#.claude/skills/}" ;;
       .claude/hooks/*)  src="$KIT_DIR/hooks/${f#.claude/hooks/}" ;;
-      .claude/agents/*) src="$KIT_DIR/agents/${f#.claude/agents/}" ;;
-      *)                src="$KIT_DIR/commands/${f#.claude/commands/}" ;;
+      *)                src="$KIT_DIR/agents/${f#.claude/agents/}" ;;
     esac
     [ -f "$src" ] || continue
     cmp -s "$src" "$R/$f" && continue
@@ -345,7 +344,7 @@ upgrade() { # $1 = scenario name, $2 = dir: an older install, customized and com
   out="$( cd "$R" && KIT="$KIT_ROOT" bash -c "$STEP2LIST" 2>/dev/null | grep -c '^Files' )"
   [ "$out" -eq 0 ] \
     && ok "$name: step 2, second half — every skill and the hook the adopter did not change is the newer kit's" \
-    || bad "$name: $out of the kit's skills, hook, coach or command still differ after step 2"
+    || bad "$name: $out of the kit's skills, hook or coach still differ after step 2"
   cmp -s "$R/scripts/check-payments.sh" <(git -C "$R" show "$pre:scripts/check-payments.sh") \
     && ok "$name: the adopter's own check script in scripts/ was not touched by the copy" \
     || bad "$name: step 2 changed scripts/check-payments.sh"

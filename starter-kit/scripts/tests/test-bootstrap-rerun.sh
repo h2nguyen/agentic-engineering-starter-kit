@@ -358,6 +358,22 @@ grep -q "anthropic_api_key: \${{ steps.coach.outputs.auth == 'api-key' && secret
   && ok "the action step passes only the credential the decision chose" \
   || bad "the action step passes a credential the decision did not choose, or none"
 
+echo "=== no skill of the kit pre-approves a whole tool ==="
+# On Claude Code `allowed-tools: Bash` is a grant, not a limit: every shell
+# command runs without a question for the rest of the turn. The read-only
+# audit had it.
+whole_tool_grants() { # $@ = files or directories — prints each allowed-tools line that grants Bash, Edit or Write whole
+  grep -rnE '^allowed-tools:.*[ ,](Bash|Edit|Write|NotebookEdit)([ ,]|$)' "$@"
+}
+grants="$(whole_tool_grants "$KIT_DIR/skills" "$KIT_DIR/agents")"
+[ -z "$grants" ] && ok "no shipped skill or template lets Bash, Edit or Write run without asking" \
+  || { bad "these lines let a whole tool run without asking:"; printf '%s\n' "$grants" | sed "s#$KIT_DIR/#         #"; }
+printf -- '---\nallowed-tools: Read, Grep, Bash\n---\n' > "$WORK/grant-whole.md"
+printf -- '---\nallowed-tools: Read, Bash(make test)\n---\n' > "$WORK/grant-one.md"
+[ -n "$(whole_tool_grants "$WORK/grant-whole.md")" ] && [ -z "$(whole_tool_grants "$WORK/grant-one.md")" ] \
+  && ok "control — the check finds a whole Bash and accepts one named command" \
+  || bad "control: the check for whole-tool grants does not tell Bash from Bash(make test)"
+
 echo "=== the installer says which kit it is ==="
 # The run says which kit it is, and a first install records the same in
 # .starter-kit-version (ADR-0024; test-kit-status.sh holds the record).
@@ -1117,13 +1133,19 @@ wc="$R/.claude/workspace-changelog"
   && ok "--with-meta installs the workspace changelog as a directory with its format, not as a single file" \
   || bad "--with-meta still installs .claude/WORKSPACE_CHANGELOG.md, or no .claude/workspace-changelog/README.md"
 out=""
-for f in .claude/skills/ai-engineering-workspace-audit/SKILL.md .claude/agents/agent-coach.md .claude/commands/ai-engineering-workspace-audit.md; do
+for f in .claude/skills/ai-engineering-workspace-audit/SKILL.md .claude/agents/agent-coach.md; do
   grep -q 'workspace-changelog/' "$R/$f" || out="$out $f"
 done
 [ -z "$out" ] && ! grep -q 'Append to' "$R/.claude/skills/ai-engineering-workspace-audit/SKILL.md" \
   && ! grep -rq 'WORKSPACE_CHANGELOG.md. (create it if missing)' "$R/.claude" \
-  && ok "the audit skill, its command and the agent-coach write their record into that directory, and none still says to append to the single file" \
+  && ok "the audit skill and the agent-coach write their record into that directory, and neither still says to append to the single file" \
   || bad "still pointing at the single file, or still saying 'Append to':$out"
+# On Claude Code a skill is called as /<name> itself. Where a command file has
+# the same name the skill runs, so the file is one nobody reads.
+[ -z "$(find "$R/.claude/commands" -type f 2>/dev/null)" ] && [ ! -e "$R/docs/agent-templates/_command-template.md" ] \
+  && [ -f "$R/.claude/skills/ai-engineering-workspace-audit/SKILL.md" ] \
+  && ok "no command file is installed beside the skill that answers to its name, and no template for one" \
+  || bad "the installer still writes a command file or its template: $(cd "$R" && ls .claude/commands docs/agent-templates 2>/dev/null | tr '\n' ' ')"
 git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "bootstrap with meta" 2>/dev/null
 entry() { printf '# 2026-11-21 — %s\n\n## Headline result\n\n%s\n\n## Changes applied\n\n## Deliberately NOT changed (with reasons)\n\n## Follow-ups\n' "$1" "$2"; }
 for b in audit coach; do
@@ -1193,7 +1215,7 @@ A="$WORK/meta-agents"; fresh_repo "$A"
   && ok "the audit skill and the workspace-graph skill are in .agents/skills/ there, and their links resolve" \
   || bad "agents --with-meta: a Level-4 skill is missing from .agents/skills/, or cites something not installed"
 [ ! -e "$A/.claude" ] && grep -q 'agent-coach' "$WORK/meta-agents.log" \
-  && ok "the agent-coach and the audit command stay out, and the run says so" \
+  && ok "the agent-coach stays out, and the run says so" \
   || bad "agents --with-meta wrote .claude/, or does not say that the agent-coach was left out"
 
 echo "=== where an agent puts the kit: never inside the target ==="

@@ -128,7 +128,7 @@ Autonomy is bounded by review gates that keep humans in control of anything hard
 | **Rule file** | Self-contained source of truth for one domain (testing, security, …) | Always/near-always loaded | `.claude/rules/*.md` |
 | **Skill** | A packaged, multi-step workflow with trigger conditions; may bundle `references/` and `scripts/` | On demand (trigger-matched or `/name`) | `.claude/skills/<name>/SKILL.md` |
 | **Subagent** | A specialist persona with its own instructions, tools, and model | Delegated (separate context) | `.claude/agents/<name>.md` |
-| **Slash command** | A short prompt invoked as `/name`; best kept as a thin pointer to a skill | On demand | `.claude/commands/<name>.md` |
+| **Slash command** | A skill, called by a person as `/name` (§3.6) | On demand | `.claude/skills/<name>/SKILL.md`; the older form is `.claude/commands/<name>.md` |
 | **Hook** | A shell script run on harness events (session start, tool calls) | Event-driven | `.claude/hooks/` + `settings.json` |
 | **MCP server** | An external tool server the agent can call (docs generators, analyzers) | On demand | `.mcp.json` |
 | **Enforcement script** | A CI-wired check that mechanically enforces a convention | Every PR | `scripts/check-*.sh` + lint target |
@@ -174,7 +174,7 @@ The reference project is a multi-tenant SaaS platform operating under a strict r
 
 **L4 — Agents (`.claude/agents/`).** Each is a Markdown file with YAML frontmatter (`name`, `description`, `tools`, `model`) and a body that reads like a specialist's employment contract: mandate, explicit violation lists to detect, output format. Review agents get read-only tools (`Read, Grep, Glob, Bash`); only `agent-coach` gets `Edit/Write` — plus `AskUserQuestion`, because its mandate *requires* human approval before applying anything.
 
-**L5 — Commands (`.claude/commands/`).** `/review`, `/new-entity`, `/new-migration`, `/security-check` — checklist-style prompts with `allowed-tools` frontmatter and `$ARGUMENTS` interpolation. Lesson learned during the workspace audit: when a command and a skill covered the same workflow, the duplicated content drifted; the fix was making commands **thin pointers** into skills. Adopt that from day one.
+**L5 — Commands (`.claude/commands/`).** `/review`, `/new-entity`, `/new-migration`, `/security-check` — checklist-style prompts with `$ARGUMENTS` interpolation. Lesson learned during the workspace audit: when a command and a skill covered the same workflow, the duplicated content drifted; the fix was making commands **thin pointers** into skills. Today the skill is the command (§3.6), and the second file is not needed.
 
 **L6 — Hooks.** One `SessionStart` hook installs/detects the pinned JDK, Node, and Python deps; imports the egress-proxy CA; prepares MCP dependencies; starts Docker; and persists `PATH`/`JAVA_HOME` via the harness env file — asynchronously, so the session starts instantly. Problem solved: agent sessions run in non-interactive shells that skip profile files; without the hook, every session would rediscover a broken toolchain.
 
@@ -226,8 +226,6 @@ your-repo/
 │   │       └── scripts/             #   optional executable helpers
 │   ├── agents/
 │   │   └── <agent-name>.md          # specialist subagent definitions
-│   ├── commands/
-│   │   └── <command>.md             # thin /command entry points
 │   ├── hooks/
 │   │   ├── session-start.sh         # optional environment bootstrap
 │   │   └── workspace-graph.py       # hands the typed links to the agent (§3.12)
@@ -535,27 +533,13 @@ explicitly — do not invent findings.
 
 ### 3.6 Slash commands
 
-**Design rule:** commands are **thin pointers**. If a command and a skill share a workflow, the content lives in the skill and the command delegates — duplicated procedure text *will* drift (the reference project removed 280 lines of drifted duplication in one audit).
+**Design rule:** write a skill, not a command file. On Claude Code a skill is called as `/<name>` itself, and what the person types after the name takes the place of `$ARGUMENTS` in its text. A file in `.claude/commands/` is the older form. It still works, but where a skill has the same name, the skill runs and nobody reads the file.
 
-**Template** (starter kit: `commands/_command-template.md`)
+For a workflow that only a person may start, such as a release, add `disable-model-invocation: true` to the skill's frontmatter. Claude Code then does not offer the skill to the model, and `/<name>` still works.
 
-```markdown
----
-description: <one line shown in the command list>
-allowed-tools: Read, Grep, Glob, Bash
-argument-hint: "[optional args]"
----
+**`allowed-tools` is a permission, not a limit.** In a skill's frontmatter it lets Claude Code use the named tools without asking. `Bash` there means every shell command, `git push --force` and `rm -rf` included, also in a skill that calls itself read-only. The kit's skills have no such line, and most skills need none. Where one command must run without a question, name it in full, as in `Bash(make test)`. A rule that ends in ` *` matches whatever follows on the line: `Bash(make graph-impact *)` also lets `make graph-impact NODE=… deploy` run.
 
-<For a self-contained checklist command: the checklist, in execution order,
-with runnable commands.>
-
-<For a workflow command backed by a skill, keep it a thin pointer — one line:
-"Invoke the <skill-name> skill with arguments: $ARGUMENTS", plus the typed
-hand-off below, so the link gate fails if the skill is ever renamed.
-Duplicated procedure text between a command and a skill WILL drift.>
-
-**Hands off to:** SKILL:<skill-name>
-```
+One workflow, one file: the reference project kept commands beside its skills and had to remove 280 lines of drifted duplication in one audit.
 
 ### 3.7 Hooks & settings
 
