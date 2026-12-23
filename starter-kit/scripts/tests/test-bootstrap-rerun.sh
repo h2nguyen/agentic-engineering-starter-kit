@@ -569,6 +569,17 @@ for tool in claude agents cursor copilot; do
   done
   [ -z "$unreported" ] && ok "$tool: every template line that opens a placeholder is reported by number" \
     || bad "$tool: template placeholder lines the check did not report:$unreported"
+  # Six answers were asked for, and four of them the kit already had: the
+  # shapes it had just declared, its own gate, and "none".
+  asked="$(grep 'project-annotations.md:[0-9]* — unfilled placeholder' "$WORK/constitution-$tool.log" || true)"
+  [ "$(printf '%s\n' "$asked" | grep -c .)" -eq 2 ] && [[ "$asked" == *"tracker reference"* ]] \
+    && ok "$tool: project-annotations.md asks for two answers, the ones only the project has" \
+    || bad "$tool: project-annotations.md asks for $(printf '%s\n' "$asked" | grep -c .) answers"
+  shapes="$( cd "$R" && make -s registry-list 2>/dev/null )"
+  for reg in $(sed -n 's/.*`make registry-list` prints under `\([a-z-]*\)`.*/\1/p' "$pa"); do
+    grep -q "^  $reg\$" <<< "$shapes" && ok "$tool: and 'make registry-list' prints '$reg', where it sends the reader" \
+      || bad "$tool: project-annotations.md sends the reader to '$reg', which 'make registry-list' does not print"
+  done
   # A link to a file no install has was in every new constitution, twice, and
   # every adopter had to find out that the file was an example and not lost.
   dead="$(grep 'names a file that does not exist' "$WORK/constitution-$tool.log" || true)"

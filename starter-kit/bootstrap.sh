@@ -955,8 +955,10 @@ else
       echo "       needs for its tests ('npm ci', for instance). A CI run starts from a clean clone." ;;
   esac
   if [ -f "$TARGET/$RULES_DIR/project-annotations.md" ]; then
-    echo "     - $RULES_DIR/project-annotations.md: every '<fill in: …>' in it. The comments rule it"
-    echo "       belongs to is used as shipped. How: 'Adopting the comments-and-annotations rule' in"
+    echo "     - $RULES_DIR/project-annotations.md: the two '<fill in: …>' in it (what a ticket"
+    echo "       reference looks like here, and which markers your own tooling reads out of comments),"
+    echo "       and whether its four other answers are true here. The comments rule it belongs to is"
+    echo "       used as shipped. How: 'Adopting the comments-and-annotations rule' in"
     echo "       $KIT_DIR/README.md."
   fi
   say_authors

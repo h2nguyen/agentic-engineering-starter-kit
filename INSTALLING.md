@@ -82,11 +82,10 @@ instead: it works without the kit.
    - whose feedback counts, in `.agent-feedback-authors` — ask the user for
      the commit emails and logins; never infer them from the history;
    - `project-annotations.md` beside the rules, the project's half of the
-     comments-and-annotations rule: every `<fill in: …>` in it —
+     comments-and-annotations rule: the two `<fill in: …>` in it, and whether
+     its four other answers are true in this project —
      [how](starter-kit/README.md#adopting-the-comments-and-annotations-rule).
      The rule itself is used as shipped; edit nothing in it.
-     In the target, `./scripts/python.sh scripts/registry_tool.py list` prints
-     the identifier shapes.
 7. **Do what the installer said it left to you**, as far as it applies:
    - The project had a Makefile: add the lines it printed. If `make lint` does
      not run the project's tests yet, put their target on the new `lint:` line

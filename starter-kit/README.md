@@ -633,15 +633,18 @@ hook formats are verified (ADR-0006 in the kit's repository).
 The rule is used as shipped: edit nothing in it. What only your project can
 say about it goes into a file of your own beside it, `project-annotations.md`
 (`.claude/rules/` on Claude Code, `docs/agent-rules/` on the other tools),
-which the installer leaves as a template. Fill in every `<fill in: …>` once,
-right after bootstrap; `make constitution` names the ones still open.
+which the installer leaves as a template. Four of its answers are written for
+a project that uses the kit's registries and gates: check that they are true in
+yours. The other two are a `<fill in: …>`, because only your project has the
+answer: a ticket's shape and your own markers. Fill them in once, right after
+bootstrap; `make constitution` names the ones still open.
 
 1. **The pointers.** The rule and its on-demand examples
    (`docs/rule-reference/comments-and-annotations.md`) name a decision record,
    a knowledge-base entry, a ticket and a gate by a pointer in angle brackets.
    The first table of `project-annotations.md` says what each one is here:
 
-   | Pointer | Fill with |
+   | Pointer | What belongs there |
    |---|---|
    | `<DECISION-RECORD-ID>` | the identifier shape `registries.json` declares for decision records — `make registry-list` prints it (the date-slug form on a fresh install, their own numbers where existing records are numbered). No `adr` registry, because decisions are recorded elsewhere: say where, and how one is cited |
    | `<KB-ENTRY-ID>` | the identifier shape it declares for the debugging knowledge base |
@@ -649,9 +652,9 @@ right after bootstrap; `make constitution` names the ones still open.
    | `<tool-or-gate>` | the lint gate that parses your markers, and any gate that checks front-matter presence. None of your own yet: `make lint`, which runs the kit's gates |
    | `<EVAL-RECORD-ID>` | wherever your project records evaluation evidence for prompts, or "none" |
 
-   Write a shape exactly as `make registry-list` prints it, in backticks. The
-   date-slug form ends in `<slug>`, and that angle-bracket token is part of
-   the shape, not something left to fill.
+   If you write a shape down, copy it exactly as `make registry-list` prints
+   it, in backticks. The date-slug form ends in `<slug>`, and that
+   angle-bracket token is part of the shape, not something left to fill.
 2. **The protected shapes of your project.** The rule names the markers the
    kit's own tooling parses and the kinds a project adds; its reference has
    both as tables. Which of those your project has goes into the second table of
