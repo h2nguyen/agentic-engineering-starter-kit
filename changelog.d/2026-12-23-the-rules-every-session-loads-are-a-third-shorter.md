@@ -3,8 +3,8 @@
 ## Changed
 
 - The rules that a session always loads are a third shorter. A default install
-  on Claude Code loads 537 lines before the first question where it loaded 770
-  (with `--source-paths`: 355 where it was 421). `comments-and-annotations`,
+  on Claude Code loads 534 lines before the first question where it loaded 770
+  (with `--source-paths`: 352 where it was 421). `comments-and-annotations`,
   `documentation`, `shared-registries` and `versioning-and-changelog` are now
   the short form: every directive, the tables you act on, the checklist. The
   reasoning at length stands word for word in
