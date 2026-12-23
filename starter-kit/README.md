@@ -139,6 +139,33 @@ opens the ones `AGENTS.md` links to.
   file and copy the directory instead: `cp -R .claude/skills .agents/`. Copy it
   again whenever a skill changes.
 
+## CI on another platform
+
+The gates are shell and Python scripts behind `make lint`, and run anywhere.
+The three workflow files in `ci/` are GitHub's. Beside a `.gitlab-ci.yml`, a
+`bitbucket-pipelines.yml`, an `azure-pipelines.yml`, a `Jenkinsfile` or a
+`.circleci/config.yml`, and with no `.github/workflows/` in the project, the
+installer leaves its workflow out and tells you to add a job of your own.
+
+That job checks out the repository and runs `make lint` for every pull or
+merge request. It needs git, make and Python 3, and what your project's own
+tests need. For GitLab:
+
+```yaml
+lint:
+  image: python:3   # has git and make
+  script:
+    - make lint
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+```
+
+This is written from GitLab's documentation; the kit's own suites run on GitHub
+only. Look at one run of the job, then make a successful pipeline a condition
+for merging. No gate does that for you: `check-ci-lint-coverage.sh` reads
+GitHub's workflows and says so.
+
 ## Contents → target locations (manual path)
 
 | Kit file | Copy to (Claude Code shown; bootstrap maps other tools) | Then |
@@ -163,7 +190,7 @@ opens the ones `AGENTS.md` links to.
 | `changelog.d/` | `changelog.d/` | One fragment per change; categories are `## ` headings inside it |
 | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | One file per entry — the authored source of the KB |
 | `Makefile.template` | `Makefile` | Greenfield only — includes `registry.mk`. An existing Makefile is never touched; bootstrap prints what to add to it, and says whether `make lint` reaches the gates yet (run it again after the edit to confirm) |
-| `ci/lint.yml.template` | `.github/workflows/lint.yml` | Adapt the runner; add the step that installs your project's dependencies; keep the step that invokes the aggregate target |
+| `ci/lint.yml.template` | `.github/workflows/lint.yml` | On GitHub ([elsewhere](#ci-on-another-platform)). Adapt the runner; add the step that installs your project's dependencies; keep the step that invokes the aggregate target |
 | `ci/agent-feedback.yml.template` | `.github/workflows/agent-feedback.yml` | **Opt-in** — only with `bootstrap.sh --with-coach-schedule`, or a yes to the installer's question. Every Monday it posts the week's `Agent-Feedback:` lines as a digest on an issue labelled `agent-feedback`. On Claude Code the flag brings the coach's file too, and with an `ANTHROPIC_API_KEY` secret, or else a `CLAUDE_CODE_OAUTH_TOKEN` one from `claude setup-token` (a Claude subscription), its proposals follow on the same issue; on the other tools it is the digest alone. The key wins where both are set; the token is its maker's, with their usage limit. For the proposals a Claude model reads the repository's files; without a secret nothing leaves GitHub. It reads code and writes to issues only: no push, no branch, no pull request |
 | `ci/kit-upgrade-notice.yml.template` | `.github/workflows/kit-upgrade-notice.yml` | **Opt-in** — only with `bootstrap.sh --with-upgrade-notice`, or a yes to the installer's question. Every Monday it lists the kit's release tags and opens an issue labelled `kit-upgrade` when one is newer than `.starter-kit-version` records. It downloads no code and writes to issues only |
 | `registry-id-duplicate-allowlist.template` | `.registry-id-duplicate-allowlist` | Starts empty; entries name a filename **pair** |
@@ -222,7 +249,8 @@ opens the ones `AGENTS.md` links to.
    with success. A workflow file is not a run — none at all, or one that ends
    within seconds before any step, checked nothing, and every local gate
    stays green meanwhile. Then make `lint` a required status check on the
-   default branch. With both done, the setup is live.
+   default branch. With both done, the setup is live. Not on GitHub:
+   [CI on another platform](#ci-on-another-platform).
 7. Grow by signal, not speculation: rules when you repeat an instruction, skills
    when you repeat a workflow, agents when you repeat a review comment,
    enforcement scripts when a documented rule gets violated anyway. See the

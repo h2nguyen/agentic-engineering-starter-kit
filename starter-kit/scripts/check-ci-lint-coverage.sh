@@ -43,8 +43,18 @@ if [ ! -f "$MAKEFILE" ]; then
 fi
 if [ ! -d "$WORKFLOW_DIR" ]; then
   echo "SKIP: no $WORKFLOW_DIR — nothing to cross-check."
+  echo "    (This gate reads GitHub's workflows only. On another platform, look yourself that a job runs 'make $TARGET'.)"
   exit 0
 fi
+# A workflow GitHub never sees must not be taken for the project's CI.
+say_unread() {
+  local f
+  for f in .gitlab-ci.yml bitbucket-pipelines.yml azure-pipelines.yml Jenkinsfile .circleci/config.yml; do
+    if [ -e "$f" ]; then
+      echo "NOTE: $f was not read. If the project's CI runs there, look yourself that a job runs 'make $TARGET'."
+    fi
+  done
+}
 
 # The kit's own gates must actually be reached by the umbrella target. On a
 # brownfield repository the installer cannot edit an existing Makefile, so the
@@ -404,6 +414,7 @@ if runs_target "$TARGET"; then
   if [ "$fail" -eq 0 ]; then
     echo "OK: CI invokes 'make $TARGET' directly — every sub-target is covered by construction."
     echo "    (Read from the workflow files — not that a run completed. In this repository, 'gh run list --limit 5' shows whether one did.)"
+    say_unread
   fi
   exit "$fail"
 fi
@@ -472,3 +483,4 @@ if [ "$fail" -ne 0 ]; then
 fi
 echo "OK: every '$TARGET' sub-target is invoked by a CI workflow step"
 echo "    (Read from the workflow files — not that a run completed. In this repository, 'gh run list --limit 5' shows whether one did.)"
+say_unread

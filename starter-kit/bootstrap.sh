@@ -361,13 +361,22 @@ if [ ! -e "$TARGET/registries.json" ] \
   exit 1
 fi
 
+# Where another platform runs the project's CI, GitHub's workflow would lie
+# there unread, and the coverage gate would take it for the CI.
+OTHER_CI=""
+if [ ! -d "$TARGET/.github/workflows" ]; then
+  for _p in .gitlab-ci.yml bitbucket-pipelines.yml azure-pipelines.yml Jenkinsfile .circleci/config.yml; do
+    if [ -e "$TARGET/$_p" ]; then OTHER_CI="$_p"; break; fi
+  done
+fi
+
 # The weekly digest runs with nobody watching and posts to the issue tracker,
 # so it is installed only when the adopter chooses it: the flag, or yes to this
 # question. Asked at a terminal, on a first install, when the workflow is not
 # already there and not declined; run from an agent there is nobody to ask, and
 # it stays out unless the flag says otherwise.
 SCHEDULE_WORKFLOW=.github/workflows/agent-feedback.yml
-if [ "$WITH_SCHEDULE" -eq 0 ] && [ -t 0 ] && [ ! -e "$TARGET/$SCHEDULE_WORKFLOW" ] \
+if [ "$WITH_SCHEDULE" -eq 0 ] && [ -t 0 ] && [ -z "$OTHER_CI" ] && [ ! -e "$TARGET/$SCHEDULE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$SCHEDULE_WORKFLOW"; then
   _proposals=""
   if [ "$TOOL" = claude ]; then
@@ -383,7 +392,7 @@ fi
 # kit itself stays offline, so this is installed on the same terms as the
 # digest: the flag, or yes to a question at a terminal.
 NOTICE_WORKFLOW=.github/workflows/kit-upgrade-notice.yml
-if [ "$WITH_NOTICE" -eq 0 ] && [ -t 0 ] && [ ! -e "$TARGET/$NOTICE_WORKFLOW" ] \
+if [ "$WITH_NOTICE" -eq 0 ] && [ -t 0 ] && [ -z "$OTHER_CI" ] && [ ! -e "$TARGET/$NOTICE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$NOTICE_WORKFLOW"; then
   printf "Install a weekly check for a newer kit (%s)? It lists the kit's release\ntags over the network and opens an issue when one is newer than this install records.\nIt never changes the repository. [y/N]: " "$NOTICE_WORKFLOW"
   read -r _answer || _answer=""
@@ -597,7 +606,11 @@ install_file CHANGELOG.md.template CHANGELOG.md || true
 install_file registry-id-duplicate-allowlist.template .registry-id-duplicate-allowlist || true
 install_file ci-lint-coverage-allowlist.template .ci-lint-coverage-allowlist || true
 install_file registry.mk registry.mk || true
-install_file ci/lint.yml.template .github/workflows/lint.yml || true
+if [ -n "$OTHER_CI" ]; then
+  SKIPPED+=(".github/workflows/lint.yml (GitHub's, and this project's CI is $OTHER_CI)")
+else
+  install_file ci/lint.yml.template .github/workflows/lint.yml || true
+fi
 if [ "$WITH_SCHEDULE" -eq 1 ]; then
   install_file ci/agent-feedback.yml.template "$SCHEDULE_WORKFLOW" || true
   # The workflow skips the coach where the coach's file is not in the repository.
@@ -1134,6 +1147,12 @@ else
       echo "     - .github/workflows/lint.yml, above 'make lint': the step that installs what your project"
       echo "       needs for its tests ('npm ci', for instance). A CI run starts from a clean clone." ;;
   esac
+  if [ -n "$OTHER_CI" ]; then
+    echo "     - $OTHER_CI: add a job that runs 'make lint' for every pull or merge request. It needs"
+    echo "       git, make and Python 3, and what your project's tests need. The kit's own workflow is"
+    echo "       for GitHub and was left out. The job for GitLab: 'CI on another platform' in"
+    echo "       $KIT_DIR/README.md."
+  fi
   if [ -f "$TARGET/$RULES_DIR/project-annotations.md" ]; then
     echo "     - $RULES_DIR/project-annotations.md: the two '<fill in: …>' in it (what a ticket"
     echo "       reference looks like here, and which markers your own tooling reads out of comments),"
@@ -1150,12 +1169,18 @@ else
   echo "     that does not exist. The second runs the kit's gates and looks at neither."
   echo "     Once now, and after an upgrade: 'make registry-test', the kit's own tests."
   say_open_env
-  step "Commit on a branch. Once its pull request is open, look at the CI run:"
-  echo "         gh run list --workflow lint.yml --limit 5"
-  echo "     It must show a completed run that succeeded. No run, or one that ends within seconds,"
-  echo "     checked nothing: a workflow file is not a run. The workflow starts on a pull request and"
-  echo "     on a push to main or master, not on a push of another branch. Then make 'lint' a required"
-  echo "     status check on the default branch: only that keeps out a pull request CI did not check."
+  if [ -n "$OTHER_CI" ]; then
+    step "Commit on a branch. Once its pull or merge request is open, look at the run of that job."
+    echo "     It must have completed and succeeded: a job in a file is not a run. Then make it required"
+    echo "     for a merge: only that keeps out a change CI did not check."
+  else
+    step "Commit on a branch. Once its pull request is open, look at the CI run:"
+    echo "         gh run list --workflow lint.yml --limit 5"
+    echo "     It must show a completed run that succeeded. No run, or one that ends within seconds,"
+    echo "     checked nothing: a workflow file is not a run. The workflow starts on a pull request and"
+    echo "     on a push to main or master, not on a push of another branch. Then make 'lint' a required"
+    echo "     status check on the default branch: only that keeps out a pull request CI did not check."
+  fi
 fi
 say_later() {
   local _kept_kit _s _p
@@ -1181,7 +1206,7 @@ say_later() {
       echo "    It posts the digest and nothing else: the coach is a Claude Code subagent, and its file is"
       echo "    not in this repository."
     fi
-  elif ! declined "$SCHEDULE_WORKFLOW"; then
+  elif [ -z "$OTHER_CI" ] && ! declined "$SCHEDULE_WORKFLOW"; then
     echo "  - A weekly digest of the Agent-Feedback lines on an issue: run this again with"
     echo "    --with-coach-schedule."
   fi
@@ -1189,6 +1214,8 @@ say_later() {
     echo "  - $NOTICE_WORKFLOW checks once a week whether the kit has a release newer than"
     echo "    $VERSION_RECORD records, and opens an issue when it does. It lists tag names over"
     echo "    the network and runs none of the kit's code. GitHub runs it from the default branch only."
+  elif [ -n "$OTHER_CI" ]; then
+    echo "  - Whether there is a newer kit: make kit-status KIT=<kit checkout>."
   elif ! declined "$NOTICE_WORKFLOW"; then
     echo "  - A weekly check for a newer kit, as an issue when there is one: run this again with"
     echo "    --with-upgrade-notice. Offline, at any time: make kit-status KIT=<kit checkout>."

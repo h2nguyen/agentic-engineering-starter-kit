@@ -1764,6 +1764,43 @@ grep -q $'\r' "$R2-clone/notes.txt" \
   && ok "control — it is a CRLF checkout, and the project's own files are left to git's setting" \
   || bad "control: the clone has no CRLF file, so this measures nothing"
 
+echo "=== a project whose CI is not GitHub's ==="
+# GitLab never reads .github/workflows/. The install wrote the workflow there
+# all the same, and the coverage gate then said that CI invokes 'make lint'.
+X="$WORK/other-ci"; fresh_repo "$X"; printf 'unit:\n  script:\n    - ./run-tests.sh\n' > "$X/.gitlab-ci.yml"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/other-ci.log" 2>&1; rc=$?
+[ "$rc" -eq 0 ] && [ ! -e "$X/.github" ] && flat "$WORK/other-ci.log" | grep "\.gitlab-ci\.yml: add a job that runs 'make lint'" >/dev/null \
+  && ok "beside a .gitlab-ci.yml no GitHub workflow is installed, and the run says which job to add" \
+  || bad "beside a .gitlab-ci.yml: exit $rc, .github is $([ -e "$X/.github" ] && echo there || echo absent), or the job is not named"
+! grep -qE 'gh run list|with-coach-schedule|with-upgrade-notice' "$WORK/other-ci.log" \
+  && ok "and it offers no command and no workflow that only GitHub has" \
+  || bad "the run beside a .gitlab-ci.yml names $(grep -oE 'gh run list|with-coach-schedule|with-upgrade-notice' "$WORK/other-ci.log" | sort -u | tr '\n' ' ')"
+out="$( cd "$X" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage 2>&1 )"; rc=$?
+[ "$rc" -eq 0 ] && [[ "$out" == *"SKIP: no .github/workflows"*"another platform"* ]] \
+  && ok "the gates pass there, and the coverage gate says that it reads GitHub's workflows only" \
+  || bad "beside a .gitlab-ci.yml: gates exit $rc, or the coverage gate does not say what it left out"
+git -C "$X" add -A; git -C "$X" commit -q -m kit
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null >/dev/null 2>&1
+[ -z "$(git -C "$X" status --short)" ] && ok "a second run does not bring the workflow back" \
+  || bad "a second run beside a .gitlab-ci.yml adds: $(git -C "$X" status --short | tr '\n' ' ')"
+mkdir -p "$X/.github/workflows"; cp "$KIT_DIR/ci/lint.yml.template" "$X/.github/workflows/lint.yml"
+out="$( cd "$X" && make ci-lint-coverage 2>&1 )"
+[[ "$out" == *"NOTE: .gitlab-ci.yml"* ]] && ok "with both files there, the gate's OK is followed by a note on the one it does not read" \
+  || bad "with a workflow GitLab never runs the gate says only: $(printf '%s' "$out" | tail -1)"
+left=""
+for ci in bitbucket-pipelines.yml azure-pipelines.yml Jenkinsfile .circleci/config.yml; do
+  X="$WORK/ci-$(basename "$ci")"; fresh_repo "$X"; mkdir -p "$(dirname "$X/$ci")"; : > "$X/$ci"
+  "$BOOTSTRAP" --tool agents --target "$X" </dev/null > "$WORK/ci.log" 2>&1
+  [ ! -e "$X/.github" ] && grep -qF -- "- $ci: add a job" "$WORK/ci.log" || left="$left $ci"
+done
+[ -z "$left" ] && ok "the same beside the files of Bitbucket, Azure, Jenkins and CircleCI" || bad "treated as if GitHub ran the CI, beside:$left"
+X="$WORK/both-ci"; fresh_repo "$X"; mkdir -p "$X/.github/workflows"
+printf 'build:\n  script: [make]\n' > "$X/.gitlab-ci.yml"; printf 'name: ours\non: push\n' > "$X/.github/workflows/ours.yml"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/both-ci.log" 2>&1
+[ -f "$X/.github/workflows/lint.yml" ] && grep -q 'gh run list' "$WORK/both-ci.log" \
+  && ok "control — a project that has GitHub workflows gets the kit's, whatever else is there" \
+  || bad "control: beside a GitHub workflow of the project's own lint.yml was left out"
+
 echo "=== a changelog the project keeps out of the layout ==="
 X="$WORK/own-changelog"; fresh_repo "$X"; printf '# Changelog\n\n## [1.2.3](https://example.invalid/c) (2026-01-02)\n\n### Bug Fixes\n\n* retry\n' > "$X/CHANGELOG.md"
 "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/own1.log" 2>&1

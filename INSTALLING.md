@@ -81,7 +81,10 @@ instead: it works without the kit.
      the two lines under `test:` with the command that runs them all. Until
      then `make test` fails, and CI runs none of them. A CI run starts from a
      clean clone: add the step that installs what the project needs (`npm ci`,
-     for instance) to `.github/workflows/lint.yml`, above `make lint`;
+     for instance) to `.github/workflows/lint.yml`, above `make lint`. Where
+     another platform runs the CI, the installer left that file out: add a job
+     that runs `make lint` to the project's own
+     ([example](starter-kit/README.md#ci-on-another-platform));
    - whose feedback counts, in `.agent-feedback-authors` — ask the user for
      the commit emails and logins; never infer them from the history;
    - `project-annotations.md` beside the rules, the project's half of the
@@ -138,7 +141,8 @@ instead: it works without the kit.
    gh run list --repo <owner>/<repo> --workflow lint.yml --limit 5
    ```
    It must show a completed run that succeeded. A workflow file is not a
-   run, and no gate in `make lint` can tell the difference.
+   run, and no gate in `make lint` can tell the difference. On another
+   platform, look at the run of the job you added.
    Do not copy `starter-kit/` or clone the kit into the project; if a copy is
    there, leave it out of the commit. The install itself needs no changelog fragment: the
    project's changelog describes the project, not its agent workspace.

@@ -728,6 +728,7 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 | Hooks | `.claude/settings.json` | `.codex/hooks.json` in Codex | `.cursor/hooks.json` | `.github/hooks/*.json` |
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` | same — plain doc, tool-independent | same | same |
 | Enforcement scripts | `scripts/check-*` + lint target | same — plain CI, tool-independent | same | same |
+| The CI run | `.github/workflows/lint.yml` on GitHub; on another platform a job of your own that runs `make lint` | same — it depends on where the repository is hosted, not on the agent tool | same | same |
 | Typed links + link gate | `Related:` / `Enforces:` / `Hands off to:` lines, `scripts/graph_tool.py` | same — plain text and plain CI; a token names a file, not a path, so it resolves in every layout | same | same |
 | Feedback to an agent | `Agent-Feedback:` lines, `scripts/feedback_tool.py`, `.agent-feedback-authors` | same — a line in a commit message or comment, read offline | same | same |
 | MCP servers (§4.5) | `.mcp.json` | `.codex/config.toml` in Codex | `.cursor/mcp.json` | `.mcp.json` for the CLI |

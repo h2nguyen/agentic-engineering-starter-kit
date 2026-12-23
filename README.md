@@ -42,7 +42,9 @@ The kit's own checks, and a fresh install for each of the four tools, pass in
 a clean clone on macOS (system bash 3.2, GNU Make 3.81, Python 3.9) and on
 Linux (Debian 12, bash 5.2, GNU Make 4.3, Python 3.9, as a non-root user with
 networking off). Python 3.12 and 3.13 pass as well. The CI workflow the kit
-installs runs on `ubuntu-latest`.
+installs is GitHub's and runs on `ubuntu-latest`. On GitLab or another
+platform you add one job that runs `make lint`:
+[CI on another platform](starter-kit/README.md#ci-on-another-platform).
 
 ## Quick start — three entry points
 
@@ -87,7 +89,7 @@ installs runs on `ubuntu-latest`.
 5. Once the pull request is open, look at its CI run: it has to complete
    with success. A workflow file is not a run, and `make lint` cannot tell
    the difference. Then make `lint` a required status check on your default
-   branch.
+   branch. Where your CI is not GitHub's, the installer names the job to add.
 6. Give the agent its first task. Take something small and real: a known bug,
    or a test that is missing. Start a new session in your project and write:
 
