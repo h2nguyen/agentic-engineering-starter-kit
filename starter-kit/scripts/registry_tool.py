@@ -646,6 +646,11 @@ def markers(reg: Registry) -> tuple[str, str]:
     return begin, end
 
 
+def region_to_add(reg: Registry) -> str:
+    begin, end = markers(reg)
+    return f"  If it has none, add these two lines, with nothing between them:\n    {begin}\n    {end}\n"
+
+
 def render(reg: Registry) -> str:
     """Assemble the fragments into the body of the managed region."""
     paths = sorted(fragment_paths(reg), key=lambda p: sort_key(reg, p))
@@ -899,9 +904,7 @@ def splice(reg: Registry, existing: str, body: str) -> str:
             f"{reg.rel(reg.output_path)}:1 — the generated region is missing.\n"
             f"  If the file has entries already, this moves them into {reg.fragments}/ and adds the region:\n"
             f"    {TOOL_COMMAND} adopt --registry {reg.name}\n"
-            f"  If it has none, add these two lines, with nothing between them:\n"
-            f"    {begin}\n    {end}\n"
-            f"  See {reg.rule_pointer}."
+            f"{region_to_add(reg)}  See {reg.rule_pointer}."
         )
     inner = [begin] + ([""] + split_lines(body) + [""] if body else [""]) + [end]
     return "\n".join(lines[:begin_index] + inner + lines[end_index + 1:]) + "\n"
@@ -1479,8 +1482,11 @@ def cmd_init(args) -> int:
     if os.path.isfile(os.path.join(root, kb_out)):
         kb_lines = split_lines(_look_at(os.path.join(root, kb_out)))
         hidden = hidden_lines(kb_lines)
-        heads = [found for i, line in enumerate(kb_lines) if i not in hidden
-                 for found in re.findall(r"^#{2,3} ([A-Z]+)-(\d+)[:\s]", f"{line} ")]
+        shown = [i for i, line in enumerate(kb_lines) if re.match(r"#{2,3} [A-Z]+-\d", line)]
+        real = [i for i in shown if i not in hidden]
+        # A sample in a code block or comment says how an entry is named only while there is none.
+        heads = [found for i in real or shown
+                 for found in re.findall(r"^#{2,3} ([A-Z]+)-(\d+)[:\s]", f"{kb_lines[i]} ")]
         if heads:
             prefix = heads[0][0]
             widths = {len(n) for _, n in heads}
@@ -1492,6 +1498,9 @@ def cmd_init(args) -> int:
                     f"knowledge base: {len(heads)} existing {prefix}-NNN entries -> "
                     f"numeric scheme, width {kb['id_width']} (identifiers frozen; "
                     f"run `adopt --registry debugging-kb` to move them into fragments)"
+                    if real else
+                    f"knowledge base: no entries yet, and the sample in it shows {heads[0][0]}-{heads[0][1]} -> "
+                    f"numeric scheme, width {kb['id_width']}"
                 )
             else:
                 notes.append(
@@ -1499,7 +1508,7 @@ def cmd_init(args) -> int:
                     f"{sorted(widths)} — left at the default; fix the headings, then re-run init --force"
                 )
         else:
-            notes.append("knowledge base: in the fragment layout, no entries yet -> slug scheme (default)")
+            notes.append(f"knowledge base: {'entries named by date' if real else 'no entries yet'} -> slug scheme (default)")
     elif os.path.isfile(adoc):
         notes.append(
             "knowledge base: found docs/DEBUGGING-KNOWLEDGE-BASE.adoc — AsciiDoc is not "
@@ -1839,26 +1848,18 @@ def cmd_adopt(args) -> int:
             rf"^#{{2,3}} {re.escape(reg.id_prefix)}-(\S+?)\s*(?::|—|–|-)\s+(.+)$"
         )
         heads = [i for i, l in enumerate(lines) if i not in hidden and pattern.match(l)]
-        refuse_hidden(reg.rel(reg.output_path), lines, pattern, heads[0] if heads else 0)
-        if not heads:
-            raise RegistryError(
-                f"{reg.rel(reg.output_path)} — no '## {reg.id_prefix}-<id>: <title>' entries to adopt"
-            )
-        if reg.id_scheme == "slug":
+        above = lines[:heads[0]] if heads else lines
+        samples = ", ".join(f"'{l}' in line {i + 1}" for i, l in enumerate(above) if pattern.match(l))
+        if heads:
+            refuse_hidden(reg.rel(reg.output_path), lines, pattern, heads[0])
+        if heads and reg.id_scheme == "slug":
             raise RegistryError(
                 f"{reg.name} uses the slug scheme, but existing entries carry "
                 f"allocated identifiers. Set id_scheme \"numeric\" for this "
                 f"registry to FREEZE them (never renumber what is cited), then "
                 f"re-run adopt."
             )
-        level = lines[heads[0]].split(" ", 1)[0]
-        samples = [f"'{l}' in line {i + 1}" for i, l in enumerate(lines[:heads[0]]) if pattern.match(l)]
-        if samples:
-            said.append(
-                f"note: taken for a sample, because it is in a code block or comment above the first entry, and "
-                f"left there: {', '.join(samples)}. If one is an entry, nobody closed the block above it: take "
-                f"this adoption back with git, close the block, and run adopt again"
-            )
+        level = lines[heads[0]].split(" ", 1)[0] if heads else "##"
         names_one = re.compile(rf"#{{1,6}}\s+[\W_]*{re.escape(reg.id_prefix)}-\d", re.I)
         unread = [f"  {reg.rel(reg.output_path)}:{i + 1} — {l}" for i, l in enumerate(lines)
                   if names_one.match(l) and i not in heads and i not in hidden]
@@ -1869,6 +1870,19 @@ def cmd_adopt(args) -> int:
                 + "\n".join(unread) + "\n"
                 f"  Write them that way. Where one is no entry, begin it with another word. Then run adopt "
                 f"again. Nothing was changed."
+            )
+        if not heads:
+            raise RegistryError(
+                f"{reg.rel(reg.output_path)} — no '## {reg.id_prefix}-<id>: <title>' entries to adopt\n"
+                + (f"  In a code block or comment, so taken for a sample: {samples}. If one is an entry, close the "
+                   f"block above it and run adopt again.\n" if samples else "")
+                + f"{region_to_add(reg)}  Then run `{reg.regen_command}`."
+            )
+        if samples:
+            said.append(
+                f"note: in a code block or comment above the first entry, so taken for a sample and left there: "
+                f"{samples}. If one is an entry, nobody closed the block above it: take this adoption back with "
+                f"git, close the block, and run adopt again"
             )
         for n, head in enumerate(heads):
             stop = heads[n + 1] if n + 1 < len(heads) else len(lines)

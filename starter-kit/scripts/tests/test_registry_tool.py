@@ -1604,18 +1604,19 @@ class TestInit(unittest.TestCase):
                 self.assertEqual(rt.main(["check", "--registry", "adr"]), 1)  # both claim ADR-0007
                 os.remove(f"docs/decisions/{name}")
 
-    def test_a_sample_entry_does_not_decide_the_knowledge_bases_scheme(self):
-        # The format shown at the top is no entry: init froze a project's date-named
-        # entries out, because the sample had a number.
+    def test_a_sample_entry_decides_only_where_there_is_no_entry(self):
+        # The format shown at the top is no entry: its number froze a project's date-named
+        # entries out. Before the first entry it is all that says how one is to be named.
         for opened, closed in (("```markdown", "```"), ("<!--", "-->")):
-            with self.subTest(opened):
-                sample = f"# KB\n\n{opened}\n## BUG-0001: Title\n{closed}\n\n"
-                self.write("docs/DEBUGGING-KNOWLEDGE-BASE.md", sample)
-                self.assertEqual(self.registry(self.init("--force"), "debugging-kb")["id_scheme"], "slug")
-                # Control: the same heading outside the block is an entry.
-                self.write("docs/DEBUGGING-KNOWLEDGE-BASE.md", sample + "## ISSUE-042: Real\n")
-                kb = self.registry(self.init("--force"), "debugging-kb")
-                self.assertEqual((kb["id_scheme"], kb["id_prefix"], kb["id_width"]), ("numeric", "ISSUE", 3))
+            for entry, expected in (("", ("BUG", "numeric", 4)), ("## ISSUE-042: Real\n", ("ISSUE", "numeric", 3)),
+                                    ("## ISSUE-2026-11-14-flaky: Real\n", ("ISSUE", "slug", None))):
+                with self.subTest(opened=opened, entry=entry):
+                    self.write("docs/DEBUGGING-KNOWLEDGE-BASE.md",
+                               f"# KB\n\n{opened}\n## BUG-0001: Title\n{closed}\n\n{entry}")
+                    cfg, out = self.init_output("--force")
+                    kb = self.registry(cfg, "debugging-kb")
+                    self.assertEqual((kb["id_prefix"], kb["id_scheme"], kb.get("id_width")), expected)
+                    self.assertEqual("no entries yet" in out, not entry, out)
 
     def test_one_file_without_a_number_does_not_hide_the_convention_of_the_others(self):
         self.write("docs/adr/0001-first.md", self.MADR % "First")
@@ -2030,9 +2031,31 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
                 with self.assertRaises(rt.RegistryError) as caught:
                     self.run_raw("adopt", "--registry", "kb")
                 self.assertIn(f"KB.md:9 — {heading}", str(caught.exception))
+                self.write("KB.md", f"# KB\n\n{heading}\n\nText.\n")  # also where no other entry is there
+                with self.assertRaises(rt.RegistryError) as caught:
+                    self.run_raw("adopt", "--registry", "kb")
+                self.assertIn(f"KB.md:3 — {heading}", str(caught.exception))
         # Control: a heading of the entry's own that cites another one.
         self.write("KB.md", "# KB\n\n## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n\n### After ISSUE-002\n\nText.\n")
         self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+
+    def test_a_knowledge_base_without_an_entry_is_told_what_to_add(self):
+        # The installer's first step runs adopt, and it only said that there is nothing to do.
+        self.write("KB.md", "# KB\n\nSearch it first.\n")
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("adopt", "--registry", "kb")
+        lines = [l.strip() for l in str(caught.exception).splitlines() if "GENERATED: kb" in l]
+        self.assertEqual(len(lines), 2, caught.exception)
+        self.assertNotIn("sample", str(caught.exception))
+        self.write("KB.md", "# KB\n\nSearch it first.\n\n" + "\n".join(lines) + "\n")
+        self.assertEqual(self.run_tool("generate"), 0)
+        self.assertEqual(self.run_tool("generate", "--check"), 0)
+        # The only entry stands in a block: a sample, or behind one that nobody closed.
+        self.write("KB.md", "# KB\n\n```\n## ISSUE-042: Title\n```\n")
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("adopt", "--registry", "kb")
+        self.assertIn("a sample: '## ISSUE-042: Title' in line 4", str(caught.exception))
+        self.assertIn("add these two lines", str(caught.exception))
 
     def test_a_sample_in_the_introduction_is_no_entry(self):
         sample = "# KB\n\nWrite an entry like this:\n\n```markdown\n## ISSUE-000: Title of the problem\n```\n\n"
@@ -2057,8 +2080,7 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
         # It was filed inside the entry above, and its number was given away again.
         second = "## ISSUE-002: Second\n\n```bash\nrun\n```\n\n**Fix:** d. <!-- see 12 -->\n"
         for before, line in ((f"# KB\n\n## ISSUE-001: First\n\n```\nnever closed\n\n**Fix:** b.\n\n{second}", 5),
-                             (f"# KB\n\n## ISSUE-001: First\n\n<!--\nnever closed\n\n**Fix:** b.\n\n{second}", 5),
-                             (f"# KB\n\n```\nnever closed\n\n{second}", 3)):
+                             (f"# KB\n\n## ISSUE-001: First\n\n<!--\nnever closed\n\n**Fix:** b.\n\n{second}", 5)):
             with self.subTest(before[:40]):
                 self.write("KB.md", before)
                 with self.assertRaises(rt.RegistryError) as caught:
