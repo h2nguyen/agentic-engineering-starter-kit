@@ -87,7 +87,7 @@ Agents execute best against goals a machine can verify. Two instruments:
 
 #### P5 — Division of labor: specialist subagents
 
-One generalist agent reviewing everything produces shallow reviews. Instead, define **specialist subagents**, each owning one review dimension with narrow tools and explicit instructions: what to detect, what to reject, what its domain's known traps are. The main agent (or a workflow) fans review work out to them.
+Begin with one general review of every change, by a session or a subagent that did not write it: it has not seen the reasoning that led to a mistake. Give it the request and the diff, ask what is wrong or missing, and tell it to leave style alone, because a reviewer asked to find problems always finds some. When the same kind of comment comes back, give that one review dimension to a **specialist subagent** with narrow tools and explicit instructions: what to detect, what to reject, what its domain's known traps are. The main agent (or a workflow) fans review work out to them.
 
 Model tiering belongs here too: mechanical checks run on cheap/fast models, judgment-heavy reviews on strong ones.
 
@@ -452,7 +452,7 @@ is skipped or reordered. It lets an agent adapt a step instead of dropping it.>
 
 **Design rules**
 
-1. One agent = one review dimension (architecture, security, tests, migrations…). Generalists produce shallow findings.
+1. One specialist = one review dimension (architecture, security, tests, migrations…), added when the same kind of comment comes back. Until then one general review by a session that did not write the change is enough (§1.2 P5).
 2. **Minimal tools.** Reviewers get read-only tools. Grant `Edit`/`Write` only to agents whose mandate is to change files — and pair it with an approval mechanism.
 3. Pin the **model tier** to the task: strong models for judgment-heavy domains (security), cheap ones for mechanical checks a CI gate backstops anyway.
 4. The body enumerates **concrete violations to detect** — greppable patterns, not vibes — and defines an output format (severity, file:line, rationale).
@@ -857,7 +857,7 @@ Use this to locate yourself and pick the next step. Don't skip levels — each o
 2. Fill in the constitution: the identity paragraph, the commands that exist so far (the one that runs a single test included), the traps you know, and the 3–5 rules you already know are non-negotiable (branch discipline, TDD stance, secret handling). Then `project-annotations.md`, the project's half of the comments-and-annotations rule — what the rule's pointers stand for here and the marker shapes the project's own tooling reads; the starter-kit README's adoption note says how. The rule itself is used as shipped.
 3. Enable the common generic skills worth having from day one — `starter-kit/skills/common-catalog.md` lists them with adoption notes; the prompt-enhancer and semver skills already ship in the kit, and architecture review / architecture docs are one copy away.
 4. Run `make constitution`, then `make lint`. The first fails for as long as the constitution or `project-annotations.md` still carries a template placeholder, or the constitution links to a file that does not exist. `make lint` checks neither, so a green lint alone does not mean step 2 is finished.
-5. Commit. The setup is live: every agent session now starts from the contract.
+5. Commit. The setup is live: every agent session now starts from the contract. From the first pull request on, have a session that did not write the change review it before a person does (§1.2 P5).
 
 **Week 1 — Level 2:**
 
