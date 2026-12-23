@@ -122,6 +122,9 @@ instead: it works without the kit.
    run them: break one assertion, see `make lint` fail, and undo it. A failure
    names the file, the line and the fix;
    [Troubleshooting](starter-kit/README.md#troubleshooting) lists the common ones.
+   Then run the project's own format, lint and test commands. If one of them
+   rejects a file of the kit, exclude that file, do not reformat it:
+   [how](starter-kit/README.md#your-own-formatter-rejects-the-kits-files).
 9. **Commit on the branch.** Do not push or open a pull request unless asked.
    If you are asked to push and open the pull request, look at the run that
    follows — the installed workflow starts on a pull request, not on the push

@@ -569,6 +569,36 @@ say which file is missing.
 | `python3: command not found`, `Python was not found`, or `no Python 3.9 or newer found` | Python has another name on this machine, or is older than 3.9. From the installer: nothing was written | Nothing the kit runs or tells you to type names `python3`. A rule, skill or README installed from an older kit still may: run that command as `./scripts/python.sh scripts/…`, and take the newer file (upgrade steps 2 and 3). `./scripts/python.sh --which` prints the interpreter it found; `PYTHON=/path/to/python` names one |
 | `these 'lint' sub-targets run in no workflow` | A check is in the Makefile and in no CI step the gate can read: only a `run:` step of a workflow that a push, pull request or merge queue triggers — or of a reusable workflow one of those calls by a local path — counts, in the repository root, with `make` as the command or behind `xvfb-run`. A `make` behind `sh -c`, a script, or an `xvfb-run` option the gate does not list is not read | Have that workflow run `make lint`, the aggregate target. Behind `xvfb-run`, the gate reads `-a` and `-l`, `-e`, `-f`, `-n`, `-p`, `-s` and `-w` with their value as the next word, and the long forms, a value joined with `=` (`--server-args=ARGS`). The lines under "Read and not counted" say what was seen and why it did not count |
 
+### Your own formatter rejects the kit's files
+
+Prettier, Biome and markdownlint check a whole repository by default, so they
+reject Markdown and JSON files that the kit installed. Exclude those files. Do
+not reformat them: a reformatted file counts as changed by you, and the next
+upgrade asks you to merge it by hand. The rules also get longer, because
+Prettier pads their tables, and an agent reads them in every session.
+
+For Prettier, add these lines to `.prettierignore` (tested with 3.10):
+
+```text
+.claude
+.agents
+docs/agent-rules
+docs/agent-templates
+docs/rule-reference
+docs/DEBUGGING-KNOWLEDGE-BASE*
+changelog.d
+CHANGELOG.md
+registries.json
+```
+
+Biome 2 takes the same paths in `biome.json`, under `files.includes`, each
+with `!` in front and after a first entry `"**"`. markdownlint reads them from
+`.markdownlintignore`. The constitution and `.github/workflows/lint.yml` are
+your own files: format them like the rest of your project.
+
+The kit's Python files need nothing: they carry the lines that make Ruff,
+Black, isort, Flake8, mypy, pyright and pytest leave them out.
+
 ## The constitution check
 
 `make constitution` reads the constitution — `CLAUDE.md`, `AGENTS.md` or

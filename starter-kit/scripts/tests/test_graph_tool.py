@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Unit tests for graph_tool.py.
 
 Stdlib unittest, so they run wherever the kit's Python does:
@@ -8,6 +13,8 @@ Stdlib unittest, so they run wherever the kit's Python does:
 The acceptance test (test-graph-links.sh) proves the contract end to end
 through the gate script; these pin the parsing and resolution rules it rests on.
 """
+
+__test__ = False  # for pytest: these are not your project's tests
 
 import contextlib
 import io

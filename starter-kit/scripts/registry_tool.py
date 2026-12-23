@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Shared append-only registry tool — fragments in, generated artifact out.
 
 A *shared append-only registry* is any file that (a) many pull requests append

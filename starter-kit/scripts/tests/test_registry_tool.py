@@ -1,10 +1,17 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Unit tests for registry_tool.py.
 
 Stdlib unittest, so they run wherever the kit's Python does:
 
     ./scripts/python.sh -m unittest discover -s scripts/tests -p 'test_*.py'
 """
+
+__test__ = False  # for pytest: these are not your project's tests
 
 import contextlib
 import io

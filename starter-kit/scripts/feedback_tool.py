@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Agent feedback collector — what people told the agents, grouped by artifact.
 
 A correction made to an agent in a chat session ends with the session. One

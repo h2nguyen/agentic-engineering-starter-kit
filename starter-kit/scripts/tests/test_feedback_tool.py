@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Unit tests for feedback_tool.py.
 
 Stdlib unittest, so they run wherever the kit's Python does:
@@ -9,6 +14,8 @@ Each test builds a scratch git repository laid out the way the kit installs
 one, writes Agent-Feedback lines into commit messages or an export file, and
 reads the report the collector prints.
 """
+
+__test__ = False  # for pytest: these are not your project's tests
 
 import contextlib
 import io

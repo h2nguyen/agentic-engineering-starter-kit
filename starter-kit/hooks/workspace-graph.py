@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Workspace-graph hook — the graph, handed to the agent.
 
 The typed links between rules, scripts, skills and agents are only useful to

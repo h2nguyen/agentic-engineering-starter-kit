@@ -285,7 +285,8 @@ Appendix A.7 — the sequence:
 2. Every command documented in the constitution has been executed successfully
    in this session, or says `not run, ask first`. The test command ran the
    project's own tests: with one assertion broken, it and the umbrella lint
-   target fail.
+   target fail. The project's own format and lint commands still pass: where one
+   rejects a file of the kit, exclude the file, do not reformat it.
 3. Every internal link in the new files resolves — `make constitution`
    checks the constitution's — and every typed link (Appendix A.10): `make
    graph-links` where the kit is present, by hand otherwise.

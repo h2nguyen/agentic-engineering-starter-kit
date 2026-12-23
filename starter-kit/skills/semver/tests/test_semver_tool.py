@@ -1,3 +1,8 @@
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """
 Test suite for semver_tool.py.
 
@@ -9,6 +14,8 @@ Run from the skill root:
 
     python -m unittest discover tests/
 """
+
+__test__ = False  # for pytest: these are not your project's tests
 
 import json
 import os

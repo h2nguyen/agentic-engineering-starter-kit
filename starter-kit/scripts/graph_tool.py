@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# Comes with the starter kit: your linters, formatters and type checkers leave it alone.
+# flake8: noqa
+# isort: skip_file
+# fmt: off
+# type: ignore
 """Workspace graph tool — typed links in, resolved edges out.
 
 Every artifact an agentic workspace keeps is a node: a rule, a skill, an agent,

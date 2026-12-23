@@ -997,6 +997,33 @@ grep -q ':(glob)' "$WORK/claude/.claude/skills/rule-load-check/SKILL.md" \
   && ok "the load check finds its test file with the tool's glob meaning, among untracked files too" \
   || bad "the skill lists candidate files with git's default pathspec, or only tracked ones"
 
+echo "=== the project's linters and its test runner leave the kit's Python alone ==="
+# A project that runs its tools over the whole repository had red CI on the day
+# of the install, and pytest counted the kit's 208 tests as the project's: a
+# project without a single test of its own passed. The tools are not installed
+# here, so this holds the lines they read: Ruff and Flake8 the first, isort the
+# second, Black and Ruff's formatter the third, mypy and pyright the fourth.
+opted_out() { # $1 = a Python file of the kit
+  for marker in '# flake8: noqa' '# isort: skip_file' '# fmt: off' '# type: ignore'; do
+    head -n 6 "$1" | grep -qxF "$marker" || return 1
+  done
+  case "${1##*/}" in test_*) grep -q '^__test__ = False' "$1" || return 1 ;; esac
+}
+for tool in claude agents; do
+  R="$WORK/python-$tool"; fresh_repo "$R"
+  "$BOOTSTRAP" --tool "$tool" --with-meta --target "$R" > "$WORK/python-$tool.log" 2>&1
+  seen=0; checked=""
+  while IFS= read -r f; do
+    seen=$((seen + 1)); opted_out "$f" || checked="$checked ${f#"$R"/}"
+  done < <(find "$R" -name '*.py' -not -path '*/.git/*')
+  [ "$seen" -ge 7 ] && [ -z "$checked" ] \
+    && ok "$tool: all $seen Python files of the kit opt out of the project's tools" \
+    || bad "$tool: of $seen Python files, the project's tools read these:$checked"
+done
+f="$R/scripts/tests/test_graph_tool.py"; grep -v '^__test__' "$f" > "$WORK/test_seen.py"; grep -v '^# fmt: off$' "$f" > "$WORK/test_formatted.py"
+! opted_out "$WORK/test_seen.py" && ! opted_out "$WORK/test_formatted.py" \
+  && ok "control: a file without one of the lines is reported" || bad "the check passes a file that lacks one of the lines"
+
 echo "=== the kit's own tools leave no bytecode behind in the repository ==="
 # The installer does not edit the project's .gitignore, so a __pycache__ the tools create shows
 # up as untracked files and rides into the next `git add -A`. A machine with
