@@ -53,6 +53,9 @@ COMMENT_STYLES = {
 
 DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
 
+# A version's heading in a changelog: "## [1.2.0]", "## 1.2.0", and the "# 1.2.0"
+# and "### 1.2.1" some release tools write.
+VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -618,7 +621,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
 
     # [Unreleased] holds the generated region and nothing else.
     heading = next((i for i in range(begin - 1, -1, -1) if lines[i].startswith("## ")), None)
-    release = next((i for i in range(end + 1, len(lines)) if lines[i].startswith("## ")), None)
+    release = next((i for i in range(end + 1, len(lines)) if VERSION_HEADING.match(lines[i])), None)
     outside = list(range(heading + 1, begin)) if heading is not None else []
     outside += range(end + 1, release if release is not None else len(lines))
     for i in outside:
@@ -637,7 +640,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
             for bullets in parse_changelog_fragment(reg, path).values()
             for bullet in bullets
         }
-        stop = next((i for i in range(release + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+        stop = next((i for i in range(release + 1, len(lines)) if VERSION_HEADING.match(lines[i])), len(lines))
         heading_at, heading_bullets = None, 0
         # Only a section `release` wrote (it carries the category anchors) is
         # known never to hold an empty heading; a hand-written one may.
@@ -1353,19 +1356,21 @@ def cmd_adopt(args) -> int:
     os.makedirs(reg.fragments_dir, exist_ok=True)
 
     if reg.kind == "changelog":
-        # Everything between "## [Unreleased]" and the next "## [" heading
+        # Everything between "## [Unreleased]" and the next version's heading
         # becomes one migration fragment, category by category.
         unreleased = re.compile(r"^##\s+\[?unreleased\]?\s*$", re.I)
         start = next((i for i, l in enumerate(lines) if unreleased.match(l)), None)
         if start is None:
             raise RegistryError(
                 f"{reg.rel(reg.output_path)}:1 — no '## [Unreleased]' (or '## Unreleased') "
-                f"heading to adopt under"
+                f"heading to adopt under.\n"
+                f"  Add the line '## [Unreleased]' above the newest version and run this "
+                f"again. The versions below it stay as they are."
             )
         if lines[start].strip() != "## [Unreleased]":
             lines[start] = "## [Unreleased]"
             print("normalised the heading to '## [Unreleased]' (Keep a Changelog form)")
-        stop = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## [")), len(lines))
+        stop = next((i for i in range(start + 1, len(lines)) if VERSION_HEADING.match(lines[i])), len(lines))
         section = lines[start + 1:stop]
         moved: list[str] = []
         category = None

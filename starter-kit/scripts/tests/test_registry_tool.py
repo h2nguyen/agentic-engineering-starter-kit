@@ -783,10 +783,29 @@ class TestAdopt(RegistryTestCase):
         self.assertEqual(self.run_tool("adopt", "--registry", "changelog"), 0)
         self.assertEqual(before, self.read("CHANGELOG.md"))
 
+    def test_released_sections_stay_put_however_their_heading_is_written(self):
+        # Only "## [" used to end [Unreleased]. With any other heading the whole
+        # released history moved into the fragment, and the next release would
+        # have published it again under its own number.
+        for heading in ("## [1.2.0] - 2026-01-01", "## 1.2.0 (2026-01-01)", "## v1.2.0",
+                        "# [1.2.0](https://example.invalid) (2026-01-01)",
+                        "### [1.2.1](https://example.invalid) (2026-01-01)"):
+            with self.subTest(heading=heading):
+                shutil.rmtree(os.path.join(self.root, "changelog.d"), ignore_errors=True)
+                released = f"{heading}\n\n### Fixed\n\n- Old fix.\n\n## 1.1.0\n\n### Added\n\n- Older thing.\n"
+                self.write("CHANGELOG.md", f"# C\n\n## Unreleased\n\n### Added\n\n- New.\n\n{released}")
+                self.assertEqual(self.run_tool("adopt", "--registry", "changelog", "--date", "2026-09-03"), 0)
+                fragment = self.read("changelog.d/2026-09-03-migrated-from-changelog.md")
+                self.assertIn("- New.", fragment)
+                self.assertNotIn("Old", fragment)
+                self.assertTrue(self.read("CHANGELOG.md").endswith(released))
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
+
     def test_changelog_without_unreleased_heading_is_rejected(self):
         self.write("CHANGELOG.md", "# C\n\n## [1.0.0]\n\n- Old.\n")
-        with self.assertRaises(rt.RegistryError):
+        with self.assertRaises(rt.RegistryError) as raised:
             self.run_raw("adopt", "--registry", "changelog")
+        self.assertIn("Add the line '## [Unreleased]' above the newest version", str(raised.exception))
 
 
 class TestAdoptKnowledgeBase(RegistryTestCase):
