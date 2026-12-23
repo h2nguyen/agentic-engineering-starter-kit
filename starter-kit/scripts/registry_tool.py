@@ -329,7 +329,7 @@ def fragment_paths(reg: Registry) -> list[str]:
     return sorted(found)
 
 
-def stray_changelog_paths(reg: Registry) -> list[str]:
+def stray_fragment_paths(reg: Registry) -> list[str]:
     """Fragments nested in a subdirectory, where the generator will not see them.
 
     `fragment_paths` reads the top level only. A file one directory deeper is
@@ -1089,7 +1089,7 @@ def changelog_fragment_problems(reg: Registry) -> list[str]:
                 f"  Add '## <category>' with at least one '- ' bullet, "
                 f"or delete the file. See {reg.rule_pointer}."
             )
-    for path in stray_changelog_paths(reg):
+    for path in stray_fragment_paths(reg):
         problems.append(
             f"{reg.rel(path)}:1 — this fragment is nested in a "
             f"subdirectory, where the generator never looks, so its "
@@ -1113,6 +1113,14 @@ def cmd_check(args) -> int:
                 failures += 1
                 print(f"FAIL: {problem}", file=sys.stderr)
             continue
+
+        if reg.kind == "entries":
+            for path in stray_fragment_paths(reg):
+                print(
+                    f"NOTE: {reg.rel(path)} is in a subdirectory, where the generator never looks, so "
+                    f"{reg.output} does not have it. Move it directly into {reg.fragments}/.",
+                    file=sys.stderr,
+                )
 
         # 1. SHAPE first. A digit-count variant (ISSUE-7 next to ISSUE-007)
         #    walks straight past a uniqueness test that only compares numbers,

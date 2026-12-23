@@ -339,6 +339,17 @@ contract_shape_gate_reads_entries() {
     || { bad "the project's own section above the entries failed the shape gate"; show "$out"; }
 
   write_entry "$repo" flaky-fixture "RULE:testing"
+  out="$(shape_gate "$repo")"
+  case "$out" in *NOTE:*) bad "an entry inside the region was called outside"; show "$out" ;; *) ok "control: an entry inside the region raises no note" ;; esac
+  { cat "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+    printf '\n'; sed 's/^# .*/## ISSUE-2026-11-20-by-hand: Added at the end of the file/' "$entry"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")"
+  case "$out" in
+    *"NOTE: docs/DEBUGGING-KNOWLEDGE-BASE.md:"*"outside the generated region"*) ok "an entry written by hand at the end of the file is noted, with its line" ;;
+    *) bad "an entry written by hand at the end of the file goes unnoticed"; show "$out" ;;
+  esac
+
   printf '\n## Not an entry\n' >> "$entry"
   ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   out="$(shape_gate "$repo")" && { bad "a malformed heading among the entries passed"; show "$out"; } \

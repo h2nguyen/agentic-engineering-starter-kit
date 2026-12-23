@@ -79,9 +79,13 @@ ANY_ID="(${SLUG_ID}|${NUM_ID})"
 # like the shape of an entry — a code block, and the headings of the project's
 # own text around the generated region. Blanked, so line numbers stay true.
 READ="$(mktemp)"; trap 'rm -f "$READ"' EXIT
-awk -v entry="## ${PREFIX}-" '
+awk -v entry="## ${PREFIX}-" -v kb="$KB" '
   NR == FNR { if (/BEGIN GENERATED: /) region = 1; next }
-  index($0, entry) == 1 { fence = ""; print; next }
+  index($0, entry) == 1 {
+    if (region && !inside)
+      printf "NOTE: %s:%d — this entry stands outside the generated region: no fragment holds it, and no link finds it. Move it to a file of its own.\n", kb, FNR > "/dev/stderr"
+    fence = ""; print; next
+  }
   { bare = $0; sub(/^ ? ? ?/, "", bare) }
   fence != "" { if (index(bare, fence) == 1) fence = ""; print ""; next }
   match(bare, /^(```+|~~~+)/) { fence = substr(bare, 1, RLENGTH); print ""; next }

@@ -235,6 +235,15 @@ class TestGeneration(RegistryTestCase):
             self.run_raw("generate", "--registry", "kb")
         self.assertIn("no title", str(caught.exception))
 
+    def test_an_entry_in_a_subdirectory_is_noted(self):
+        self.entry("2026-08-29-one.md")
+        for where, noted in (("kb.d/2026-08-30-two.md", False), ("kb.d/2026/2026-08-31-three.md", True)):
+            self.write(where, self.read("kb.d/2026-08-29-one.md"))
+            err = io.StringIO()
+            with contextlib.redirect_stderr(err):
+                self.assertEqual(self.run_tool("check", "--registry", "kb"), 0)
+            self.assertEqual(f"NOTE: {where} is in a subdirectory" in err.getvalue(), noted)
+
     def test_scaffolding_files_are_not_entries(self):
         self.entry("_template.md")
         self.write("kb.d/README.md", "# Readme\n")
