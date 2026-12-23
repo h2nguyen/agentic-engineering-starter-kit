@@ -505,6 +505,11 @@ for tool in claude agents cursor copilot; do
   # printed that error twice and still exited 0.
   [ ! -s "$WORK/boot-$tool.err" ] && ok "$tool: a fresh install writes nothing to stderr" \
     || { bad "$tool: a fresh install wrote to stderr:"; head -3 "$WORK/boot-$tool.err" | cut -c1-160 | sed 's/^/         /'; }
+  # The README tells a newcomer how much lands in the project.
+  said="$(sed -nE 's/^That is about ([0-9]+) files .*/\1/p' "$KIT_DIR/../README.md")"
+  n="$(git -C "$R" ls-files --others --exclude-standard | wc -l | tr -d ' ')"
+  [ -n "$said" ] && [ "$n" -ge "$((said - 10))" ] && [ "$n" -le "$((said + 10))" ] \
+    && ok "$tool: $n files land, and the README says about $said" || bad "$tool: $n files land, and the README says '${said:-no number}'"
   ! grep -q 'adopt --registry' "$WORK/boot-$tool.out" \
     && ok "$tool: a repository that had nothing is not told to adopt what it was just given" \
     || bad "$tool: a fresh install is told to run adopt on the template it just received"

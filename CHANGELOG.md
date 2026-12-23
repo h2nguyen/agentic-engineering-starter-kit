@@ -76,6 +76,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - Where the project already had a constitution, the installer says which parts of the kit's template your file may lack: the section `Debugging`, and the row of each rule that no session has loaded when it starts.
 - Where the project already had a changelog or a knowledge base, the installer also prints a search for the lines that tell people to write into that file. After `adopt` each entry is a new file, and an instruction such as "update CHANGELOG.md" sends the next session the wrong way.
 - Asked for a tool, or given a name it does not know, the installer lists the four names with what each stands for: `agents` is OpenAI Codex and every other tool that reads `AGENTS.md`. The README and `INSTALLING.md` say so too.
+- The README begins with what the kit is and for whom, the one request that starts it, what lands in the project, how long it takes and how to go back. The commands for the script now name `--source-paths`: without it, Claude Code loads two more rules into every session.
 - The rules that a session always loads are a third shorter. A default install
   on Claude Code loads 537 lines before the first question where it loaded 770
   (with `--source-paths`: 355 where it was 421). `comments-and-annotations`,
