@@ -1204,6 +1204,7 @@ if [ "$TOOL" != claude ]; then
   echo "  themselves. Left out, because they are Claude Code's: the rule-load-check skill, the"
   echo "  workspace-graph hook ('make graph-impact NODE=…' answers what it would have said) and the"
   echo "  deny rules for .env files in settings.json (here the constitution's Secrets row is all there is)."
+  [ "$TOOL" = cursor ] || echo "  To add the hook by hand: 'The same hook in Codex and in Copilot CLI' in $KIT_DIR/README.md"
   if [ "$WITH_META" -eq 1 ]; then
     echo "  Of the Level-4 layer the agent-coach subagent is left out for the same reason."
   fi

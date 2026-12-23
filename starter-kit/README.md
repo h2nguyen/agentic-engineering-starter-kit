@@ -636,9 +636,66 @@ nothing. A submodule that carries the kit keeps its own `make lint` as the gate.
 
 In its manual mode Claude Code asks you before it edits a file under
 `.claude/`, a rule for instance. In auto mode a second model decides instead
-of you. The hook runs after the edit, so after that decision. The other three tools get the same answer on demand, from
-`./scripts/python.sh scripts/graph_tool.py note <file>`; a hook for them waits until their
-hook formats are verified (ADR-0006 in the kit's repository).
+of you. The hook runs after the edit, so after that decision. The other three
+tools get the same answer on demand, from
+`./scripts/python.sh scripts/graph_tool.py note <file>`.
+
+### The same hook in Codex and in Copilot CLI
+
+The installer does not add the hook there (ADR-0034 in the kit's repository
+says why). By hand it is two files. In your project, with `KIT` set to your
+checkout of the kit:
+
+```bash
+cp "$KIT"/starter-kit/hooks/workspace-graph.py scripts/workspace-graph.py
+```
+
+Then save this as `.codex/hooks.json` for Codex. For Copilot CLI save it as
+`.github/hooks/workspace-graph.json`, with the line `"version": 1,` below the
+first brace. Codex refuses a file that has that line.
+
+```json
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "apply_patch|Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && ./scripts/python.sh scripts/workspace-graph.py post-edit || true",
+            "timeout": 20
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "cd \"$(git rev-parse --show-toplevel)\" && ./scripts/python.sh scripts/workspace-graph.py stop || true",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Keep the `|| true`. Without it, a missing script would make Codex continue the
+turn again and again.
+
+| Tool | When the hook runs |
+|---|---|
+| Codex | In a project you trust, once you have reviewed the hook with `/hooks`. Each person does this, and again when the entry changes. Until then Codex skips the hook, and `codex exec` does not say so |
+| Copilot CLI | In a folder you trust. On a Claude Code install you need none of this: Copilot CLI runs the hook in `.claude/settings.json` too |
+
+This was run with Codex 0.180.0 and Copilot CLI 1.0.129. It was not tried with
+Copilot outside its CLI, or with Cursor, whose hooks have a format of their
+own. Copy the script again when you upgrade the kit, because `kit-status.sh`
+does not list it.
 
 ## Adopting the comments-and-annotations rule
 

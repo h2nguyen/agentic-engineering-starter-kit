@@ -830,7 +830,7 @@ Both live in the same files, use the same tokens and are checked by the same gat
 | `graph_tool.py impact <token>` | what cites an artifact and what it cites — the reverse index the gate already builds | day 1 (`make graph-impact`) |
 | `graph_tool.py coverage` | which rules a script enforces and an agent reviews; which gates no agent cites | day 1 (`make graph-coverage`); its regular readers, the audit and the coach, arrive at Level 4 |
 | `graph_tool.py note <path>` | what the editor of a file should be told — who cites it, and any link in it that resolves to nothing — and nothing at all otherwise | day 1, every tool; it is what an edit-time hook calls |
-| `workspace-graph.py` hook | after an edit, adds `note` to the agent's context; at the end of a turn, holds it once if a typed link broke. Context, not a gate | day 1 on Claude Code, registered in `settings.json`; other tools when their hook formats are verified |
+| `workspace-graph.py` hook | after an edit, adds `note` to the agent's context; at the end of a turn, holds it once if a typed link broke. Context, not a gate | day 1 on Claude Code, registered in `settings.json`; in Codex and Copilot CLI [by hand](starter-kit/README.md#the-same-hook-in-codex-and-in-copilot-cli) |
 | typed links in the shipped gates, skills, agent and command | the kit's own artifacts are the first nodes, so a fresh install has a graph to resolve | with each artifact |
 | `workspace-graph` skill | impact-before-edit and coverage as a procedure | `--with-meta` |
 | `.graph-link-allowlist` | the one sanctioned exception — an immutable decision record citing a retired rule — keyed on the (file, token) pair, reason mandatory, reported on every run | created on first need |

@@ -31,6 +31,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - `registry_tool.py init` declares `.agents/skills/` to the typed-link gate where that directory exists, so a first install checks the links in those skills. An existing `registries.json` is not changed, and upgrade step 4 gives the entry to add.
 - The constitution template has a row for the command that runs one test, rows for installing and starting the program and for the type check or build, and a section for the project's traps.
 - It names the skill that does the work where the rule stands: `registry-entry`, `registry-conflict-triage` and `semver`. Codex shows its model only the names of skills, and off Claude Code no tool loads the rule files.
+- `starter-kit/README.md` shows how to add the workspace-graph hook in Codex and in Copilot CLI by hand: one command and one file, both run in the two tools. The installer still registers the hook on Claude Code alone, and its closing note names the section. ADR-0034 records why.
 - Principle 4 of the working principles says what "done" takes: run the check that proves it, quote the command and the end of its output, and name what was not run. It also says never to weaken a test, a lint rule or a type check to make it pass. Two questions at the end of the rule ask for both, and the constitution template has them in one line.
 
 <!-- category: Changed -->

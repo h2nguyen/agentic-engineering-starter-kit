@@ -468,6 +468,61 @@ OUT="$(printf '{"session_id":"s8","cwd":"%s","stop_hook_active":false}' "$R" | (
 [ "$(field "$OUT" decision)" = "block" ] && ok "and a broken link still holds the turn there" || bad "the stop hook said nothing where Python is called python"
 git -C "$R" mv .claude/rules/test-layout.md .claude/rules/testing.md
 
+echo "=== in Codex and in Copilot CLI: the step by hand, as the README shows it ==="
+# The installer registers the hook on Claude Code alone (ADR-0034). For these
+# two the README shows one command and one file. Both are used here as they
+# stand there, so that a change to the hook cannot leave the text behind.
+shown() { # $1 = bash|json → that code block under the README's heading
+  awk -v fence='```'"$1" '
+    /^### The same hook in Codex/ { here = 1; next }
+    here && /^##/ { exit }
+    here && $0 == fence { inside = 1; next }
+    inside && /^```/ { exit }
+    inside' "$KIT_DIR/README.md"
+}
+by_hand() { # $1 = event, $2 = cwd, $3 = the event as JSON → $OUT, $RC; $tool, $O and $file are set
+  OUT="$(printf '%s' "$3" | (
+    cd "$2" && unset CLAUDE_PROJECT_DIR COPILOT_PROJECT_DIR
+    [ "$tool" = agents ] || export CLAUDE_PROJECT_DIR="$O" COPILOT_PROJECT_DIR="$O"
+    sh -c "$("$PY" -c 'import json, sys; print(json.load(open(sys.argv[1]))["hooks"][sys.argv[2]][0]["hooks"][0]["command"])' "$O/$file" "$1")"
+  ) 2>"$WORK/err")"; RC=$?
+}
+"$PY" -c 'import json, sys
+shown = json.load(sys.stdin)
+sys.exit(list(shown) != ["hooks"] or shown["hooks"]["PostToolUse"][0]["matcher"] != "apply_patch|Edit|Write")' <<< "$(shown json)" 2>/dev/null \
+  && ok "the README's file has the one key Codex accepts, and matches the edit tools of both" \
+  || bad "the file the README shows is missing, or Codex would refuse it"
+for tool in agents copilot; do
+  O="$WORK/$tool"; case "$tool" in agents) file=.codex/hooks.json; name=Codex ;; *) file=.github/hooks/workspace-graph.json; name=Copilot ;; esac
+  ( cd "$O" && KIT="$(dirname "$KIT_DIR")" sh -c "$(shown bash)" ) 2>"$WORK/err"
+  mkdir -p "$O/src" "$O/$(dirname "$file")"; shown json > "$O/$file"; printf 'print("hello")\n' > "$O/src/app.py"
+  cp "$R/.claude/rules/testing.md" "$O/docs/agent-rules/testing.md"; cp "$R/scripts/check-tests.sh" "$O/scripts/check-tests.sh"
+  git -C "$O" add -A >/dev/null; git -C "$O" commit -q -m "install the kit; add the hook by hand" 2>/dev/null
+  if [ "$tool" = agents ]; then
+    edited() { printf '{"session_id":"by-hand-codex","cwd":"%s","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\\n*** Update File: ../%s\\n@@\\n-a\\n+b\\n*** End Patch\\n"}}' "$O/src" "$1"; }
+    answer=hookSpecificOutput.additionalContext
+  else
+    edited() { printf '{"session_id":"by-hand-copilot","cwd":"%s","tool_name":"Edit","tool_input":{"path":"%s"}}' "$O/src" "$O/$1"; }
+    answer=additionalContext
+  fi
+  by_hand PostToolUse "$O/src" "$(edited src/app.py)"
+  [ "$RC" -eq 0 ] && [ -z "$OUT" ] && [ ! -s "$WORK/err" ] && ok "$name: control — an edit to a file nobody cites says nothing" \
+    || bad "$name: an edit to src/app.py (rc=$RC): ${OUT:-$(tail -1 "$WORK/err")}"
+  by_hand PostToolUse "$O/src" "$(edited docs/agent-rules/testing.md)"
+  told "$(field "$OUT" "$answer")" && ok "$name: after an edit to a cited rule the citers come back, from a subdirectory too" \
+    || bad "$name: the edit of a cited rule got (rc=$RC): ${OUT:-$(tail -1 "$WORK/err")}"
+  git -C "$O" mv docs/agent-rules/testing.md docs/agent-rules/test-layout.md
+  by_hand Stop "$O" "$(printf '{"session_id":"by-hand-%s","cwd":"%s","stop_hook_active":false}' "$name" "$O")"
+  [ "$(field "$OUT" decision)" = block ] && ok "$name: a rename that breaks a link holds the turn" \
+    || bad "$name: the turn ended on a broken link (rc=$RC): ${OUT:-$(tail -1 "$WORK/err")}"
+  # Python ends with 2 when the script is missing, and a stop hook that ends
+  # with 2 holds the turn. Codex then asked the model again without an end.
+  mv "$O/scripts/workspace-graph.py" "$WORK/away.py"
+  by_hand Stop "$O" "$(printf '{"session_id":"by-hand-%s-2","cwd":"%s","stop_hook_active":false}' "$name" "$O")"
+  [ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "$name: where the script is missing, the turn ends" \
+    || bad "$name: a missing script ends the hook with status $RC, which holds the turn"
+done
+
 echo "=== nothing is left behind in the repository ==="
 left="$(git -C "$R" status --short)"
 [ -z "$left" ] && ok "after every case above the working tree is exactly as committed" \
