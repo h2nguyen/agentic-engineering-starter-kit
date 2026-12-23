@@ -32,7 +32,8 @@ name your machine gives it — the make targets find it through
 
 ## Making a change
 
-1. **Branch.** `feat/`, `fix/`, `docs/` or `chore/`. Never commit to `main`.
+1. **Branch.** `feat/`, `fix/`, `docs/` or `chore/`; `release/` for a release.
+   Never commit to `main`.
 2. **Write the failing test first.** For a gate or a script, that is a case in
    its acceptance suite — and where the change closes a defect, a control case
    that reproduces the defect on the old shape, so the test cannot pass
@@ -49,7 +50,7 @@ name your machine gives it — the make targets find it through
    | `test-bootstrap-rerun.sh` | The installer: all four tools, re-runs, what lands where, and which tool it installs for when it is not told |
    | `test-upgrade.sh` | The README's upgrade steps, run as written on an older install an adopter customized: theirs stays theirs, the kit's becomes the newer kit's, lint ends green. Also `upgrade-rules.sh`: a rule's text is compared and replaced under its `paths:` header |
    | `test-kit-status.sh` | The version record and `kit-status.sh` (ADR-0024), against a kit with two releases that the suite builds: what a first install records, what the report says, that a half-done upgrade cannot move the record, an install with no record, and the opt-in notice workflow's compare step |
-| `test-graph-hooks.sh` | The Claude Code hook: what it says after an edit and at the end of a turn, and that it is silent otherwise |
+   | `test-graph-hooks.sh` | The Claude Code hook: what it says after an edit and at the end of a turn, and that it is silent otherwise |
    | `test-brownfield-adoption.sh` | Installing into a repository that already has registries |
    | `scripts/tests/test-eval-run.sh` | `scripts/eval-run.sh`, this repository's evaluation recorder (below) |
    | `scripts/tests/test_evidence_tool.py` | `evidence_tool.py`: what it counts, that `check` recomputes it, and that a number edited by hand fails |
@@ -99,7 +100,7 @@ cause; none of these has a quiet override.
 | A skill or agent | A self-contained directory or file — no path into the rest of the kit; an install line in `bootstrap.sh`; `skills/common-catalog.md`; the README tables; its link under `.claude/` (the `self-application` gate prints the command) |
 | A template | The kit file and the guide's embedded copy, together |
 
-Four invariants every such change keeps, each with a test behind it:
+Invariants every such change keeps. All but the last have a test behind them:
 
 - **The installer never overwrites a file and is safe to re-run**, and a
   first install stops before writing at a workspace the target already has,
@@ -202,7 +203,7 @@ give the release commit a `BREAKING CHANGE:` footer.
 ```bash
 git checkout -b release/<X.Y.Z>
 starter-kit/scripts/python.sh starter-kit/scripts/registry_tool.py release --registry changelog --version <X.Y.Z>
-git commit -am "release: promote [Unreleased] to <X.Y.Z>"
+git commit -am "release: promote [Unreleased] to <X.Y.Z>"   # MAJOR: add -m "BREAKING CHANGE: <what breaks>"
 make evidence && git commit -am "docs: evidence as of the release"
 make lint
 ```

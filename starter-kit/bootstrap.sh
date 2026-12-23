@@ -308,15 +308,15 @@ declined() { # $1 = target-relative path: is it listed, or inside a listed direc
 SCHEDULE_WORKFLOW=.github/workflows/agent-feedback.yml
 if [ "$WITH_SCHEDULE" -eq 0 ] && [ -t 0 ] && [ ! -e "$TARGET/$SCHEDULE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$SCHEDULE_WORKFLOW"; then
-  printf "Install a weekly agent-feedback digest (%s)? It posts the week's\nAgent-Feedback lines to an issue; with an ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN\nsecret it adds the coach's proposals. It never changes the repository. [y/N]: " "$SCHEDULE_WORKFLOW"
+  printf "Install a weekly agent-feedback digest (%s)? It posts the week's\nAgent-Feedback lines to an issue; with an ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN\nsecret a Claude model reads the repository there and adds the coach's proposals.\nIt never changes the repository. [y/N]: " "$SCHEDULE_WORKFLOW"
   read -r _answer || _answer=""
   case "$_answer" in y|Y|yes|YES|Yes|j|J|ja|Ja) WITH_SCHEDULE=1 ;; esac
 fi
 
-# The upgrade notice is the one thing here that uses the network: a scheduled
-# workflow that lists the kit's release tags and opens an issue when one is
-# newer than the record. The kit itself stays offline, so this is installed on
-# the same terms as the digest: the flag, or yes to a question at a terminal.
+# The upgrade notice is the other scheduled workflow: it lists the kit's release
+# tags over the network and opens an issue when one is newer than the record. The
+# kit itself stays offline, so this is installed on the same terms as the
+# digest: the flag, or yes to a question at a terminal.
 NOTICE_WORKFLOW=.github/workflows/kit-upgrade-notice.yml
 if [ "$WITH_NOTICE" -eq 0 ] && [ -t 0 ] && [ ! -e "$TARGET/$NOTICE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$NOTICE_WORKFLOW"; then
@@ -588,7 +588,7 @@ if [ "$TOOL" = claude ]; then
   # The SessionStart skeleton is a template too. Installed and registered, it
   # ran in every session, checked nothing and printed "toolchain ready" into
   # the session's context. A project copies it when sessions need environment
-  # setup (guide § 4.3); its header carries the settings.json entry to add.
+  # setup (guide § 3.7); its header carries the settings.json entry to add.
   install_template hooks/session-start.sh.template session-start.sh.template
 fi
 

@@ -1,7 +1,7 @@
 # Changelog
 
 All notable changes to this project are documented here, following
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Keep a Changelog](https://keepachangelog.com/en/2.0.0/) and
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html) — the same
 conventions this kit ships as a default rule.
 
@@ -30,6 +30,12 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 ### Changed
 
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
+- The guide opens with a reading path for newcomers, less than a quarter of its
+  text, and links its sections. Its steps for a new and an existing project
+  start with the installer, are numbered through, and name the command for a
+  knowledge-base entry instead of a number to type.
+- The changelog template links Keep a Changelog 2.0.0. The six categories and the
+  file format are the same as in 1.1.0. Your own `CHANGELOG.md` stays as it is.
 - The rules that a session always loads are a third shorter. A default install
   on Claude Code loads 537 lines before the first question where it loaded 770
   (with `--source-paths`: 355 where it was 421). `comments-and-annotations`,
@@ -87,6 +93,18 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
   `NNNN-title-with-dashes.md`; the kit supports both.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
+- Both opt-in weekly workflows use the network, not only the check for a newer
+  kit. The installer's question, `INSTALLING.md`, the setup prompt and the README
+  now say so, and that with a secret set the feedback digest lets a Claude model
+  read the repository's files.
+- Installing by hand from the README's table left out `registries.json`. `make
+  lint` was green and three of its five gates had checked nothing. The table now
+  names the command that writes the file, and the five test suites to leave out.
+- The guide told you three times to copy the kit into your repository. Such an
+  install records no version, so no upgrade check can read it. It now says to
+  clone the kit outside the project, like every other document.
+- The guide's path for an existing project began with a `CLAUDE.md` at which the
+  installer then stopped.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
   registry although its entries carry no number. The checklist in

@@ -6,19 +6,21 @@ It consolidates how the process works in one mature production repository — re
 
 The guide is **agnostic to the agentic tool**: the concepts apply to any agentic coding system. File layouts are shown in Claude Code's conventions (what the reference project runs); §3.10 maps every artifact to other tools, and the starter kit's `bootstrap.sh` installs the templates for whichever tool your repo uses.
 
-> **Companion:** [`starter-kit/`](starter-kit/) contains every template in this guide as a ready-to-copy file, plus `bootstrap.sh` — an initializer that detects (or asks) which agentic tool your repo uses and installs the templates to that tool's expected locations — and `SETUP-PROMPT.md`, a self-contained prompt that makes an agent drive the whole setup in any repo, kit or no kit. Copy the directory into a fresh repo and follow §4.
+> **Companion:** [`starter-kit/`](starter-kit/) contains every template in this guide as a ready-to-copy file, plus `bootstrap.sh` — an initializer that detects (or asks) which agentic tool your repo uses and installs the templates to that tool's expected locations — and `SETUP-PROMPT.md`, a self-contained prompt that makes an agent drive the whole setup in any repo, kit or no kit. To install, clone the kit **outside** your project and follow [`INSTALLING.md`](INSTALLING.md); §4 says what comes after.
 
 ---
 
 ## How to use this guide
 
+**New here?** Read [§1.1](#11-definition) to [§1.3](#13-artifact-glossary), then [§4.1](#41-maturity-levels) and [§4.2](#42-greenfield-path-new-project), then [§5.1](#51-the-conversion-flywheel-the-daily-discipline): about 3,000 words. The rest is reference, to be opened when you need it.
+
 | You want to… | Read |
 |---|---|
-| Understand the concepts and why they work | §1 |
-| See what a mature, battle-tested setup looks like | §2 |
-| Get file templates and design rules for each artifact type | §3 (+ `starter-kit/`) |
-| Bootstrap a new project or retrofit an existing one | §4 |
-| Keep an existing setup healthy over time | §5 |
+| Understand the concepts and why they work | [§1](#1-what-agentic-engineering-is) |
+| See what a mature, battle-tested setup looks like | [§2](#2-anatomy-of-a-mature-setup--the-reference-project) |
+| Get file templates and design rules for each artifact type | [§3](#3-the-generic-blueprint) (+ `starter-kit/`) |
+| Bootstrap a new project or retrofit an existing one | [§4](#4-adoption-playbook) |
+| Keep an existing setup healthy over time | [§5](#5-maintenance--evolution) |
 
 ---
 
@@ -40,7 +42,7 @@ Three properties define a working setup:
 
 #### P1 — Constitution, not documentation
 
-One always-loaded file — `AGENTS.md` by the emerging cross-tool convention, `CLAUDE.md` in Claude Code, equivalents elsewhere (§3.10) — is the agent's **contract**: what this project is, the non-negotiable rules, the commands that matter, and pointers to everything else. It is *not* a README for humans — it is optimized for an agent's decision-making: tables over prose, imperative rules over background, links over inlining.
+One always-loaded file — `AGENTS.md` by the cross-tool convention, `CLAUDE.md` in Claude Code, equivalents elsewhere (§3.10) — is the agent's **contract**: what this project is, the non-negotiable rules, the commands that matter, and pointers to everything else. It is *not* a README for humans — it is optimized for an agent's decision-making: tables over prose, imperative rules over background, links over inlining.
 
 *Reference project:* its constitution is 184 lines. It states each non-negotiable rule in one table row ("NEVER expose `Long id` in API responses — always `UUID uuid`") and delegates every detail to a linked rule file.
 
@@ -141,7 +143,7 @@ Locations are shown in Claude Code's conventions; §3.10 maps each artifact to o
 
 ## 2. Anatomy of a mature setup — the reference project
 
-The reference project is a multi-tenant SaaS platform operating under a strict regulatory-compliance regime (JVM backend, SPA frontend, Python AI services). Its agentic workspace has grown over hundreds of PRs and one formal workspace audit. The numbers below are measured from the repo, not estimated.
+The reference project is a multi-tenant SaaS platform operating under a strict regulatory-compliance regime (JVM backend, SPA frontend, Python AI services). Its agentic workspace has grown over hundreds of PRs and one formal workspace audit. Read it as where years of signals led, not as a list to copy on the first day. The numbers below are measured from the repo, not estimated.
 
 ### 2.1 Inventory at a glance
 
@@ -644,7 +646,7 @@ fi
 **Design rules**
 
 1. One script per convention; exit non-zero with a **`file:line` trail and a pointer to the rule** it enforces ("see `.claude/rules/database.md § Baseline Cutover`"). Its header names the same rule as a typed link — `# Enforces: RULE:database § Baseline Cutover` — which the link gate resolves (§3.12), so a renamed rule cannot leave its script pointing at nothing.
-2. Wire every script into one umbrella lint target (`make lint` / `make ci-lint`) that CI runs on every PR. Then look at a run: a workflow file that never completed one enforces nothing, and no local gate can see that. Make the check required on the default branch.
+2. Wire every script into one umbrella lint target (`make lint`) that CI runs on every PR. Then look at a run: a workflow file that never completed one enforces nothing, and no local gate can see that. Make the check required on the default branch.
 3. Design the escape hatch: a greppable commit-message marker (`[sanctioned-exception]`) for the rare legitimate violation — logged in history forever, never silent.
 4. Non-trivial check scripts get their own unit tests.
 
@@ -714,11 +716,11 @@ The setup is a system of *concepts*; the tool determines only file names and loc
 
 | Concept | Claude Code form | Generic form |
 |---|---|---|
-| Constitution | `CLAUDE.md` | `AGENTS.md` (emerging cross-tool convention) or your tool's instruction file |
+| Constitution | `CLAUDE.md` | `AGENTS.md` (the cross-tool convention) or your tool's instruction file |
 | Rules | `.claude/rules/` | Any always-loaded instruction set / system-prompt fragments |
 | Skills | `.claude/skills/` | `.agents/skills/<name>/SKILL.md`, the Agent Skills format Codex, Cursor and GitHub Copilot load; elsewhere prompt playbooks and workflow templates |
 | Subagents | `.claude/agents/` | Multi-agent frameworks' role definitions; separate reviewer bots |
-| Enforcement | `make ci-lint` scripts | Plain CI — this layer has nothing agent-specific and works everywhere |
+| Enforcement | `make lint` scripts | Plain CI — this layer has nothing agent-specific and works everywhere |
 | Knowledge base | KB doc | Works verbatim with any tool (and helps humans just as much) |
 | Hooks / MCP | harness-specific | Devcontainer setup scripts / tool plugins — same intent, different plumbing |
 
@@ -856,8 +858,8 @@ Use this to locate yourself and pick the next step. Don't skip levels — each o
 | Level | You have | Value unlocked |
 |---|---|---|
 | **0** | Nothing — ad-hoc prompting | — |
-| **1** | Constitution + working principles + debugging KB | Sessions start informed; bugs paid for once |
-| **2** | Rule files + first enforcement scripts in CI | Conventions survive across sessions and agents |
+| **1** | What the installer brings: constitution, universal rules, an empty debugging KB, the registry and link gates in CI | Sessions start informed; bugs paid for once |
+| **2** | The project's own rule files + its first own check script in CI | Conventions survive across sessions and agents |
 | **3** | Skills for recurring workflows + specialist review agents | Whole workflows delegated; reviews get deep |
 | **4** | Meta layer: workspace audits, changelog, agent-coach loop | The setup maintains and improves itself |
 
@@ -865,7 +867,7 @@ Use this to locate yourself and pick the next step. Don't skip levels — each o
 
 **Day 1 — Level 1 (≈ 1–2 hours):**
 
-1. Run `starter-kit/bootstrap.sh` from your repo root — it detects which agentic tool the repo uses (or asks), then installs the constitution, the universal rule files (working principles, documentation, comments & annotations, versioning & changelog, shared registries), the knowledge-base and changelog skeletons in their fragment layout, the `.gitattributes` that makes registry merges behave, the gate that resolves typed links between artifacts (§3.12), the templates the workspace will grow from (`docs/agent-templates/`), and a lint target wired into a CI workflow — to that tool's expected locations. The registry layer is a day-1 default rather than a later upgrade for one reason: retrofitting it is cheap while the registries are empty and expensive once their identifiers are cited (§3.11). Manual copy per the starter-kit README works too — or skip the copying entirely and paste `starter-kit/SETUP-PROMPT.md` into an agent session: the prompt drives the whole setup (detect → mine → install → verify) and carries its own fallback specs, so it also works in repos where the kit isn't present.
+1. Clone the kit outside your project and run `./starter-kit/bootstrap.sh --target /path/to/your-repo` from the clone ([`INSTALLING.md`](INSTALLING.md)) — it detects which agentic tool the repo uses (or asks), then installs the constitution, the universal rule files (working principles, documentation, comments & annotations, versioning & changelog, shared registries), the knowledge-base and changelog skeletons in their fragment layout, the `.gitattributes` that makes registry merges behave, the gate that resolves typed links between artifacts (§3.12), the templates the workspace will grow from (`docs/agent-templates/`), and a lint target wired into a CI workflow — to that tool's expected locations. The registry layer is a day-1 default rather than a later upgrade for one reason: retrofitting it is cheap while the registries are empty and expensive once their identifiers are cited (§3.11). Manual copy per the starter-kit README works too — or skip the copying entirely and paste `starter-kit/SETUP-PROMPT.md` into an agent session: the prompt drives the whole setup (detect → mine → install → verify) and carries its own fallback specs, so it also works in repos where the kit isn't present.
 2. Fill in the constitution: identity paragraph, stack table — including the infrastructure, auth, and messaging/integration rows — the commands that exist so far, and the 3–5 rules you already know are non-negotiable (branch discipline, TDD stance, secret handling). Then `project-annotations.md`, the project's half of the comments-and-annotations rule — what the rule's pointers stand for here and the marker shapes the project's own tooling reads; the starter-kit README's adoption note says how. The rule itself is used as shipped.
 3. Enable the common generic skills worth having from day one — `starter-kit/skills/common-catalog.md` lists them with adoption notes; the prompt-enhancer and semver skills already ship in the kit, and architecture review / architecture docs are one copy away.
 4. Run `make constitution`, then `make lint`. The first fails for as long as the constitution or `project-annotations.md` still carries a template placeholder, or the constitution links to a rule file that was never written — the template's `testing.md` and `security.md` lines are examples — and `make lint` checks neither, so a green lint alone does not mean step 2 is finished.
@@ -873,29 +875,30 @@ Use this to locate yourself and pick the next step. Don't skip levels — each o
 
 **Week 1 — Level 2:**
 
-5. Each time you correct the agent twice about the same thing → add the rule (constitution table row if short; new rule file if it needs examples).
-6. Wire an umbrella `make lint` target into CI — the kit installs one, already chained to the knowledge-base shape check, the registry drift and identifier gates, the typed-link gate, and the coverage check that proves all of them actually run in CI. Add your first mined `check-*.sh` when a documented rule gets violated anyway — its header names the rule (`# Enforces: RULE:<name>`), so the rule and its script can find each other.
-7. First bug that misled its first diagnosis → the first knowledge-base entry (`./scripts/python.sh scripts/registry_tool.py new --registry debugging-kb --title "<symptom>"`). Enforce the discipline from the start; the KB's value is compounding.
+6. Each time you correct the agent twice about the same thing → add the rule (constitution table row if short; new rule file if it needs examples).
+7. Add your first `check-*.sh` when a documented rule gets violated anyway, and chain it into `make lint`. The kit has installed that target and its CI workflow, with the knowledge-base shape check, the registry drift and identifier gates, the typed-link gate, and the coverage check that proves CI runs them all. Your script joins them — its header names the rule (`# Enforces: RULE:<name>`), so the rule and its script can find each other.
+8. First bug that misled its first diagnosis → the first knowledge-base entry (`./scripts/python.sh scripts/registry_tool.py new --registry debugging-kb --title "<symptom>"`). Enforce the discipline from the start; the KB's value is compounding.
 
 **Month 1 — Level 3:**
 
-8. The first workflow you've walked an agent through twice (release process, scaffolding a module) → a skill.
-9. The first review dimension where you keep making the same comments → a specialist agent with a violations list. Give it an `Enforces:` line for the rule it reviews against, and a `Hands off to: HUMAN` line if it may edit files.
-10. If sessions keep fighting the environment (missing toolchain, dead daemon) → a `SessionStart` hook.
+9. The first workflow you've walked an agent through twice (release process, scaffolding a module) → a skill.
+10. The first review dimension where you keep making the same comments → a specialist agent with a violations list. Give it an `Enforces:` line for the rule it reviews against, and a `Hands off to: HUMAN` line if it may edit files.
+11. If sessions keep fighting the environment (missing toolchain, dead daemon) → a `SessionStart` hook.
 
-**Later — Level 4:** once the workspace has real mass (≥ ~10 rule/skill/agent files), install the meta layer — the kit ships it: `bootstrap.sh --with-meta` adds the workspace-audit skill + command, the agent-coach meta-agent, and the workspace-changelog directory (§5.2–§5.3). Deliberately not part of the day-1 install.
+**Later — Level 4:** once the workspace has real mass (≥ ~10 rule/skill/agent files), install the meta layer — the kit ships it: `bootstrap.sh --with-meta` adds the workspace-audit and workspace-graph skills, the agent-coach meta-agent, and the workspace-changelog directory (§5.2–§5.3). Deliberately not part of the day-1 install.
 
 ### 4.3 Brownfield path (existing project)
 
 The difference: the knowledge already exists — in heads, PR threads, and incident memory. Adoption is **mining**, not inventing.
 
-1. **Bootstrap the constitution from reality.** Use your tool's init command (Claude Code: `/init`) to draft `CLAUDE.md` from the codebase, then correct it by hand. Document what the code *actually does* — including its warts, scoped honestly ("legacy modules use X; new code uses Y; migrate only files you touch").
-2. **Mine the last ~50 PR review threads.** Every comment a reviewer made more than once is a rule file entry — with the real WRONG example straight from the PR.
-3. **Mine incident memory.** Ask the team for the five bugs that cost the most time; write them as ISSUE-001…005. This seeds the KB *and* usually yields your first enforcement scripts.
-4. **Promote existing checks.** Linter configs, custom CI greps, pre-commit hooks — you likely have Level-2 enforcement already. Chain everything into one `make lint` and reference it from the constitution.
+1. **Run the installer first, on a branch** ([`INSTALLING.md`](INSTALLING.md)). It stops at a repository that already has agent instructions, a `CLAUDE.md` from `/init` included; that starting state is §4.4.
+2. **Fill the constitution from reality.** Document what the code *actually does* — including its warts, scoped honestly ("legacy modules use X; new code uses Y; migrate only files you touch"). Your tool's init command can draft the facts: Claude Code's `/init` suggests improvements to the `CLAUDE.md` that is there instead of replacing it.
+3. **Mine the last ~50 PR review threads.** Every comment a reviewer made more than once is a rule file entry — with the real WRONG example straight from the PR.
+4. **Mine incident memory.** Ask the team for the five bugs that cost the most time; write each as a knowledge-base entry (`./scripts/python.sh scripts/registry_tool.py new --registry debugging-kb --title "<symptom>"`). This seeds the KB *and* usually yields your first enforcement scripts.
+5. **Promote existing checks.** Linter configs, custom CI greps, pre-commit hooks — you likely have Level-2 enforcement already. Chain everything into one `make lint` and reference it from the constitution.
    The registry layer (§3.11) adopts rather than imposes here: `registry_tool.py init` writes its config from the conventions already on disk — an `adr-tools` directory of `0001-title.md` files, a MADR folder with its front matter and templates, a knowledge base of `ISSUE-042` entries — so the identifier gate passes on existing records without renaming any of them; `adopt` then moves existing entries into fragments losslessly. The one thing to verify by hand is that your existing `make lint` actually *reaches* the new gates (`make -n lint | grep check-registry`): the installer never edits an existing Makefile, and a gate nothing runs is green and checks nothing — which the coverage check now reports rather than tolerates. The link gate adopts the same way: it reads typed link lines only, so existing prose citations are left alone, and the links a repository already has are resolved against its own layout and identifier conventions.
-5. **Start agents read-only.** Run specialist reviewers on a few PRs and tune their violation lists against real diffs before trusting their findings in workflow gates.
-6. **Retrofit incrementally.** Never big-bang refactor the codebase to match new rules. Encode the target state as rules with a files-you-touch migration policy; the codebase converges over months.
+6. **Start agents read-only.** Run specialist reviewers on a few PRs and tune their violation lists against real diffs before trusting their findings in workflow gates.
+7. **Retrofit incrementally.** Never big-bang refactor the codebase to match new rules. Encode the target state as rules with a files-you-touch migration policy; the codebase converges over months.
 
 ### 4.4 Harmonizing with an existing workspace
 
@@ -1024,6 +1027,6 @@ The gate is a day-1 default and the rest is not, for the reason the registry lay
 
 ## Closing note
 
-None of this requires the scale of the reference project on day one. Its 160 KB entries, 37 check scripts, and 9 agents are the *output* of running the flywheel for a long time — not the entry ticket. The entry ticket is Level 1: a 50-line constitution, one universal rules file, and an empty knowledge base with a discipline attached. Everything else grows from signals your own project generates.
+None of this requires the scale of the reference project on day one. Its 160 KB entries, 37 check scripts, and 9 agents are the *output* of running the flywheel for a long time — not the entry ticket. The entry ticket is Level 1, and the installer brings it: a constitution for you to fill in, five universal rules, an empty knowledge base with a discipline attached, and the gates that hold them. Everything else grows from signals your own project generates.
 
-Copy the starter kit, run `bootstrap.sh`, fill in the blanks, and start converting.
+Clone the kit, run `bootstrap.sh --target /path/to/your-repo`, fill in the blanks, and start converting.

@@ -140,11 +140,12 @@ line is what holds before the rule arrives.
    documentation rule's "Feedback to an agent" section reads
    `.agent-feedback-authors`, which starts naming nobody: ask the user whose
    feedback counts, and never infer it from the history.
-   Ask too whether they want the weekly feedback digest (`bootstrap.sh
-   --with-coach-schedule`); install it only on a yes. The same for the weekly
-   check for a newer kit (`--with-upgrade-notice`), which opens an issue when
-   the kit has a release newer than `.starter-kit-version` records and is the
-   one part of the kit that uses the network.
+   Ask too about the two weekly workflows, and install each only on a yes.
+   Both use the network. The feedback digest (`bootstrap.sh
+   --with-coach-schedule`) posts to an issue and, once a secret is set, lets a
+   Claude model read the repository's files there. The check for a newer kit
+   (`--with-upgrade-notice`) lists the kit's release tags and opens an issue
+   when one is newer than `.starter-kit-version` records.
 3. **The debugging knowledge base** — per Appendix A.4 (graph-ready conventions
    included), empty except for the protocol header; the discipline starts now.
 4. **The shared-registry layer** — per Appendix A.9. Fragment directories for

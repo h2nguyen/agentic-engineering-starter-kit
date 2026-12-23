@@ -44,7 +44,7 @@ scripts/eval-run.sh --cwd /abs/dir --log /abs/log -- <command>   # run one comma
 
 | Rule | Detail |
 |---|---|
-| **Git** | Never commit to `main`. Branch prefixes: `feat/`, `fix/`, `docs/`, `chore/` |
+| **Git** | Never commit to `main`. Branch prefixes: `feat/`, `fix/`, `docs/`, `chore/`, and `release/` for a release |
 | **Test first** | A failing case in the acceptance suite before the change, with a control case where it closes a defect |
 | **The installer** | On a first install, stops before writing at a workspace the target already has, until `--alongside-existing` (ADR-0025); never overwrites a file — `.starter-kit-version` included, which only a first install and `kit-status.sh --record` write (ADR-0024); safe to re-run; leaves out what the target's `.starter-kit-declined` lists; every artifact lands for all four tools, or the installer says why not |
 | **Dependencies** | Bash and the Python standard library. No packages, no network. Anything the kit runs, and any command it writes down for someone to type, starts Python through `scripts/python.sh`, never as `python3 …` |

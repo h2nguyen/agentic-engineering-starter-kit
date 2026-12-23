@@ -18,7 +18,7 @@ The project is then the directory you were started in: it is the target. Do
 not work from the rendered README or a summary of it: read this file in the
 clone. Never clone into the project; the installer refuses a kit inside its
 target, because committed with the project it becomes an embedded repository.
-Where `git clone` is not possible (no network, refused), fetch
+Where `git clone` is refused, fetch
 `starter-kit/SETUP-PROMPT.md` from `raw.githubusercontent.com` and follow it
 instead: it works without the kit.
 
@@ -26,7 +26,8 @@ instead: it works without the kit.
    the user did not give one, ask.
 2. **Know the tool.** One of `claude`, `agents`, `cursor`, `copilot`. The
    installer detects it from what the target already has (`.claude/` or
-   `CLAUDE.md`, `.cursor/`, `.github/copilot-instructions.md`, `AGENTS.md`).
+   `CLAUDE.md`, `.cursor/` or `.cursorrules`, `.github/copilot-instructions.md`,
+   `AGENTS.md`).
    If the target has none of these, or the files of more than one, and the
    user did not say, ask. Do not guess: run from an agent, the installer has
    nobody to ask either, and it stops before writing until `--tool` names one.
@@ -52,14 +53,18 @@ instead: it works without the kit.
    repository does not make it evident. Without it two rules that are about
    source load into every session
    ([Load classes](starter-kit/README.md#load-classes-of-the-rules-claude-code)).
-   Before you run it, ask the user whether they want the weekly feedback digest
-   (a scheduled workflow that posts the week's `Agent-Feedback:` lines to an
-   issue, with the coach's proposals when an API key or a Claude subscription token is set). Add
-   `--with-coach-schedule` only on a yes: run from you, the installer has
-   nobody to ask, and leaves it out. Ask the same about the weekly check for
-   a newer kit (`--with-upgrade-notice`): it opens an issue when the kit has a
-   release newer than the install records, and is the one part of the kit that
-   uses the network.
+   Before you run it, ask the user about the two weekly workflows. They are the
+   only parts of the kit that use the network, both run on GitHub, and both
+   write to issues only:
+   - the feedback digest (`--with-coach-schedule`) posts the week's
+     `Agent-Feedback:` lines to an issue. Once the repository has an API key or
+     a Claude subscription token as a secret, a Claude model also reads the
+     repository's files there and comments the coach's proposals;
+   - the check for a newer kit (`--with-upgrade-notice`) lists the kit's release
+     tags and opens an issue when one is newer than the install records.
+
+   Add a flag only on a yes: run from you, the installer has nobody to ask, and
+   leaves both out.
    Read what it prints: which kit it is (the `Kit:` line), what it installed,
    what it skipped because it already existed, and the next steps for this
    particular project.

@@ -15,7 +15,8 @@ tool, and `bootstrap.sh` installs them to the file locations your tool expects
 ## Requirements
 
 `git`, `make`, `bash` 3.2 or newer, Python 3.9 or newer (standard library
-only). No packages, no network access, no per-clone `git config`.
+only). No packages, no per-clone `git config`, and no network access outside
+the two weekly workflows you can opt in to.
 
 Python may be called `python3`, `python` or `py` on your machine. Everything
 the kit runs itself — the make targets, the gates, the tests, the Claude Code
@@ -38,8 +39,8 @@ names the interpreter yourself. On Windows, run the kit from Git Bash (with
 The kit is an installer, not a dependency: nothing it installs refers back to
 it, and the templates a workspace grows from are installed too
 (`docs/agent-templates/`). If you copied `starter-kit/` into the repository to
-run it from there, delete the copy afterwards instead of committing it. Keep a
-checkout of the kit only for `--with-meta` and the common-skills catalog.
+run it from there, delete the copy afterwards instead of committing it. You
+need a checkout of the kit again for `--with-meta` and for an upgrade.
 
 **Zero-copy alternative:** paste [`SETUP-PROMPT.md`](SETUP-PROMPT.md) into a
 fresh session of your AI coding agent at the target repo's root — the prompt
@@ -71,7 +72,7 @@ somewhere else (`KIT="$(mktemp -d)/kit"`); a copy of `starter-kit/` alone at
 the project's root still works.
 
 `bootstrap.sh` detects which agentic tool the repo uses (`.claude`/`CLAUDE.md`,
-`.cursor`, `.github/copilot-instructions.md`, `AGENTS.md`). When it finds none,
+`.cursor`/`.cursorrules`, `.github/copilot-instructions.md`, `AGENTS.md`). When it finds none,
 or the files of more than one, it asks which — and where there is no terminal
 to ask at (an agent, CI) it stops before writing anything and says to pass
 `--tool`. It never picks one of several for you. It then installs the constitution + the universal rule files (working
@@ -109,7 +110,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `rules/reference/` | `docs/rule-reference/` | The long form of four rules: the reasoning, the worked examples, the tables, the gotchas in full — read on demand, never loaded. Same location for every tool |
 | `rules/versioning-and-changelog.md` | `.claude/rules/versioning-and-changelog.md` | Use as-is (SemVer + Keep-a-Changelog discipline) |
 | `rules/shared-registries.md` | `.claude/rules/shared-registries.md` | Use as-is (fragment layout, identifier schemes, merge behaviour). On Claude Code the installer binds it to the registry paths — [Load classes](#load-classes-of-the-rules-claude-code) |
-| `registries.json.template` | `registries.json` | Reference only — bootstrap runs `registry_tool.py init`, which writes the file from the conventions your repo already has |
+| `registries.json.template` | — (reference only) | The installer runs `registry_tool.py init`, which writes `registries.json` from the conventions your repo already has. By hand: copy the scripts, then run `./scripts/python.sh scripts/registry_tool.py init`. Without that file three of the five gates print `SKIP`, check nothing and pass |
 | `registry.mk` | `registry.mk` | The registry and graph targets; `include registry.mk` from an existing Makefile and add the gates to your `lint` prerequisites |
 | `gitattributes.template` | `.gitattributes` | Use as-is — built-in `merge=union` only, so nothing needs `git config`. An existing file gets the block appended under a marker, idempotently |
 | `CHANGELOG.md.template` | `CHANGELOG.md` | Skip if you already have one — run `registry_tool.py adopt --registry changelog` on it instead |
@@ -117,8 +118,8 @@ until it stops naming placeholders and links to files that do not exist, run
 | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | One file per entry — the authored source of the KB |
 | `Makefile.template` | `Makefile` | Greenfield only — includes `registry.mk`. An existing Makefile is never touched; bootstrap prints the two lines to add, and says whether `make lint` reaches the gates yet (run it again after the edit to confirm) |
 | `ci/lint.yml.template` | `.github/workflows/lint.yml` | Adapt the runner; keep the step that invokes the aggregate target |
-| `ci/agent-feedback.yml.template` | `.github/workflows/agent-feedback.yml` | **Opt-in** — only with `bootstrap.sh --with-coach-schedule`, or a yes to the installer's question. Every Monday it posts the week's `Agent-Feedback:` lines as a digest on an issue labelled `agent-feedback`. With an `ANTHROPIC_API_KEY` secret, or else a `CLAUDE_CODE_OAUTH_TOKEN` one from `claude setup-token` (a Claude subscription), and the Claude GitHub App, the coach's proposals follow on the same issue. The key wins where both are set; the token is its maker's, with their usage limit. It reads code and writes to issues only: no push, no branch, no pull request |
-| `ci/kit-upgrade-notice.yml.template` | `.github/workflows/kit-upgrade-notice.yml` | **Opt-in** — only with `bootstrap.sh --with-upgrade-notice`, or a yes to the installer's question. Every Monday it lists the kit's release tags and opens an issue labelled `kit-upgrade` when one is newer than `.starter-kit-version` records. The only part of the kit that uses the network; it downloads no code and writes to issues only |
+| `ci/agent-feedback.yml.template` | `.github/workflows/agent-feedback.yml` | **Opt-in** — only with `bootstrap.sh --with-coach-schedule`, or a yes to the installer's question. Every Monday it posts the week's `Agent-Feedback:` lines as a digest on an issue labelled `agent-feedback`. With an `ANTHROPIC_API_KEY` secret, or else a `CLAUDE_CODE_OAUTH_TOKEN` one from `claude setup-token` (a Claude subscription), and the Claude GitHub App, the coach's proposals follow on the same issue. The key wins where both are set; the token is its maker's, with their usage limit. For the proposals a Claude model reads the repository's files; without a secret nothing leaves GitHub. It reads code and writes to issues only: no push, no branch, no pull request |
+| `ci/kit-upgrade-notice.yml.template` | `.github/workflows/kit-upgrade-notice.yml` | **Opt-in** — only with `bootstrap.sh --with-upgrade-notice`, or a yes to the installer's question. Every Monday it lists the kit's release tags and opens an issue labelled `kit-upgrade` when one is newer than `.starter-kit-version` records. It downloads no code and writes to issues only |
 | `registry-id-duplicate-allowlist.template` | `.registry-id-duplicate-allowlist` | Starts empty; entries name a filename **pair** |
 | `ci-lint-coverage-allowlist.template` | `.ci-lint-coverage-allowlist` | Starts empty; shrink-only |
 | `scripts/python.sh` | `scripts/python.sh` | Starts Python under whatever name the machine gives it (`python3`, `python`, `py -3`); every make target, gate, test and hook of the kit goes through it |
@@ -131,7 +132,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `agent-feedback-authors.template` | `.agent-feedback-authors` | Whose feedback counts: one commit email or comment login per line. **Ships naming nobody**, and the installer says so until you fill it in — until then every line is counted, but no one's text reaches the report |
 | `scripts/check-graph-links.sh` | `scripts/check-graph-links.sh` | Chained into `make lint`; fails when a typed link names an artifact that does not exist (guide § 3.12) |
 | `scripts/check-constitution.sh` | `scripts/check-constitution.sh` | `make constitution` — fails while the constitution links to a file that does not exist, or it or `project-annotations.md` still has a template `<placeholder>` in it. **Not** chained into `make lint`: run it after filling the constitution in and after editing it, or add `constitution` to your `lint:` line to hold it on every pull request ([below](#the-constitution-check)) |
-| `scripts/tests/` | `scripts/tests/` | Unit tests, the coverage-gate and constitution-check tests, and the parallel-merge and typed-link acceptance tests — the target `registry-test`, which the installed Makefile chains into `make lint`; with a Makefile of your own, add `registry-test` to its `lint:` line to run them. The brownfield-adoption, bootstrap re-run, upgrade, kit-status and hook suites test the installer, the upgrade and the Claude Code hook, so they stay in the kit |
+| `scripts/tests/` | `scripts/tests/` | Unit tests, the coverage-gate and constitution-check tests, and the parallel-merge and typed-link acceptance tests — the target `registry-test`, which the installed Makefile chains into `make lint`; with a Makefile of your own, add `registry-test` to its `lint:` line to run them. Five suites test the installer, the upgrade and the Claude Code hook, so they stay in the kit; by hand, leave them out: `test-bootstrap-rerun.sh`, `test-brownfield-adoption.sh`, `test-upgrade.sh`, `test-kit-status.sh`, `test-graph-hooks.sh` |
 | `skills/registry-entry/SKILL.md` | `.claude/skills/registry-entry/SKILL.md` (every skill: `.agents/skills/<name>/` on the other tools) | Authoring a registry entry (installed by bootstrap) |
 | `skills/registry-conflict-triage/SKILL.md` | `.claude/skills/registry-conflict-triage/SKILL.md` | Escalation only — resolving a registry conflict (installed by bootstrap) |
 | `skills/rule-load-check/SKILL.md` | `.claude/skills/rule-load-check/SKILL.md` | Claude Code only: which rules it really loaded, and when each arrives. Run it in a new session after installing, upgrading or editing a rule or its header |
@@ -432,9 +433,9 @@ is reported as one that does not hold, with the release the files match.
 `.github/workflows/kit-upgrade-notice.yml`. Once a week it lists the kit's
 release tags over the network and, when one is newer than the record, opens an
 issue labelled `kit-upgrade`. It downloads no code of the kit's and can write
-to issues only. It is the one part of the kit that uses the network, so it is
-never installed unasked; list its path in `.starter-kit-declined` and the
-installer stops asking. If you install from a fork, set `KIT_REPOSITORY` in
+to issues only. Like the weekly digest it uses the network, so it is never
+installed unasked; list its path in `.starter-kit-declined` and the installer
+stops asking. If you install from a fork, set `KIT_REPOSITORY` in
 the workflow.
 
 ## Load classes of the rules (Claude Code)

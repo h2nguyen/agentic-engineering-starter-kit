@@ -6,7 +6,7 @@
 # opens one issue labelled `kit-upgrade`, or comments on the open one when the
 # newest release has changed since. Nothing newer, or no record: it does nothing.
 #
-# This is the one place the kit uses the network, which is why it is a choice.
+# It uses the network, which is why it is a choice.
 # It lists tag names (`git ls-remote`) and downloads nothing else: no code of
 # the kit's runs here. The job can read this repository and write to issues,
 # and nothing else — no push, no branch, no pull request. What changed, and

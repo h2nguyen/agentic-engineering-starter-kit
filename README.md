@@ -23,7 +23,7 @@ recomputed on every pull request, is in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 > KIT="$(mktemp -d)/kit" && git clone --depth 1 https://github.com/h2nguyen/agentic-engineering-starter-kit "$KIT"
 > ```
 >
-> No network for `git clone`? Fetch
+> Is `git clone` refused? Fetch
 > `https://raw.githubusercontent.com/h2nguyen/agentic-engineering-starter-kit/main/starter-kit/SETUP-PROMPT.md`
 > and follow it; it works without the kit. Never clone into the project: the
 > installer refuses a kit inside it, and stops at a project that already has
@@ -32,7 +32,8 @@ recomputed on every pull request, is in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 ## Requirements
 
 `git`, `make`, `bash` 3.2 or newer and Python 3.9 or newer — standard
-library only. Nothing to install, no network access, no per-clone `git config`.
+library only. Nothing to install, no per-clone `git config`, and no network
+access outside the two weekly workflows you can opt in to.
 Python may be called `python3`, `python` or `py`: everything the kit runs
 starts it through `scripts/python.sh`, which finds the one your machine has.
 On Windows, run the kit from Git Bash (with `make` installed) or WSL; that
@@ -68,7 +69,9 @@ installs runs on `ubuntu-latest`.
    `--alongside-existing`. Nothing but the installed files lands in your repository,
    and a path you list in `.starter-kit-declined` is left out.
 3. **Manual.** Follow the file-to-target mapping table in
-   [`starter-kit/README.md`](starter-kit/README.md).
+   [`starter-kit/README.md`](starter-kit/README.md). You are done when
+   `make lint` prints an `OK:` line for each of its five gates; a `SKIP:` means
+   a file is still missing.
 
 ## After installing
 
@@ -114,7 +117,7 @@ self-improvement loop. To move an existing install to a newer kit, see
 | [`starter-kit/scripts/`](starter-kit/scripts/) | `registry_tool.py` (fragment generator + identifier gate), `graph_tool.py` (typed-link gate + impact and coverage queries) behind `check-graph-links.sh`, `feedback_tool.py` (`Agent-Feedback:` lines grouped by artifact, from listed authors only), `check-kb-shape.sh`, the registry drift/identifier gates, the CI-coverage gate, tests + the parallel-merge and typed-link acceptance tests, and an enforcement-script template |
 | [`starter-kit/docs/`](starter-kit/docs/), `changelog.d/`, `registries.json.template`, `gitattributes.template`, `Makefile.template`, `ci/` | The shared-append-only-registry layer: fragment directories, declaration, merge behaviour, lint target and CI workflow (guide § 3.11) |
 | [`starter-kit/hooks/`](starter-kit/hooks/), `settings.json.template`, [`starter-kit/workspace-changelog/`](starter-kit/workspace-changelog/) | The workspace-graph hook, which on Claude Code tells the agent what cites a file it has just edited; tool settings; a SessionStart hook template for the day sessions need environment setup; the workspace-changelog directory, one file per run |
-| [`docs/explainers/self-improving-agents.html`](docs/explainers/self-improving-agents.html) | Interactive explainer (German and English, opens in any browser, no build): how a correction becomes a reviewed change to an agent's instructions, what the kit already had, and how far the loop is automated |
+| [`docs/explainers/self-improving-agents.html`](docs/explainers/self-improving-agents.html) | Interactive explainer (English and German, no build; GitHub shows its source, so clone or download it and open it in a browser): how a correction becomes a reviewed change to an agent's instructions, what the kit already had, and how far the loop is automated |
 | [`docs/EVIDENCE.md`](docs/EVIDENCE.md) | What this repository can show about running on its own kit: gates, the record of change, the feedback loop — every number computed from the repository and recomputed by `make lint` |
 | [`docs/adr/`](docs/adr/) | Decision records for this project — starting with why the repo is canonical and a plugin is a future distribution channel |
 | [`AGENTS.md`](AGENTS.md), [`CONTRIBUTING.md`](CONTRIBUTING.md) | How an agent installs or changes the kit; how a person changes it — tests, gates, changelog, release |
