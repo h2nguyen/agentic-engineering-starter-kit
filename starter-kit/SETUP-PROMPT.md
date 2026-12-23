@@ -27,7 +27,9 @@ memory — all encoded as files under version control.
 1. **Evidence first.** Every artifact you write must trace to something real in
    this repo or to an explicit user answer — never to another project's
    conventions or your own preferences. Verify before you write: a command goes
-   into the docs only after you have run it successfully.
+   into the docs only after you have run it successfully. Do not run one that
+   deploys, publishes, deletes data or changes a database: read what it does,
+   and write `not run, ask first` beside it.
 2. **Document reality, not aspiration.** If the codebase violates a convention
    everywhere, either scope the rule ("new code follows X; migrate files only
    when touched") or leave it out. Aspirational rules teach agents to ignore
@@ -83,7 +85,8 @@ For every project:
 - Extract the stack and versions from build files (package manifests, build
   scripts, lockfiles, CI configs) — not from README claims.
 - Identify the dev / test / lint commands and **run each one** to confirm it
-  works; note the ones that are broken rather than documenting them as working.
+  works, except the kinds operating rule 1 says not to run; note the ones that are
+  broken rather than documenting them as working.
 - Identify infrastructure and cross-cutting facts: how the app runs locally,
   identity/AuthN/AuthZ approach, messaging or integration surfaces, deployment
   shape.
@@ -271,8 +274,9 @@ Appendix A.7 — the sequence:
    angle-bracket tokens inside the examples are illustrative and stay; never
    rewrite either file to make the search come back empty.
 2. Every command documented in the constitution has been executed successfully
-   in this session, and the test command ran the project's own tests: with one
-   assertion broken, it and the umbrella lint target fail.
+   in this session, or says `not run, ask first`. The test command ran the
+   project's own tests: with one assertion broken, it and the umbrella lint
+   target fail.
 3. Every internal link in the new files resolves — `make constitution`
    checks the constitution's — and every typed link (Appendix A.10): `make
    graph-links` where the kit is present, by hand otherwise.

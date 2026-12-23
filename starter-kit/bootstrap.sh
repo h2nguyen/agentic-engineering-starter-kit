@@ -971,7 +971,9 @@ else
     fi
   elif [ -f "$TARGET/$CONSTITUTION" ]; then
     echo "     - $CONSTITUTION: replace every <placeholder> with what this project has, and delete each"
-    echo "       row it has nothing for. Run a command before you write it down."
+    echo "       row it has nothing for. Run a command before you write it down. Do not run one that"
+    echo "       deploys, publishes, deletes data or changes a database: read what it does, and write"
+    echo "       'not run, ask first' beside it."
   fi
   say_agents_md
   if [ "$MAKEFILE_KEPT" -eq 0 ]; then

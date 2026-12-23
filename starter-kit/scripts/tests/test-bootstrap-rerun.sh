@@ -373,6 +373,22 @@ grep -q '^Kit: version not recorded' "$WORK/copied-in.log" \
   && ok "run from a bare copy of starter-kit/ inside a project, it says the version is not recorded — and does not report the project's commit as the kit's" \
   || bad "a copied-in starter-kit/ reports: $(grep '^Kit:' "$WORK/copied-in.log")"
 
+echo "=== the setup texts say which commands not to run ==="
+# Each of them asks for a command to be run before it is written down. Without
+# the exception that asks an agent to try the project's deploy or reset as well.
+names_exception() { # $1 = file — it names the kinds not to run, and how to write such a command down
+  tr '\n' ' ' < "$1" | tr -s ' ' | grep -q 'deploys, publishes, deletes data or changes a database.*not run, ask first'
+}
+for text in "$WORK/run1.log" "$KIT_DIR/SETUP-PROMPT.md" "$KIT_DIR/../INSTALLING.md"; do
+  name="$(basename "$text")"; [ "$name" = run1.log ] && name="the installer's next steps"
+  [ -f "$text" ] || { echo "  skip — no $name beside starter-kit/ in this checkout"; continue; }
+  names_exception "$text" && ok "$name: a deploy, a release or a reset is read and written down, not run" \
+    || bad "$name: asks for a command to be run first and names no exception"
+done
+printf 'Run a command before you write it down. Leave out what does not exist.\n' > "$WORK/no-exception.md"
+! names_exception "$WORK/no-exception.md" && ok "control — a text without the exception is found" \
+  || bad "control: a text without the exception passes"
+
 echo "=== every tool layout receives the constitution and every shipped rule ==="
 # Templates (leading underscore) are not rules; everything else under rules/
 # is a shipped rule and must land, whichever tool the repository uses.

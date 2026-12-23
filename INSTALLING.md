@@ -73,8 +73,10 @@ instead: it works without the kit.
      commands (the one that runs a single test included) and its traps: ask the
      user what misled people before. Leave out what does not exist, and what
      the files show anyway, such as a list of frameworks. Run a command before
-     you write it down. A constitution that was already there was left as it
-     was, because it is the user's: propose what it lacks, which the installer
+     you write it down. Do not run one that deploys, publishes, deletes data or
+     changes a database: read what it does, and write `not run, ask first`
+     beside it. A constitution that was already there was left as it was,
+     because it is the user's: propose what it lacks, which the installer
      names, and add it when they agree;
    - the project's own tests, in the `Makefile` the installer added: replace
      the two lines under `test:` with the command that runs them all. Until
