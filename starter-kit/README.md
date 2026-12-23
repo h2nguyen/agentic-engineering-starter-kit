@@ -392,6 +392,14 @@ with the kit's, whichever version you started from.
      `versioning-and-changelog` invite you to add your own locations — and
      merge those by hand: `--apply` replaces the whole text of a rule you
      name, and only git brings the old one back.
+   - **The reference files are the kit's.** Copy the ones that the second
+     command listed; step 7 refuses while one is still the older kit's. Leave
+     out a file that a commit of yours changed, and merge it by hand: the
+     comments reference, if you had filled pointers into it and are not moving
+     them.
+     ```bash
+     cp "$KIT"/starter-kit/rules/reference/*.md docs/rule-reference/
+     ```
 4. **Leave what is yours.** The constitution (`CLAUDE.md`, `AGENTS.md` or
    `.github/copilot-instructions.md`), `Makefile`, `registries.json`, the CI
    workflow, the workspace changelog, and every changelog fragment,

@@ -23,10 +23,11 @@
 #      written by step 1, is refused by step 7's command while kit files are
 #      still the older kit's, and is written by it once the steps are done.
 #
-# The commands for steps 1 and 2, and the command of step 3 that creates
-# project-annotations.md, are read out of the README, not retyped here, so
-# the test runs what a reader would paste. If that section stops containing
-# them, the test fails rather than quietly running its own idea of the steps.
+# The commands for steps 1 and 2, and those of step 3 that create
+# project-annotations.md and copy the reference files, are read out of the
+# README, not retyped here, so the test runs what a reader would paste. If that
+# section stops containing them, the test fails rather than quietly running its
+# own idea of the steps.
 #
 # Two older installs. One is built here to the shape 1.x left behind, so the
 # suite needs nothing but the kit. The other is the real thing — kit 1.1.0's
@@ -523,6 +524,23 @@ PYEOF
   [[ "$found" == *".agents/skills/registry-entry/SKILL.md"* ]] \
     && ok "the line the README gives for registries.json makes the graph read them" \
     || bad "with the README's registries.json line the graph still does not find SKILL:registry-entry: '$declared'"
+
+  # To the last step. The reference files are the kit's too, and step 7 holds the
+  # reader to them, so a step has to say what to do with the ones that differ.
+  rm -rf "$R/docs/agent-templates"
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" < /dev/null
+    KIT="$KIT_ROOT" bash -e -c "$STEP3APPLY $("$KIT_DIR/upgrade-rules.sh" 2>/dev/null | awk '$1 == "differs" {print $2}' | tr '\n' ' ')" ) > "$WORK/agents-3.log" 2>&1
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP7" ) > "$WORK/agents-7.log" 2>&1; rc=$?
+  [ "$rc" -ne 0 ] && grep -q '^  *docs/rule-reference/' "$WORK/agents-7.log" \
+    && ok "control — with the older kit's reference files step 7 refuses, and names them" \
+    || bad "control: step 7 exits $rc with the reference files of $OLD_TAG: $(head -2 "$WORK/agents-7.log" | tr '\n' ' ')"
+  STEP3REF="$(block_with 'rules/reference/*.md')"
+  printf '# Deploy\n' > "$R/.agents/skills/deploy/SKILL.md"   # the gate reads it now, so its prose link goes
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "${STEP3REF:-false}" && make registry-generate && make lint && KIT="$KIT_ROOT" bash -e -c "$STEP7" ) > "$WORK/agents-7.log" 2>&1; rc=$?
+  [ "$rc" -eq 0 ] && grep -q "^version: $released\$" "$R/.starter-kit-version" \
+    && ok "with step 3's command for them the steps end in a green lint and the record of this kit" \
+    || { bad "the steps, followed to the end on a $OLD_TAG install, exit $rc: ${STEP3REF:-step 3 has no command for the reference files}"
+         grep -m 4 -E 'FAIL|Error|Not recorded' "$WORK/agents-7.log" | cut -c1-150 | sed 's/^/         /'; }
 else
   skip "tag $OLD_TAG is not in this checkout (an export, or a shallow clone): the AGENTS.md upgrade is not exercised here"
 fi
