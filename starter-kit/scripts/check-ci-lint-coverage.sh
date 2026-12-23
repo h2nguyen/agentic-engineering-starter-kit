@@ -95,6 +95,15 @@ fi
 # A line ending in a backslash goes on, and what follows a # is help text.
 prereqs="$(awk '{ while (sub(/\\$/, " ") && (getline more) > 0) $0 = $0 more; print }' "$MAKEFILE" \
   | sed -n "s/^${TARGET}:[[:space:]]*//p" | head -1 | sed 's/#.*//' | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
+# Make's own reading: every line of the target added up, variables expanded.
+# `:` is no target, so make prints its database and runs nothing.
+all_prereqs="$(make -f "$MAKEFILE" -pq : 2>/dev/null \
+  | sed -n "/=/!s/^${TARGET}::* *//p" | tr ' ' '\n' | sed '/^$/d; /^|$/d' || true)"
+case "$prereqs" in *'$'*) prereqs="${all_prereqs:-$prereqs}" ;; esac
+listed() { # $1 = target; $2 = a list, one per line
+  case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
+  return 1
+}
 if [ -z "$prereqs" ]; then
   [ "$fail" -eq 0 ] && echo "OK: '$TARGET' has no sub-targets to cover."
   exit "$fail"
@@ -402,10 +411,9 @@ ci_report="$(list_ci_targets)"
 ci_targets="$(printf '%s\n' "$ci_report" | sed -n 's/^target[[:space:]]//p')"
 ci_notes="$(printf '%s\n' "$ci_report" | sed -n 's/^note[[:space:]]//p')"
 
-runs_target() { # $1 = make target name
-  case $'\n'"$ci_targets"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
-  return 1
-}
+runs_target() { listed "$1" "$ci_targets"; } # $1 = make target name
+exempt=""
+[ ! -f "$ALLOWLIST" ] || exempt="$(sed 's/#.*//; s/[[:space:]]*$//' "$ALLOWLIST")"
 
 # The simple, total case: CI runs the aggregate, so nothing can fall out of it.
 # Coverage of lint by CI says nothing about coverage of the registry gates BY
@@ -424,13 +432,21 @@ for target in $prereqs; do
   if runs_target "$target"; then
     continue
   fi
-  if [ -f "$ALLOWLIST" ] && grep -qxF "$target" <(sed 's/#.*//; s/[[:space:]]*$//' "$ALLOWLIST"); then
+  if listed "$target" "$exempt"; then
     echo "note: '$target' is allowlisted as intentionally not run in CI."
     continue
   fi
   uncovered+=("$target")
   fail=1
 done
+further=""
+for target in $all_prereqs; do
+  listed "$target" "$prereqs" || runs_target "$target" || listed "$target" "$exempt" || further="$further $target"
+done
+if [ -n "$further" ]; then
+  echo "NOTE: '$TARGET' is written on more than one line, and this gate judges the first. No workflow runs:$further"
+  echo "      Have CI run 'make $TARGET', or put all of them on one line."
+fi
 
 # Stale allowlist entries are drift in their own right: they claim an exemption
 # for a target that no longer exists, and they make the list look larger than
@@ -438,7 +454,7 @@ done
 if [ -f "$ALLOWLIST" ]; then
   while read -r entry; do
     [ -z "$entry" ] && continue
-    if ! printf '%s\n' $prereqs | grep -qxF "$entry"; then
+    if ! listed "$entry" "$prereqs" && ! listed "$entry" "$all_prereqs"; then
       echo "FAIL: $ALLOWLIST names '$entry', which is not a sub-target of '$TARGET' — remove the stale line."
       fail=1
     fi
@@ -446,6 +462,10 @@ if [ -f "$ALLOWLIST" ]; then
 
   # Shrink-only: the allowlist records debt being paid down, never taken on.
   base="$(git merge-base HEAD origin/HEAD 2>/dev/null || git merge-base HEAD origin/main 2>/dev/null || true)"
+  if [ -z "$base" ] && [ -n "$(printf '%s' "$exempt" | tr -d '[:space:]')" ]; then
+    echo "NOTE: $ALLOWLIST was not compared with the default branch: this checkout has no origin/HEAD and no origin/main."
+    echo "      A new entry goes unnoticed here."
+  fi
   # Only compare when the allowlist already existed at the merge base. A branch
   # that INTRODUCES the file is not growing it — treating that as growth made it
   # impossible to add the file at all on a brownfield adoption.

@@ -180,7 +180,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The `agent-coach` ends its run with its proposals, and the main conversation asks for the approval. Its instructions told it to ask you with `AskUserQuestion`, a tool Claude Code gives to no subagent. You get this by upgrade step 2.
 - The guide no longer calls `Read, Grep, Glob, Bash` read-only tools: `Bash` can change files. The reviewer template tells a reviewer not to, and says what to do where it must be impossible.
 - The template no longer links `testing.md` and `security.md`, two files that no install has.
-- `check-ci-lint-coverage.sh` no longer takes help text for sub-targets (`lint: fmt vet ## Run all linters`), and reads prerequisites that go on after a backslash. It asked for CI steps named `##` and `\`, and did not see a sub-target on the second line.
+- `check-ci-lint-coverage.sh` no longer takes help text for sub-targets (`lint: fmt vet ## Run all linters`), and reads prerequisites that go on after a backslash. It asked for CI steps named `##` and `\`, and did not see a sub-target on the second line. A variable on the line, `lint: $(CHECKS)`, is read as the targets it stands for.
+- The gate says what it does not judge, as a `NOTE` that fails nothing: a target added on another `lint:` line that no workflow runs, and a `.ci-lint-coverage-allowlist` it cannot compare because the checkout has no `origin/HEAD` and no `origin/main`.
 - Both opt-in weekly workflows use the network, not only the check for a newer
   kit. The installer's question, `INSTALLING.md`, the setup prompt and the README
   now say so, and that with a secret set the feedback digest lets a Claude model

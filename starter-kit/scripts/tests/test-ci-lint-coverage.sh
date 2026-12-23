@@ -77,6 +77,32 @@ fi
 BOTH="${HEADER}      - run: make alpha\n      - run: make beta\n"
 scenario "help text after the prerequisites is no sub-target" 0 \
   'lint: alpha beta ## Run all linters\nalpha:\n\t@true\nbeta:\n\t@true\n' "$BOTH"
+RECIPES='alpha:\n\t@true\nbeta:\n\t@true\n'
+scenario "a variable on the line is what it stands for" 0 \
+  "CHECKS = alpha beta\nlint: \$(CHECKS)\n$RECIPES" "${HEADER}      - run: make alpha beta\n"
+scenario "and each target it stands for is owed" 1 \
+  "CHECKS = alpha beta\nlint: \$(CHECKS)\n$RECIPES" "${HEADER}      - run: make alpha\n"
+
+# Make adds up every `lint:` line, and the gate judges the first. It says which
+# targets it left out: a kit's gates pasted on a line of their own, and a CI
+# that lists its targets one by one, were "covered".
+says() { # says <name> <with|without> <text> <makefile> <workflow> [allowlist]
+  local dir out rc; dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
+  printf '%b' "$4" > "$dir/Makefile"; printf '%b' "$5" > "$dir/.github/workflows/lint.yml"
+  [ -z "${6:-}" ] || printf '%b' "$6" > "$dir/.ci-lint-coverage-allowlist"
+  out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
+  case "$2:$out" in with:*"$3"*) ;; without:*"$3"*|with:*) bad "$1 (exit $rc): $out"; return ;; esac
+  [ "$rc" -eq 0 ] && ok "$1" || bad "$1 (exit $rc): $out"
+}
+says "a target on a second lint line that CI never runs is named" with "NOTE: 'lint' is written on more than one line" \
+  "lint: alpha\nlint: beta\n$RECIPES" "${HEADER}      - run: make alpha\n"
+says "control: two lines, both covered, and a variable set for the target" without "NOTE" \
+  "lint: alpha\nlint: beta\nlint: VERBOSE = 1\n$RECIPES" "${HEADER}      - run: make alpha beta\n"
+says "the allowlist may name a target of the second line" without "more than one line" \
+  "lint: alpha\nlint: beta\n$RECIPES" "${HEADER}      - run: make alpha\n" "beta  # reason\n"
+says "an allowlist that cannot be compared with the default branch says so" with "NOTE: .ci-lint-coverage-allowlist was not compared" \
+  "$MAKEFILE" "${HEADER}      - run: make alpha\n" "beta  # reason\n"
+
 scenario "prerequisites that go on after a backslash are all read" 0 \
   'lint: alpha \\\n      beta\nalpha:\n\t@true\nbeta:\n\t@true\n' "$BOTH"
 dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
