@@ -94,8 +94,8 @@ For every project:
   shape.
 - **Find the shared append-only registries.** Rank files by how many of the last
   few hundred commits touched each one; anything near the top that many pull
-  requests *append* to, at a fixed anchor, under an allocated identifier is an
-  instance (Appendix A.9). Changelogs and knowledge bases are the obvious ones;
+  requests *append* to, at a fixed anchor, is an instance (Appendix A.9).
+  Changelogs and knowledge bases are the obvious ones;
   translation bundles, message-code catalogues and entity registries are the
   ones teams forget, and they often out-churn the obvious ones:
 
@@ -178,7 +178,9 @@ line is what holds before the rule arrives.
    (create it if the repo has none; where a Makefile already exists the
    installer leaves it alone, so add `include registry.mk` and the gate targets
    to its lint target yourself — that edit is yours to make, and the coverage
-   gate fails until it is made), and **have the workflow invoke that
+   gate fails until it is made). The project's own tests, linter, format check
+   and type check belong on that target too: the constitution calls it every
+   check. **Have the workflow invoke that
    aggregate target rather than listing its parts**: a workflow that enumerates
    sub-targets drifts away from the lint target one PR at a time, silently,
    until checks the rule files call enforced have not run in months. The kit
@@ -409,7 +411,8 @@ project's own.
 5. **Plan-first for non-trivial work** — Questions → Research → Structure →
    Plan → Implement; split questions into blocking (batch and ask) vs parked
    (resolve via research); design with alternatives; publish the plan where the
-   work is tracked, not only in chat.
+   work is tracked, not only in chat; with no tracker, or nobody's leave to write
+   to it, chat is the place.
 
 ### A.4 Knowledge-base entry format
 
@@ -515,10 +518,11 @@ the check is not deferred.
 
 ### A.9 Shared append-only registries
 
-A file is a **shared append-only registry** when all three hold: many pull
-requests **append** to it, at a **fixed anchor**, under an **allocated
-identifier**. Changelogs, debugging knowledge bases, decision-record indexes,
-translation bundles, message-code catalogues and entity registries all qualify.
+A file is a **shared append-only registry** when many pull requests **append** to
+it, at a **fixed anchor**: its end, or a heading that is always there. An
+**allocated identifier**, the next free number, makes it worse. Changelogs,
+debugging knowledge bases, decision-record indexes, translation bundles,
+message-code catalogues and entity registries all qualify.
 
 **The constraint that ranks the options:** a merge conflict costs thirty
 seconds; a duplicate identifier is permanent, because the identifier is a

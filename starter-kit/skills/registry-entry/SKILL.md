@@ -67,7 +67,10 @@ Then fill it in:
   is what someone will search for, so phrase it as the observation, not the
   diagnosis. `Prevention` names the rule or check that now encodes the lesson;
   if neither exists yet, that is a signal worth raising rather than a field to
-  leave vague.
+  leave vague. Where one exists, name it once more as a typed link on a last
+  line, `**Related:** RULE:<name>` or `SCRIPT:<file>`: without that line
+  `make graph-impact` does not find this entry when somebody wants to delete
+  the rule.
 - **Decision record** — Michael Nygard format: Status, Context, Decision,
   Consequences. Rejected options go inside Context, one line and its trade-off
   each, because they are part of the forces that made the decision necessary —

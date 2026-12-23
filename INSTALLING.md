@@ -77,10 +77,12 @@ instead: it works without the kit.
      beside it. A constitution that was already there was left as it was,
      because it is the user's: propose what it lacks, which the installer
      names, and add it when they agree;
-   - the project's own tests, in the `Makefile` the installer added: replace
-     the two lines under `test:` with the command that runs them all. Until
-     then `make test` fails, and CI runs none of them. A CI run starts from a
-     clean clone: add the step that installs what the project needs (`npm ci`,
+   - the project's own checks, in the `Makefile` the installer added. Replace
+     the two lines under `test:` with the command that runs all its tests: until
+     then `make test` fails, and CI runs none of them. Give its linter, its
+     format check and its type check a target each, and name them on the `lint:`
+     line: the constitution calls `make lint` every check. A CI run starts from
+     a clean clone: add the step that installs what the project needs (`npm ci`,
      for instance) to `.github/workflows/lint.yml`, above `make lint`. Where
      another platform runs the CI, the installer left that file out: add a job
      that runs `make lint` to the project's own
@@ -94,8 +96,8 @@ instead: it works without the kit.
      The rule itself is used as shipped; edit nothing in it.
 7. **Do what the installer said it left to you**, as far as it applies:
    - The project had a Makefile: add the lines it printed. If `make lint` does
-     not run the project's tests yet, put their target on the new `lint:` line
-     too.
+     not run the project's tests, linter and type check yet, put their targets
+     on the new `lint:` line too.
    - The project had a changelog or a knowledge base: run the `adopt` command
      it printed. From then on nobody types into that file: run the search it
      printed as well, and correct, with the user's approval, every line that

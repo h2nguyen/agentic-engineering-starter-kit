@@ -18,6 +18,7 @@
 | Start the program | <start command> |
 | Run all tests | <test command> |
 | Run one test | <test command with one file or one test name> |
+| Check style and format | <lint command, and the command that formats> |
 | Check types or build | <type-check command or build command> |
 | Run every check | `make lint` — it must pass before every pull request |
 | See what cites a rule, skill or script, before you rename or delete it | `make graph-impact NODE=RULE:documentation` |

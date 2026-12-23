@@ -7,14 +7,15 @@
 """Shared append-only registry tool — fragments in, generated artifact out.
 
 A *shared append-only registry* is any file that (a) many pull requests append
-to, (b) at a fixed anchor, (c) under an allocated identifier. Changelogs,
-debugging knowledge bases, decision-record indexes, message-code catalogues and
-translation bundles are all instances of the same shape, and they all fail the
-same way once more than one branch is open at a time:
+to, (b) at a fixed anchor. Changelogs, debugging knowledge bases,
+decision-record indexes, message-code catalogues and translation bundles are
+all instances of the same shape, and they all fail the same way once more than
+one branch is open at a time:
 
   * a **conflict** on every concurrent pair, which is loud and cheap; and
-  * a **duplicate identifier**, which is silent, permanent once the identifier
-    has been cited anywhere, and therefore the failure worth designing against.
+  * where entries are numbered, a **duplicate identifier**, which is silent,
+    permanent once the identifier has been cited anywhere, and therefore the
+    failure worth designing against.
 
 This tool removes both by making the unit of authorship a *file* instead of a
 *line range*: one fragment per entry, named so that two branches can never
@@ -1499,7 +1500,7 @@ def cmd_init(args) -> int:
         "_readme": [
             "Written by `registry_tool.py init` from what this repository already had.",
             "Edit freely; re-run `init --force` to regenerate from the files on disk.",
-            "See the shared-registries rule for what each field means.",
+            "What each field means: docs/rule-reference/shared-registries.md.",
         ],
         "id_scheme": "slug",
         "id_width": 3,

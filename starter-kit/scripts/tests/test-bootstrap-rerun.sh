@@ -7,9 +7,9 @@
 #      file modified, no file added, and the .gitattributes registry block
 #      present exactly once (test-brownfield-adoption.sh covers the case where
 #      the block was appended to a file that already existed);
-#   2. every tool layout gets the constitution and every shipped rule, at that
-#      tool's rule location, with the constitution's rule links retargeted — and
-#      the typed links the installed files carry resolve in that layout;
+#   2. every tool layout gets the constitution, every shipped rule and the day-1
+#      skills, each where that tool has them, with the constitution's rule links
+#      retargeted — and the typed links the installed files carry resolve there;
 #   3. no hook is registered that does nothing: the SessionStart skeleton is a
 #      template, and a registered hook command runs from a path with a space;
 #   4. what the adopter declined in .starter-kit-declined stays out, on a first
@@ -21,7 +21,9 @@
 #      before anything is written and names the Harmonize track, until
 #      --alongside-existing says the user approved installing beside it;
 #   8. a file that cannot be written ends the run with an error; it is never
-#      listed as installed.
+#      listed as installed;
+#   9. what the run prints fits the project it ran in: what was kept, what git
+#      ignores, whose CI it is, and commands that work when they are pasted.
 #
 # Usage: test-bootstrap-rerun.sh [-v]
 set -uo pipefail

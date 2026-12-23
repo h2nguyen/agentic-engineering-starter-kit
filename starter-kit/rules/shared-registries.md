@@ -95,14 +95,16 @@ have landed and both are cited, record the pair, with the reason, in
   consecutive identical lines are interleaved; the drift check says so and one
   `make registry-generate` restores them.
 - **A release moves the anchor other branches are appending to.** A parallel bullet
-  reappears under `[Unreleased]`; never hand-edit a released section.
+  reappears under `[Unreleased]`. A merge can leave a copy in the released section:
+  delete the line the drift check names there, and edit nothing else in it.
 - **Assert the shape before asserting uniqueness.** `ISSUE-7` and `ISSUE-007` are one
   identifier to a reader and two to a number comparison.
 - **Key the duplicate allowlist on the filename pair, not the identifier.**
 - **A Makefile target is not a CI step.** Have CI call the aggregate target.
 - **A CI step is not a CI run.** Look at a completed run before trusting a check as
   enforced, and make the lint check a required status check on the default branch.
-- **Custom merge drivers do not travel with the repository.**
+- **Custom merge drivers do not travel with the repository.** Whatever each clone has
+  to set up ships with a check that the setup took effect.
 - **Do not "simplify" the fragments back into one file.** It works until a second
   branch is open.
 

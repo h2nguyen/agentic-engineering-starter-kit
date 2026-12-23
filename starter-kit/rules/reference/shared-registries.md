@@ -203,8 +203,7 @@ Declared in `registries.json`; both are supported and the choice is per project.
 
 - **`slug`** (default) — `ISSUE-2026-08-29-cache-warms-before-config`. The date
   and slug come from the author, so no allocator exists and no collision is
-  possible. Longer, and it does not let you count entries at a glance; the
-  generated index carries a display number for that if you want one.
+  possible. Longer, and it does not let you count entries at a glance.
 - **`numeric`** — `ISSUE-042`. Short and familiar. The allocator reads only the
   local checkout, so parallel branches **will** be handed the same number: here
   the uniqueness gate is not a safety net, it is the mechanism. Set `id_width`
@@ -215,6 +214,27 @@ Declared in `registries.json`; both are supported and the choice is per project.
 the gate reports a collision, rename the fragment that has *not* landed yet. If
 both have landed and both are cited, record the pair in
 `.registry-id-duplicate-allowlist` and move on — that is what the file is for.
+
+### The fields of `registries.json`
+
+One object per registry, under `registries`:
+
+| Field | Says | If it is left out |
+|---|---|---|
+| `name` | what `--registry` takes | an error |
+| `kind` | `entries`: files assembled into one artifact, each under its identifier. `changelog`: bullets under categories. `documents`: files that stay on their own, such as decision records | `entries` |
+| `fragments` | the directory that holds one file per entry | an error |
+| `output` | the assembled artifact; `documents` have none | nothing is assembled |
+| `id_prefix` | what every identifier begins with, such as `ISSUE` | **no typed link can cite an entry**, and adding it later changes every identifier: set it before the first entry |
+| `id_scheme`, `id_width` | `slug` or `numeric`, and the exact number of digits | the value at the top of the file |
+| `filename_prefix` | what every file name begins with and no identifier shows, such as `adr-` | no prefix |
+| `required_fields`, `required_headings` | the `**Field:**` labels, or the `## ` headings, each entry must have | nothing is required |
+| `categories` | the headings a changelog accepts | the six of Keep a Changelog |
+| `comment` | how the marker lines of the generated region are written: `html`, `hash` or `slash` | `html` |
+
+At the top of the file, `regen_command` and `rule_pointer` are what the gates'
+messages tell the reader to run and to read, and `graph.nodes` says where rules,
+skills, agents and scripts live when that is not where the kit puts them.
 
 ## Adopting in a repository that already has these files
 
@@ -236,4 +256,4 @@ Infer, then adopt, then verify — never impose:
 
 AsciiDoc artifacts are outside the generator's grammar. Declare them out of
 the layout (delete the registry from `registries.json`) rather than adopting
-them halfway; `.gitattributes` still gives them `merge=union` as a stopgap.
+them halfway.

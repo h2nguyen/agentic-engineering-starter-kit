@@ -297,7 +297,7 @@ homes below, with at most a one-line pointer left in the artifact:
 
 `<DECISION-RECORD-ID>`, `<KB-ENTRY-ID>`, `<TICKET-ID>` and `<tool-or-gate>`
 are pointers: this rule and its reference name a kind of record or gate, and
-`project-annotations.md`, beside this file, says what each one is in this
+`project-annotations.md`, beside the rule, says what each one is in this
 project. That file is the project's to edit; this one is used as shipped.
 
 Commit and change messages are the relaxed case: decision context there is fine

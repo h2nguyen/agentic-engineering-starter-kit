@@ -55,10 +55,15 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - `--with-meta` no longer installs `.claude/commands/ai-engineering-workspace-audit.md`, and the template `docs/agent-templates/_command-template.md` is gone. On Claude Code a skill is called as `/<name>` itself, and where a command file has the same name nobody reads the file: `/ai-engineering-workspace-audit` works as before. The guide (§ 3.6) says how to write a skill that only a person can start. In an existing install `kit-status.sh` lists the file as retired, and you can delete it (upgrade step 2). Command files of your own keep working (ADR-0032).
 - `make graph-impact` and the workspace-graph hook count the tokens on every line of a `Related:`, `Enforces:` or `Hands off to:` list that is wrapped after a comma. Only the first line was read, so a file that cited an artifact further down was missing from its impact.
 - `make graph-links` prints a `NOTE` for a token on such a further line that names nothing. The gate does not fail for it, because it passed until now.
+- The `registry-entry` skill says to name the rule or check that a
+  knowledge-base entry led to once more on a last line, `**Related:** RULE:<name>`.
+  Without that line `make graph-impact` does not find the entry when somebody wants
+  to delete the rule. You get this by upgrade step 2.
 - The documentation rule asks to check a new or changed rule with the request that went wrong, in a fresh session. You get this by upgrade step 3.
 - `make lint` in a fresh install runs the five gates and your project's tests, and no longer the suites that test the kit's own tools. Those tools change only with an upgrade. The suites took most of the time (19 seconds with them, 0.3 without, on one machine) and most of the output, which an agent reads after every run. `make registry-test` runs them: once after the install, after an upgrade, and after a change to one of the kit's scripts. An existing Makefile is not changed; upgrade step 4 shows the difference. ADR-0035 records the decision.
 - `make test` in a fresh install is the project's own tests. It used to run the suites of the kit's own tools and pass, also in a project whose tests failed. You put the command under `test:` in the Makefile. Until then `make test` fails and says so, and `make lint`, which CI runs, stays green and ends with a note that none of the project's tests ran. The kit's suites are the target `registry-test`.
-- For a repository with a Makefile of its own, the installer says that the project's test target belongs on the `lint:` line, because the installed workflow runs `make lint` and nothing else.
+- For a repository with a Makefile of its own, the installer says that the project's targets for tests, linter and type check belong on the `lint:` line, because the installed workflow runs `make lint` and nothing else. `INSTALLING.md`, the setup prompt and the `Makefile` of a new install say the same: the constitution calls `make lint` every check, and it was green in a project whose linter failed.
+- The constitution template has a line for the command that checks style and format.
 - An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
 - A new `project-annotations.md` asks for two answers instead of six: what a ticket reference looks like, and which markers your own tooling reads out of comments. The other four are written down for a project that uses the kit's registries and gates; check that they are true in yours. An existing file is yours and stays as it is.
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
@@ -98,6 +103,11 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - A changelog bullet that breaks something for its reader opens with
   `**Breaking:**`, so whoever cuts the release sees it.
 - The template for a new rule says when to open it with a `paths:` header.
+- `working-principles`: a ticket comment that asks for more than you did is a
+  question to you, not an order.
+- The reference of `shared-registries` says what each field of `registries.json`
+  means, and what happens without it: entries of a registry without `id_prefix`
+  cannot be cited by a typed link.
 - The kit's README says how to keep hooks out of a CI job in which Claude Code reviews pull requests: `--settings '{"disableAllHooks": true}'`. `WORKSPACE_GRAPH_HOOK=off` is not enough there.
 - The lint workflow also runs on a push to a default branch called `master`. An install you already have keeps its workflow; to change it, add `master` to `branches:` in `.github/workflows/lint.yml`.
 
@@ -228,11 +238,14 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The same message now says what to do when the release did ship a change in the same words, "Dependencies updated." for example: leave the section and reword the new bullet. The old advice removed a true line from the release.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
-  registry although its entries carry no number. The checklist in
+  registry although its entries carry no number, and the guide, the setup prompt
+  and the tool say so too. The checklist in
   `working-principles` has no question left where "no" is the good answer, and
   says where a plan goes when there is no tracker. Of a ticket's comments, the
   newest by its reporter or a maintainer counts, not any comment that sounds
   authoritative.
+- The reference of `shared-registries` promised two things that were not there:
+  a display number in the generated index, and `merge=union` for AsciiDoc files.
 - Commands in the rules and in the `registry-entry` skill that could not be typed
   as written now start through `scripts/python.sh` or a make target.
 - The kit's scripts keep LF line endings in a checkout made with `core.autocrlf=true`, where bash started none of them (`env: 'bash\r': No such file or directory`). An existing install adds the three `scripts/` lines of the kit's `gitattributes.template` to its `.gitattributes`.

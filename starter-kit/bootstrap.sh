@@ -990,8 +990,8 @@ say_makefile() {
   fi
   echo "         lint:$_unchained"
   echo "     The 'lint' line you have stays as it is: make runs what both lines name. If it does not"
-  echo "     run your tests, put your own test target on the new line too: the installed workflow runs"
-  echo "     'make lint' and nothing else."
+  echo "     run your tests, your linter and your type check, put their targets on the new line too:"
+  echo "     the installed workflow runs 'make lint' and nothing else."
 }
 say_adopt() {
   local _file _reg
@@ -1145,7 +1145,8 @@ else
   say_agents_md
   if [ "$MAKEFILE_KEPT" -eq 0 ]; then
     echo "     - Makefile, under 'test:': the command that runs this project's own tests. Until it is"
-    echo "       there, 'make test' fails and CI runs none of them."
+    echo "       there, 'make test' fails and CI runs none of them. Its linter and its type check get"
+    echo "       a target each, named on the 'lint:' line: CI runs 'make lint' and nothing else."
   fi
   case " ${INSTALLED[*]:-} " in
     *" .github/workflows/lint.yml "*)

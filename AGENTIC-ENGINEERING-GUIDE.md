@@ -283,6 +283,7 @@ your-repo/
 | Start the program | <start command> |
 | Run all tests | <test command> |
 | Run one test | <test command with one file or one test name> |
+| Check style and format | <lint command, and the command that formats> |
 | Check types or build | <type-check command or build command> |
 | Run every check | `make lint` — it must pass before every pull request |
 | See what cites a rule, skill or script, before you rename or delete it | `make graph-impact NODE=RULE:documentation` |
@@ -754,13 +755,12 @@ Two layers are 100 % portable regardless of tool — the enforcement scripts and
 
 ### 3.11 Shared append-only registries
 
-The knowledge base (§3.9), the changelog, and the decision-record index are three instances of one shape, and it is the shape that breaks first under agentic engineering. A file belongs to it when all three hold:
+The knowledge base (§3.9), the changelog, and the decision-record index are three instances of one shape, and it is the shape that breaks first under agentic engineering. A file belongs to it when both hold:
 
 1. many pull requests **append** to it,
-2. at a **fixed anchor** — the end of the file, or a heading that is always there, and
-3. under an **allocated identifier** — the next free number.
+2. at a **fixed anchor** — the end of the file, or a heading that is always there.
 
-Translation bundles, message-code catalogues and entity registries qualify too. Design for the class rather than for the files you can name today.
+An **allocated identifier**, the next free number, makes it worse: two entries then collide without a conflict. Translation bundles, message-code catalogues and entity registries qualify too. Design for the class rather than for the files you can name today.
 
 **Why it belongs in a guide about agents rather than in a git tutorial.** Contention scales with parallelism, not with repository size. One person opening one pull request a week meets this once a month and calls it an annoyance. Five agents opening five pull requests in an afternoon meet it constantly, and it becomes the dominant source of merge friction — the characteristic failure mode of this way of working, arriving exactly when the workflow starts paying off.
 

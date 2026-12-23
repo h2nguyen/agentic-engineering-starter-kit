@@ -62,11 +62,14 @@ home, and leaves a one-line pointer at most, when it
 
 - could be quoted back at us out of context,
 - names a competitor, a peer product or an industry segment,
-- narrates a decision the reader cannot verify from the surrounding work, or
+- narrates a decision the reader cannot verify from the surrounding work,
+- claims compliance or safety ("no personal data is logged here"), which controls
+  and evidence prove and a note does not, or
 - tells the story of a ticket or a review. The bare id in a TODO or a pointer is
   not a story.
 
-Commit messages and pull-request descriptions may carry that context.
+Commit messages and pull-request descriptions may carry the reasons for a
+decision. Name the behaviour there too, not the company that also has it.
 
 ## Protected shapes
 
@@ -103,7 +106,7 @@ from narration. Do not build one that counts annotations.
 - [ ] Are protected shapes intact, and no annotation deleted that the task did not
       require?
 - [ ] No step narration, banner or kept-but-disabled content?
-- [ ] Is what the audience can read free of decision narrative, vendor names and
-      ticket stories?
+- [ ] Is what the audience can read free of decision narrative, vendor names,
+      ticket stories and compliance claims?
 - [ ] Does every TODO carry a tracking id, and is front matter present where the
       domain requires it?
