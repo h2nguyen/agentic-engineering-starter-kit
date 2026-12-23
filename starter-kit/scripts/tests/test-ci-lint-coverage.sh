@@ -95,11 +95,11 @@ says() { # says <name> <with|without> <text> <makefile> <workflow> [allowlist]
   case "$2:$out" in with:*"$3"*) ;; without:*"$3"*|with:*) bad "$1 (exit $rc): $out"; return ;; esac
   [ "$rc" -eq 0 ] && ok "$1" || bad "$1 (exit $rc): $out"
 }
-says "a target on a second lint line that CI never runs is named" with "NOTE: 'lint' is written on more than one line" \
+says "a target on a second lint line that CI never runs is named" with "NOTE: no workflow runs these targets of a further 'lint:' line: beta" \
   "lint: alpha\nlint: beta\n$RECIPES" "${HEADER}      - run: make alpha\n"
 says "control: two lines, both covered, and a variable set for the target" without "NOTE" \
   "lint: alpha\nlint: beta\nlint: VERBOSE = 1\n$RECIPES" "${HEADER}      - run: make alpha beta\n"
-says "the allowlist may name a target of the second line" without "more than one line" \
+says "the allowlist may name a target of the second line" without "a further 'lint:' line" \
   "lint: alpha\nlint: beta\n$RECIPES" "${HEADER}      - run: make alpha\n" "beta  # reason\n"
 says "an allowlist that cannot be compared with the default branch says so" with "NOTE: .ci-lint-coverage-allowlist was not compared" \
   "$MAKEFILE" "${HEADER}      - run: make alpha\n" "beta  # reason\n"
@@ -330,6 +330,35 @@ scenario_files "a call to a local workflow file that does not exist covers nothi
 scenario_files "a called workflow runs in its own directory, whatever default its caller sets" 0 \
   "lint.yml=$REUSABLE" \
   "ci.yml=name: caller\non:\n  pull_request:\ndefaults:\n  run:\n    working-directory: elsewhere\njobs:\n  call:\n    uses: ./.github/workflows/lint.yml\n"
+
+# --- another platform runs the CI ---------------------------------------------
+beside() { # $1 = the workflow's trigger, $2 = another platform's file, or nothing → output, status
+  local dir; dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
+  printf '%b' "$MAKEFILE" > "$dir/Makefile"; if [ -n "$2" ]; then : > "$dir/$2"; fi
+  printf "name: weekly\non:\n  $1:\njobs:\n  digest:\n    steps:\n      - run: echo hi\n" > "$dir/.github/workflows/weekly.yml"
+  ( cd "$dir" && "$GATE" 2>&1 )
+}
+out="$(beside schedule Jenkinsfile)" && [[ "$out" == *"SKIP:"*"NOTE: Jenkinsfile was not read"* ]] \
+  && ok "beside a Jenkinsfile, GitHub workflows that no change starts are not taken for the CI" \
+  || bad "beside a Jenkinsfile a weekly workflow is judged as the CI: $(printf '%s\n' "$out" | head -1)"
+beside schedule "" >/dev/null && bad "control: with GitHub alone, a weekly workflow that covers nothing passes" \
+  || ok "control: with GitHub alone, a weekly workflow that covers nothing still fails"
+scenario_files "beside a Jenkinsfile, a workflow this gate cannot read may be one that a change starts" 1 \
+  "../../Jenkinsfile=\n" "ci.yml=- not\n- a workflow\n"
+beside pull_request Jenkinsfile >/dev/null && bad "control: a workflow that a pull request starts is not judged beside a Jenkinsfile" \
+  || ok "control: a workflow that a pull request starts is judged, whatever else is there"
+
+# --- exemptions the gate itself once asked for --------------------------------
+# Up to 5.0.0 a make variable and a line's closing backslash were read as targets,
+# and the allowlist was the only way to a green gate.
+scenario "an exempted make variable is no stale entry, and exempts what stands in it" 0 \
+  'CHECKS := alpha beta\nlint: $(CHECKS) gamma\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n" '$(CHECKS)  # run by hand\n'
+scenario "an exempted closing backslash is no stale entry, and exempts the lines below it" 0 \
+  'lint: gamma \\\n  alpha beta\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n" '\\  # the line goes on\n'
+scenario "control: without the entry the targets in the variable have to run in CI" 1 \
+  'CHECKS := alpha beta\nlint: $(CHECKS) gamma\nalpha beta gamma:\n\t@true\n' "${HEADER}      - run: make gamma\n"
+scenario "control: an exemption for a variable that is not on the line is stale" 1 \
+  'lint: gamma\ngamma:\n\t@true\n' "${HEADER}      - run: make gamma\n" '$(CHECKS)  # gone\n'
 
 # --- every installed gate is reached by lint -----------------------------------
 # The reachability check named three of the five gates. Take `kb-shape` out of

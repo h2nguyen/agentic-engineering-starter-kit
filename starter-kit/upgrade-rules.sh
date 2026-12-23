@@ -107,7 +107,7 @@ if [ "$APPLY" -eq 0 ]; then
     f="$TARGET/$RULES_DIR/$rule.md"
     if [ ! -f "$f" ]; then
       printf 'missing  %s\n' "$rule"
-    elif text "$f" | cmp -s - "$KIT_DIR/rules/$rule.md"; then
+    elif cmp -s <(text "$f") <(text "$KIT_DIR/rules/$rule.md"); then
       printf 'same     %s\n' "$rule"
     else
       printf 'differs  %s\n' "$rule"
@@ -135,14 +135,14 @@ for rule in "${NAMES[@]}"; do
 done
 for rule in "${NAMES[@]}"; do
   f="$TARGET/$RULES_DIR/$rule.md"
-  if text "$f" | cmp -s - "$KIT_DIR/rules/$rule.md"; then
+  if cmp -s <(text "$f") <(text "$KIT_DIR/rules/$rule.md"); then
     printf 'same     %s (nothing to do)\n' "$rule"
     continue
   fi
   kept="$(header "$f")"
   {
     if [ -n "$kept" ]; then printf '%s\n\n' "$kept"; fi
-    cat "$KIT_DIR/rules/$rule.md"
+    text "$KIT_DIR/rules/$rule.md"
   } > "$f.tmp" && mv "$f.tmp" "$f"
   if [ -n "$kept" ]; then
     printf 'updated  %s (your header kept)\n' "$rule"

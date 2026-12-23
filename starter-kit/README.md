@@ -156,8 +156,9 @@ opens the ones `AGENTS.md` links to.
 The gates are shell and Python scripts behind `make lint`, and run anywhere.
 The three workflow files in `ci/` are GitHub's. Beside a `.gitlab-ci.yml`, a
 `bitbucket-pipelines.yml`, an `azure-pipelines.yml`, a `Jenkinsfile` or a
-`.circleci/config.yml`, and with no `.github/workflows/` in the project, the
-installer leaves its workflow out and tells you to add a job of your own.
+`.circleci/config.yml`, and with no other GitHub workflow in the project than
+the kit's two weekly ones, the installer leaves `lint.yml` out and tells you to
+add a job of your own.
 
 That job checks out the repository and runs `make lint` for every pull or
 merge request. It needs git, make and Python 3, and what your project's own

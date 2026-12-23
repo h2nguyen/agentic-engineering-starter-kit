@@ -108,6 +108,16 @@ q() {
   esac
 }
 
+# What this run was given besides --target, for a command that repeats it.
+given_options() {
+  printf '%s' "--tool ${TOOL:-<tool>}"
+  if [ "$WITH_META" -eq 1 ]; then printf ' --with-meta'; fi
+  if [ "$WITH_SCHEDULE" -eq 1 ]; then printf ' --with-coach-schedule'; fi
+  if [ "$WITH_NOTICE" -eq 1 ]; then printf ' --with-upgrade-notice'; fi
+  if [ "$ALONGSIDE" -eq 1 ]; then printf ' --alongside-existing'; fi
+  if [ -n "$SOURCE_PATHS" ]; then printf ' --source-paths %s' "$(q "$SOURCE_PATHS")"; fi
+}
+
 # With no --target the installer installs into the current directory, which
 # is right when a project holds a copy of starter-kit/. It is wrong in the
 # kit's own repository: that one carries the guide beside starter-kit/, and
@@ -137,7 +147,7 @@ if [ -f "$_kit_repo/AGENTIC-ENGINEERING-GUIDE.md" ] && [ "$_kit_repo" != "$_targ
         echo "Committed with the project, it becomes an embedded repository nobody else can check"
         echo "out. Nothing was written. Clone the kit outside the project and run it from there:"
         echo "    KIT=\"\$(mktemp -d)/kit\" && git clone --depth 1 <kit url> \"\$KIT\""
-        echo "    \"\$KIT/starter-kit/bootstrap.sh\" --target $(q "$TARGET") --tool <tool>"
+        echo "    \"\$KIT/starter-kit/bootstrap.sh\" --target $(q "$TARGET") $(given_options)"
         echo "Then remove the copy inside the project; it is not part of it."
       } >&2
       exit 1
@@ -347,25 +357,47 @@ declined() { # $1 = target-relative path: is it listed, or inside a listed direc
   return 1
 }
 
+# -L as well as -e: a link whose target is missing is there, and not the kit's.
+there() { [ -e "$1" ] || [ -L "$1" ]; }
+
 # registries.json is written by a Python tool, in the middle of the run. Without
 # Python the run ended there: most of the kit installed, no record of it, and
 # the next run taking the repository for one that already had the kit.
-if [ ! -e "$TARGET/registries.json" ] \
+if ! there "$TARGET/registries.json" && ! declined registries.json \
    && { [ -f "$TARGET/scripts/registry_tool.py" ] || ! declined scripts/registry_tool.py; } \
    && ! _python="$("$KIT_DIR/scripts/python.sh" --which 2>&1)"; then
   {
     printf '%s\n' "${_python%%$'\n'*}"
     echo "The installer needs Python, and so does every gate it installs. Nothing was written."
     echo "Install it, or name the interpreter, and run the same command again:"
-    echo "    PYTHON=/path/to/python $(q "$0") --target $(q "$TARGET") --tool $TOOL"
+    echo "    PYTHON=/path/to/python $(q "$0") --target $(q "$TARGET") $(given_options)"
+  } >&2
+  exit 1
+fi
+
+# The one file of the project's own that the installer writes into. Read-only, it
+# ended the run in the middle, with the same consequence.
+ATTRIBUTES_MARK='>>> starter-kit registries >>>'
+if [ -f "$TARGET/.gitattributes" ] && [ ! -w "$TARGET/.gitattributes" ] && ! declined .gitattributes \
+   && ! grep -qF "$ATTRIBUTES_MARK" "$TARGET/.gitattributes" 2>/dev/null; then
+  {
+    echo "ERROR: $TARGET/.gitattributes cannot be written, and the installer"
+    echo "adds its registry block to it. Nothing was written. Make the file writable, or list it in"
+    echo "$DECLINE_LIST, and run the same command again."
   } >&2
   exit 1
 fi
 
 # Where another platform runs the project's CI, GitHub's workflow would lie
-# there unread, and the coverage gate would take it for the CI.
-OTHER_CI=""
-if [ ! -d "$TARGET/.github/workflows" ]; then
+# there unread, and the coverage gate would take it for the CI. The kit's own
+# weekly workflows say nothing about who runs it.
+SCHEDULE_WORKFLOW=.github/workflows/agent-feedback.yml
+NOTICE_WORKFLOW=.github/workflows/kit-upgrade-notice.yml
+OTHER_CI=""; _github_ci=0
+for _p in "$TARGET"/.github/workflows/*.yml "$TARGET"/.github/workflows/*.yaml; do
+  case "${_p#"$TARGET"/}" in "$SCHEDULE_WORKFLOW"|"$NOTICE_WORKFLOW") ;; *) if [ -e "$_p" ]; then _github_ci=1; fi ;; esac
+done
+if [ "$_github_ci" -eq 0 ]; then
   for _p in .gitlab-ci.yml bitbucket-pipelines.yml azure-pipelines.yml Jenkinsfile .circleci/config.yml; do
     if [ -e "$TARGET/$_p" ]; then OTHER_CI="$_p"; break; fi
   done
@@ -376,7 +408,6 @@ fi
 # question. Asked at a terminal, on a first install, when the workflow is not
 # already there and not declined; run from an agent there is nobody to ask, and
 # it stays out unless the flag says otherwise.
-SCHEDULE_WORKFLOW=.github/workflows/agent-feedback.yml
 if [ "$WITH_SCHEDULE" -eq 0 ] && [ -t 0 ] && [ -z "$OTHER_CI" ] && [ ! -e "$TARGET/$SCHEDULE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$SCHEDULE_WORKFLOW"; then
   _proposals=""
@@ -392,7 +423,6 @@ fi
 # tags over the network and opens an issue when one is newer than the record. The
 # kit itself stays offline, so this is installed on the same terms as the
 # digest: the flag, or yes to a question at a terminal.
-NOTICE_WORKFLOW=.github/workflows/kit-upgrade-notice.yml
 if [ "$WITH_NOTICE" -eq 0 ] && [ -t 0 ] && [ -z "$OTHER_CI" ] && [ ! -e "$TARGET/$NOTICE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$NOTICE_WORKFLOW"; then
   printf "Install a weekly check for a newer kit (%s)? It lists the kit's release\ntags over the network and opens an issue when one is newer than this install records.\nIt never changes the repository. [y/N]: " "$NOTICE_WORKFLOW"
@@ -403,10 +433,10 @@ fi
 # A copy that failed ends the run. The callers below write `install_file … || true`,
 # and that switches `set -e` off inside the function: the run used to go on, list
 # the file under "Installed" and end with exit status 0.
-not_written() { # $1 = target-relative path, which was not there before this run
+not_written() { # $1 = target-relative path; $2 = "mine" where the file was here before this run
   local _entry _new=""
   # Half a file would be kept as the project's own by the next run.
-  rm -rf "${TARGET:?}/$1" 2>/dev/null || true
+  [ "${2:-}" = mine ] || rm -rf "${TARGET:?}/$1" 2>/dev/null || true
   for _entry in ${INSTALLED[@]+"${INSTALLED[@]}"}; do
     case "$_entry" in ".gitattributes (registry block"*) ;; *) _new="$_new    $_entry"$'\n' ;; esac
   done
@@ -422,9 +452,6 @@ not_written() { # $1 = target-relative path, which was not there before this run
   } >&2
   exit 1
 }
-
-# -L as well as -e: a link whose target is missing is there, and not the kit's.
-there() { [ -e "$1" ] || [ -L "$1" ]; }
 
 install_file() { # $1 = kit-relative src, $2 = target-relative dst, $3 = "x" for executable
   local src="$KIT_DIR/$1" dst="$TARGET/$2"
@@ -651,15 +678,17 @@ fi
 # The template carries the same marker, so a fresh install is recognised on a
 # re-run too.
 if [ -f "$TARGET/.gitattributes" ]; then
-  if ! grep -q '>>> starter-kit registries >>>' "$TARGET/.gitattributes"; then
+  if grep -qF "$ATTRIBUTES_MARK" "$TARGET/.gitattributes"; then
+    SKIPPED+=(".gitattributes (registry block already present)")
+  elif declined .gitattributes; then
+    SKIPPED+=(".gitattributes (declined in $DECLINE_LIST)")
+  else
     {
-      printf '\n# >>> starter-kit registries >>>\n'
+      printf '\n# %s\n' "$ATTRIBUTES_MARK"
       grep -vE '^#|^$' "$KIT_DIR/gitattributes.template"
       printf '# <<< starter-kit registries <<<\n'
-    } >> "$TARGET/.gitattributes"
+    } >> "$TARGET/.gitattributes" || not_written .gitattributes mine
     INSTALLED+=(".gitattributes (registry block appended to your existing file)")
-  else
-    SKIPPED+=(".gitattributes (registry block already present)")
   fi
 else
   install_file gitattributes.template .gitattributes || true
@@ -670,12 +699,15 @@ fi
 # files is declared as numeric/width 4/no prefix, and a knowledge base full of
 # ISSUE-042 entries keeps its identifiers frozen — instead of the identifier
 # gate rejecting every existing record on day one.
-if [ -e "$TARGET/registries.json" ]; then
+if there "$TARGET/registries.json"; then
   SKIPPED+=("registries.json (already exists — left untouched)")
+elif declined registries.json; then
+  SKIPPED+=("registries.json (declined in $DECLINE_LIST)")
 elif [ ! -f "$TARGET/scripts/registry_tool.py" ]; then
   SKIPPED+=("registries.json (scripts/registry_tool.py, which writes it, is not installed)")
 else
-  ( cd "$TARGET" && "$KIT_DIR/scripts/python.sh" scripts/registry_tool.py init ) | sed 's/^/  init: /'
+  ( cd "$TARGET" && "$KIT_DIR/scripts/python.sh" scripts/registry_tool.py init ) | sed 's/^/  init: /' \
+    || not_written registries.json
   INSTALLED+=("registries.json (inferred from the repository's existing conventions)")
 fi
 install_file scripts/check-kb-shape.sh scripts/check-kb-shape.sh x || true
@@ -863,7 +895,7 @@ kit_version() {
 # is a claim; kit-status.sh checks it against the files every time it reads it.
 VERSION_RECORD=.starter-kit-version
 RECORD_NOTE=""
-if [ -e "$TARGET/$VERSION_RECORD" ]; then
+if there "$TARGET/$VERSION_RECORD"; then
   SKIPPED+=("$VERSION_RECORD (already exists — left untouched)")
 elif declined "$VERSION_RECORD"; then
   SKIPPED+=("$VERSION_RECORD (declined in $DECLINE_LIST)")
@@ -880,7 +912,7 @@ else
     echo "version: $KIT_RELEASE"
     echo "commit: ${KIT_COMMIT:-unknown}"
     echo "tool: $TOOL"
-  } > "$TARGET/$VERSION_RECORD"
+  } > "$TARGET/$VERSION_RECORD" || not_written "$VERSION_RECORD"
   INSTALLED+=("$VERSION_RECORD (kit $KIT_RELEASE${KIT_COMMIT:+, commit $(printf '%s' "$KIT_COMMIT" | cut -c1-7)}, tool $TOOL)")
 fi
 
@@ -903,14 +935,23 @@ if [ -n "$_prefix" ]; then
   echo "  registries.json at the top and skip where there is none, so 'make lint' checks nothing"
   echo "  here, and GitHub reads .github/workflows/ only there. Remove what was installed here and"
   echo "  install at the top:"
-  echo "      $(q "$0") --target $(q "$_top") --tool $TOOL"
+  echo "      $(q "$0") --target $(q "$_top") $(given_options)"
   echo "  or, where this folder is a project of its own, run 'git init' in it first."
 fi
 # What git ignores stays on this machine: the gates pass here and fail in the
 # next clone. `*.d`, usual in C projects, hides both fragment directories.
 # A match on a `!` pattern is an exception: that file is not ignored.
+# One path behind a link, or in a submodule, ends git's reading of the whole list.
+elsewhere() { # $1 = target-relative path: is it reached through one of the two?
+  local d="${1%/}"
+  while [ "${d%/*}" != "$d" ]; do
+    d="${d%/*}"
+    if [ -L "$TARGET/$d" ] || [ -e "$TARGET/$d/.git" ]; then return 0; fi
+  done
+  return 1
+}
 _ignored="$(printf '%s\n' ${INSTALLED[@]+"${INSTALLED[@]}"} ${SKIPPED[@]+"${SKIPPED[@]}"} | sed 's/ (.*//' \
-  | while IFS= read -r _p; do if [ -e "$TARGET/$_p" ]; then printf '%s\n' "$_p"; fi; done \
+  | while IFS= read -r _p; do if [ -e "$TARGET/$_p" ] && ! elsewhere "$_p"; then printf '%s\n' "$_p"; fi; done \
   | git -C "$TARGET" check-ignore -v --stdin 2>/dev/null \
   | awk -F '\t' '{ match($1, /:[0-9]+:/); at = substr($1, 1, RSTART + RLENGTH - 1); what = substr($1, RSTART + RLENGTH)
       if (what ~ /^!/) next
@@ -939,10 +980,21 @@ if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = fal
     echo "      git -C $(q "$TARGET") add --chmod=+x$_scripts"
   fi
 fi
+open_env() { # the .env files that git neither holds nor ignores, one per line
+  git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*' 2>/dev/null \
+    | grep -vE '\.env\.(example|sample|template)$' || true
+}
+_env="$(open_env | sed 's/^/?? /')"
+if [ -n "$_env" ]; then UNFINISHED="$(printf '%s\n' "$UNFINISHED" | grep -vxF "$_env" || true)"; fi
 if [ "$RERUN" -eq 0 ] && [ -n "$UNFINISHED" ]; then
   echo ""
   echo "WARNING: these files had changes before this run that are not committed. Commit or stash them"
-  echo "  first, and only them, or the commit of this install takes them in:"
+  if [ -n "$_env" ]; then
+    echo "  first, and only them, or the commit of this install takes them in. Leave every .env file out"
+    echo "  of that commit, also one inside a folder named here:"
+  else
+    echo "  first, and only them, or the commit of this install takes them in:"
+  fi
   printf '%s\n' "$UNFINISHED" | sed -n '1,10s/^/      /p'
   _more=$(( $(printf '%s\n' "$UNFINISHED" | wc -l) - 10 ))
   if [ "$_more" -gt 0 ]; then echo "      and $_more more"; fi
@@ -983,16 +1035,16 @@ say_makefile() {
     return 0
   fi
   step "Connect the kit's gates to your ${_own_makefile:-Makefile}. Its 'make lint' does not reach:$_unchained"
-  if make -n -C "$TARGET" registry-drift >/dev/null 2>&1; then
-    echo "     Add this line at the end of it:"
-  else
-    echo "     Add these two lines at the end of it (registry.mk was installed beside it):"
-    echo "         include registry.mk"
-  fi
+  # By what it prints: a rule for every name, '%:', answers for a target that is not there.
+  case "$(make -n -C "$TARGET" registry-drift 2>/dev/null || true)" in
+    *check-registry-drift.sh*) echo "     Add this line at the end of it:" ;;
+    *) echo "     Add these two lines at the end of it (registry.mk was installed beside it):"
+       echo "         include registry.mk" ;;
+  esac
   echo "         lint:$_unchained"
   echo "     The 'lint' line you have stays as it is: make runs what both lines name. If it does not"
   echo "     run your tests, your linter and your type check, put their targets on the new line too:"
-  echo "     the installed workflow runs 'make lint' and nothing else."
+  echo "     a CI job that runs 'make lint' runs nothing else."
 }
 # GitHub names a check after the job's `name:`, or else its key; a matrix and a
 # called workflow add to that name. Prints each other workflow with a check `lint`.
@@ -1038,8 +1090,9 @@ say_settings() {
   [ "$TOOL" = claude ] && [ -f "$_own" ] || return 0
   if ! grep -q 'Read(.*\.env' "$_own"; then
     step "Keep Claude Code from reading .env files, if the user agrees: .claude/settings.json is theirs"
-    echo "     and was left untouched. Add this entry to it. Where the file has a \"deny\" list already, add"
-    echo "     only the rules, in this order (guide § 3.7 says what gets past them):"
+    echo "     and was left untouched. Add this entry to it. Where the file has a \"permissions\" object"
+    echo "     already, put the \"deny\" list into that one: of two, only the last counts. Where it has a"
+    echo "     \"deny\" list, add only the rules, in this order (guide § 3.7 says what gets past them):"
     echo '         "permissions": {"deny": ["Read(.env)", "Read(.env.*)", "Read(!.env.example)", "Read(!.env.sample)", "Read(!.env.template)"]}'
   fi
   grep -q 'workspace-graph.py' "$_own" && return 0
@@ -1063,8 +1116,7 @@ say_worktrees() {
 say_open_env() {
   # One 'git add -A' puts such a file into the history, and no gate would say so.
   local _env
-  _env="$(git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*' 2>/dev/null \
-    | grep -vE '\.env\.(example|sample|template)$' || true)"
+  _env="$(open_env)"
   [ -n "$_env" ] || return 0
   step "Before you commit, add these files to .gitignore if they hold real values. git does not"
   echo "     ignore them, so 'git add -A' would commit them:"
@@ -1168,7 +1220,14 @@ else
   if [ "$MAKEFILE_KEPT" -eq 0 ]; then
     echo "     - Makefile, under 'test:': the command that runs this project's own tests. Until it is"
     echo "       there, 'make test' fails and CI runs none of them. Its linter and its type check get"
-    echo "       a target each, named on the 'lint:' line: CI runs 'make lint' and nothing else."
+    echo "       a target each, named on the 'lint:' line: a CI job that runs 'make lint' runs nothing"
+    echo "       else."
+  fi
+  if kept .github/workflows/lint.yml \
+     && ! cat "$TARGET"/.github/workflows/*.y*ml 2>/dev/null | grep 'make lint' >/dev/null; then
+    echo "     - .github/workflows/lint.yml was already here, and no workflow runs 'make lint', so no"
+    echo "       CI runs the kit's gates. Have one that starts on a pull request run 'make lint', after"
+    echo "       the steps that set up Python 3 and what your project's tests need."
   fi
   case " ${INSTALLED[*]:-} " in
     *" .github/workflows/lint.yml "*)
@@ -1294,7 +1353,7 @@ if [ "$KIT_DIRTY" -eq 1 ] && [ -z "$RECORD_NOTE" ] && [ "$RERUN" -eq 0 ]; then
 fi
 # Two layouts in one project are two sets of the same instructions. Said, not
 # stopped: the run may be meant. agents and cursor write the same files.
-RECORDED_TOOL="$(sed -n 's/^tool: *//p' "$TARGET/$VERSION_RECORD" 2>/dev/null || true)"
+RECORDED_TOOL="$(sed -n 's/^tool:[[:space:]]*\([a-z]*\)[[:space:]]*$/\1/p' "$TARGET/$VERSION_RECORD" 2>/dev/null || true)"
 case "$RECORDED_TOOL:$TOOL" in
   :*|"$TOOL:$TOOL"|agents:cursor|cursor:agents) ;;
   *)

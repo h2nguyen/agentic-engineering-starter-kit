@@ -77,6 +77,8 @@ docs/DEBUGGING-KNOWLEDGE-BASE.d/**  merge=text
 scripts/python.sh                   text eol=lf
 scripts/check-*.sh                  text eol=lf
 scripts/tests/test-*.sh             text eol=lf
+docs/agent-templates/*.sh.template  text eol=lf
+.claude/hooks/*.sh                  text eol=lf
 # <<< starter-kit registries <<<
 
 # ---------------------------------------------------------------------------

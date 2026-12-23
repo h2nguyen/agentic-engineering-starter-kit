@@ -76,7 +76,7 @@ NUM_ID="${PREFIX}-[0-9]{${WIDTH}}"
 ANY_ID="(${SLUG_ID}|${NUM_ID})"
 
 # What the checks read: the file, with a blank line in place of what only looks
-# like the shape of an entry — a code block, and the headings of the project's
+# like the heading of an entry — a '## ' line in a code block, or in the project's
 # own text around the generated region. Blanked, so line numbers stay true.
 READ="$(mktemp)"; trap 'rm -f "$READ"' EXIT
 awk -v entry="## ${PREFIX}-" -v kb="$KB" '
@@ -86,11 +86,15 @@ awk -v entry="## ${PREFIX}-" -v kb="$KB" '
       printf "NOTE: %s:%d — this entry stands outside the generated region: no fragment holds it, and no link finds it. Move it to a file of its own.\n", kb, FNR > "/dev/stderr"
     fence = ""; print; next
   }
-  { bare = $0; sub(/^ ? ? ?/, "", bare) }
-  fence != "" { if (index(bare, fence) == 1) fence = ""; print ""; next }
-  match(bare, /^(```+|~~~+)/) { fence = substr(bare, 1, RLENGTH); print ""; next }
-  /BEGIN GENERATED: / { inside = 1 }
-  /END GENERATED: / { inside = 0 }
+  /BEGIN GENERATED: / { inside = 1; fence = "" }
+  /END GENERATED: / { inside = 0; fence = "" }
+  { bare = $0; sub(/^(   |  | )/, "", bare) }
+  fence != "" {
+    if (index(bare, fence) == 1 && bare ~ /^(`+|~+)[ \t\r]*$/) fence = ""
+    if (/^## /) print ""; else print
+    next
+  }
+  match(bare, /^(```+|~~~+)/) && substr(bare, RLENGTH + 1) !~ /`/ { fence = substr(bare, 1, RLENGTH); print; next }
   region && !inside && /^## / { print ""; next }
   { print }
 ' "$KB" "$KB" > "$READ"

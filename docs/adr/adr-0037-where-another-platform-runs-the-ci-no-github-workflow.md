@@ -17,13 +17,13 @@ Options:
 - **Say it in the documents only.** The gate goes on calling the unread file coverage.
 - **Ship a job file for each platform.** Nobody here can run one, and an untested file is what the kit warns about. In most projects the job also goes into a file that already exists, which the installer never edits.
 - **Read the address of the remote.** On the day of an install there may be none, and a repository can be mirrored to a second host.
-- **Read the files.** Another platform's CI file and no `.github/workflows/` say who runs the CI. A project on such a platform that has no CI file yet is not recognised.
+- **Read the files.** Another platform's CI file and no GitHub workflow say who runs the CI. A project on such a platform that has no CI file yet is not recognised.
 
 ## Decision
 
-Beside a `.gitlab-ci.yml`, `bitbucket-pipelines.yml`, `azure-pipelines.yml`, `Jenkinsfile` or `.circleci/config.yml`, and with no `.github/workflows/` in the target, the installer will leave its lint workflow out. It tells the user which file gets a job that runs `make lint`, and the kit's README has that job for GitLab. The two weekly workflows are not offered there; the flags that name them still install them.
+Beside a `.gitlab-ci.yml`, `bitbucket-pipelines.yml`, `azure-pipelines.yml`, `Jenkinsfile` or `.circleci/config.yml`, and with no workflow in the target's `.github/workflows/` but the kit's two weekly ones, the installer will leave its lint workflow out. It tells the user which file gets a job that runs `make lint`, and the kit's README has that job for GitLab. The two weekly workflows are not offered there; the flags that name them still install them.
 
-The coverage gate reads GitHub's workflows as before. It will say so where it finds none, and name another platform's CI file where it finds one beside them.
+The coverage gate reads GitHub's workflows as before. It will say so where it finds none, and name another platform's CI file where it finds one beside them. Beside such a file it will also skip where no push, pull request or merge queue starts a workflow: a weekly one is not the project's CI.
 
 ## Consequences
 
@@ -31,4 +31,4 @@ The coverage gate reads GitHub's workflows as before. It will say so where it fi
 
 **Harder.** The job is written by hand, and no gate can see whether it is there. The example for GitLab is written from its documentation and has not been run.
 
-**An existing install is not changed.** Its workflow file stays, the gate prints a note beside its OK, and exit statuses are the same as before.
+**An existing install is not changed.** Its workflow file stays, the gate prints a note beside its OK, and nothing that passed before fails.

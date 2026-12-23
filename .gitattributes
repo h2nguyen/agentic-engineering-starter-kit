@@ -21,3 +21,4 @@ docs/adr/**           merge=text
 
 # With CRLF, which core.autocrlf=true writes, bash starts none of these.
 *.sh                  text eol=lf
+*.sh.template         text eol=lf

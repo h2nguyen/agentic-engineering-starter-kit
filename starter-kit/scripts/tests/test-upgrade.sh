@@ -572,6 +572,22 @@ awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on' "$
   && ok "with the tool named, step 1 runs and leaves the other tool's file alone" \
   || bad "step 1 with --tool failed on a two-tool repository (exit $rc)"
 
+echo "=== step 3 from a kit that was cloned on Windows ==="
+# core.autocrlf=true gives the kit's rules CRLF. Compared byte for byte with a
+# project's, every rule differed, also right after it had been replaced.
+K2="$WORK/crlf-kit"; cp -R "$KIT_DIR" "$K2"
+for f in "$K2"/rules/*.md; do awk '{ printf "%s\r\n", $0 }' "$f" > "$f.crlf" && mv "$f.crlf" "$f"; done
+R="$WORK/crlf-kit-project"; fresh_repo "$R"; "$BOOTSTRAP" --tool claude --target "$R" >/dev/null 2>&1 < /dev/null
+out="$( cd "$R" && "$K2/upgrade-rules.sh" 2>&1 )"
+[[ "$out" == *"same "* ]] && [[ "$out" != *"differs"* ]] && ok "the rules of this kit are the same, whatever the line endings" \
+  || bad "from a CRLF checkout of the kit, upgrade-rules.sh lists as different: $(printf '%s\n' "$out" | grep -c differs) rules"
+echo "One more line." >> "$R/.claude/rules/documentation.md"
+( cd "$R" && "$K2/upgrade-rules.sh" --apply documentation ) >/dev/null 2>&1
+[ -z "$(git -C "$R" status --short 2>/dev/null | grep -v '^??')" ] && ! grep -q $'\r' "$R/.claude/rules/documentation.md" \
+  && ! grep -q 'One more line' "$R/.claude/rules/documentation.md" \
+  && ok "and --apply writes the rule with the line endings the project's other rules have" \
+  || bad "--apply from a CRLF checkout of the kit leaves the rule with $(grep -c $'\r' "$R/.claude/rules/documentation.md") CRLF lines"
+
 echo "=== step 3 on rules that carry a paths: header ==="
 # On Claude Code the installer writes a `paths:` header onto some rules, and
 # an adopter may write one onto any. Such a file never equals the kit's, so

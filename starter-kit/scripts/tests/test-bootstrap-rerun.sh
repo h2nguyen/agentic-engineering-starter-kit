@@ -334,6 +334,16 @@ printf '.claude/skills\n' > "$R/.starter-kit-declined"
   && ok "and the install without the kit's skills lints green" \
   || { bad "an install with the skills declined fails its lint:"; grep -E '^FAIL|Error' "$WORK/declined-first-lint.log" | head -3 | sed 's/^/         /'; }
 
+# The two files the installer writes without copying one: it extends the first
+# and infers the second, and asked the list about neither.
+R="$WORK/declined-written"; fresh_repo "$R"; echo '* text=auto' > "$R/.gitattributes"
+printf '.gitattributes\nregistries.json\n' > "$R/.starter-kit-declined"
+"$BOOTSTRAP" --tool claude --target "$R" > "$WORK/declined-written.log" 2>&1
+[ "$(cat "$R/.gitattributes")" = '* text=auto' ] && [ ! -e "$R/registries.json" ] \
+  && [ "$(grep -c 'declined in \.starter-kit-declined' "$WORK/declined-written.log")" -eq 2 ] \
+  && ok "a declined .gitattributes gets no block, and a declined registries.json is not written" \
+  || bad "the installer wrote a declined file: $(wc -l < "$R/.gitattributes" | tr -d ' ') lines in .gitattributes, registries.json is $([ -e "$R/registries.json" ] && echo there || echo absent)"
+
 echo "=== a check made from the template honours its exception marker ==="
 # `grep -q` stops reading at the marker. git, still writing, then ends with an
 # error, and under pipefail the check said "no marker" about one time in five.
@@ -846,6 +856,10 @@ printf '{"permissions": {"allow": ["Bash(make test)"]}}\n' > "$X/.claude/setting
 [ "$before" = "$(cat "$X/.claude/settings.json")" ] && grep -qF "$want" "$WORK/own-settings.out" \
   && ok "an existing settings.json is left as it is, and the run prints the template's deny rules to add" \
   || bad "an existing settings.json was edited, or the run does not print the deny rules"
+# Two "permissions" keys in one file: the last one counts, and nothing says so.
+flat "$WORK/own-settings.out" | grep 'has a "permissions" object already, put the "deny" list into that one' >/dev/null \
+  && ok "and says to put them into the permissions object that is there" \
+  || bad "pasted as told, the entry becomes a second permissions key, and the allow list or the deny list is lost"
 printf '{"permissions": {"deny": ["Read(./.env)"]}}\n' > "$X/.claude/settings.json"
 "$BOOTSTRAP" --tool claude --target "$X" > "$WORK/own-deny.out" 2>&1
 ! grep -q 'Read(!.env' "$WORK/own-deny.out" && ! grep -q 'Read(!.env' "$WORK/boot-claude.out" \
@@ -860,6 +874,12 @@ grep -qE '^ +\.env$' "$WORK/open-env.out" && grep -qE '^ +services/api/\.env\.lo
   && ! grep -qE '^ +\.env\.example$' "$WORK/open-env.out" \
   && ok "a .env that git does not ignore is named, in a subfolder too, and .env.example is not" \
   || bad "the run does not name the .env files that git does not ignore"
+# The list of uncommitted files says "commit them first", and stands above that step.
+listed="$(sed -n '/not committed/,/^Next steps/p' "$WORK/open-env.out")"
+! printf '%s\n' "$listed" | grep -E '\?\? .*\.env$' >/dev/null && [[ "$listed" == *"?? services/"* ]] \
+  && [[ "$(printf '%s' "$listed" | tr -s ' \n' '  ')" == *"Leave every .env file out of that commit"*"?? services/"* ]] \
+  && ok "and the warning about uncommitted files does not send it into a commit" \
+  || bad "the warning about uncommitted files asks for a commit with .env in it: $(printf '%s' "$listed" | tr -s ' \n' '  ' | cut -c1-300)"
 printf '.env\n.env.local\n' > "$X/.gitignore"
 "$BOOTSTRAP" --tool agents --target "$X" > "$WORK/open-env2.out" 2>&1
 ! grep -q 'git does not ignore' "$WORK/open-env2.out" && ok "control — once git ignores them, the run says nothing" \
@@ -1566,6 +1586,28 @@ else
   echo "  skip — symbolic links unavailable"
 fi
 
+# Three files are written and not copied. Through such a link they landed outside
+# the project, and a read-only .gitattributes ended the run halfway.
+X="$WORK/dangling-written"; fresh_repo "$X"
+if ln -s ../outside-registries.json "$X/registries.json" 2>/dev/null && [ -L "$X/registries.json" ]; then
+  ln -s ../outside-version "$X/.starter-kit-version"
+  out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+  [ "$rc" -eq 0 ] && [ ! -e "$WORK/outside-registries.json" ] && [ ! -e "$WORK/outside-version" ] \
+    && [[ "$out" == *"= registries.json (already exists"* ]] && [[ "$out" == *"= .starter-kit-version (already exists"* ]] \
+    && ok "the same for registries.json and .starter-kit-version, which are written and not copied" \
+    || bad "registries.json or .starter-kit-version was written through a link, out of the project (exit $rc)"
+  rm -f "$WORK/outside-registries.json" "$WORK/outside-version"
+fi
+X="$WORK/read-only-attributes"; fresh_repo "$X"; echo '* text=auto' > "$X/.gitattributes"; chmod 444 "$X/.gitattributes"
+if [ -w "$X/.gitattributes" ]; then
+  echo "  skip — this user may write to a read-only file"
+else
+  out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+  [ "$rc" -ne 0 ] && [[ "$out" == *".gitattributes"*"Nothing was written"* ]] && [ "$(git -C "$X" ls-files -o | wc -l | tr -d ' ')" -eq 1 ] \
+    && ok "a .gitattributes that cannot be written stops the run before the first file" \
+    || bad "a read-only .gitattributes: exit $rc, and $(git -C "$X" ls-files -o | wc -l | tr -d ' ') files are there"
+fi
+
 echo "=== a target with an agent workspace of its own: stop, then harmonize ==="
 # Run by an agent from a one-line prompt, the installer was the first thing to
 # touch such a repository: it kept the files and went on, the constitution was
@@ -1708,7 +1750,10 @@ echo "=== no Python on the machine: nothing is written ==="
 # installed and no record. The next run, with Python, then took the repository
 # for one that already had the kit and left out every first-install step.
 X="$WORK/no-python"; fresh_repo "$X"
-out="$(PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+out="$(PYTHON=/nonexistent/python "$BOOTSTRAP" --tool claude --with-meta --source-paths 'my src/**' --target "$X" </dev/null 2>&1)"; rc=$?
+[[ "$out" == *"--tool claude --with-meta --source-paths 'my src/**'"* ]] \
+  && ok "the command to run again has every option of this one" \
+  || bad "the command to run again drops options: $(printf '%s\n' "$out" | grep -- '--target' | sed 's/^ *//')"
 [ "$rc" -ne 0 ] && [ -z "$(git -C "$X" status --short)" ] \
   && ok "without a working Python the installer stops before it writes anything" \
   || bad "without Python: exit $rc, and $(git -C "$X" ls-files -o | wc -l | tr -d ' ') files written"
@@ -1740,8 +1785,8 @@ echo "=== a target that is not the top of its git repository ==="
 # where there is none, and GitHub reads workflows only there: a package of a
 # monorepo got the whole kit, a green lint and not one check.
 X="$WORK/mono"; fresh_repo "$X"; mkdir -p "$X/packages/api"; echo '{}' > "$X/packages/api/package.json"
-out="$("$BOOTSTRAP" --tool claude --target "$X/packages/api" </dev/null 2>&1)"
-[[ "$out" == *"packages/api is not the top of its git repository"* ]] && [[ "$out" == *"--target $X"* ]] \
+out="$("$BOOTSTRAP" --tool claude --with-meta --target "$X/packages/api" </dev/null 2>&1)"
+[[ "$out" == *"packages/api is not the top of its git repository"* ]] && [[ "$out" == *"--target $X --tool claude --with-meta"* ]] \
   && ok "an install into a package says that nothing is checked there, and names the top" \
   || bad "an install into a package of a monorepo does not say that its gates and its workflow never run"
 X="$WORK/no-git"; mkdir -p "$X"
@@ -1765,6 +1810,15 @@ printf '!changelog.d/\n!docs/DEBUGGING-KNOWLEDGE-BASE.d/\n!.claude/\n' >> "$X/.g
 ! grep -q "gitignore:" "$WORK/ignored2.log" && [ -z "$(git -C "$X" status --short --ignored | grep '^!!')" ] \
   && ok "and the exceptions the message asks for end it" \
   || bad "the exceptions the message asks for do not end it"
+# The layout of a team with two tools. git refuses to look behind the link, and
+# one refused path silenced the warning for all of them.
+X="$WORK/ignored-link"; fresh_repo "$X"; printf '*.d\n' > "$X/.gitignore"; mkdir -p "$X/.agents/skills" "$X/.claude"
+if ln -s ../.agents/skills "$X/.claude/skills" 2>/dev/null && [ -L "$X/.claude/skills" ]; then
+  "$BOOTSTRAP" --tool claude --alongside-existing --target "$X" </dev/null > "$WORK/ignored-link.log" 2>&1
+  grep -q "\.gitignore:1: '\*\.d' .*changelog\.d/" "$WORK/ignored-link.log" \
+    && ok "also where the skills lie behind a symbolic link" \
+    || bad "with .claude/skills a link, the files git ignores are not named"
+fi
 X="$WORK/ignored-control"; fresh_repo "$X"; printf 'node_modules/\ndist/\n*.log\n' > "$X/.gitignore"
 "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/ignored3.log" 2>&1
 ! grep -q "gitignore:" "$WORK/ignored3.log" && ok "control — a .gitignore that hides none of them is not mentioned" \
@@ -1795,6 +1849,16 @@ out="$( cd "$R2-clone" && make registry-drift registry-ids kb-shape graph-links 
 grep -q $'\r' "$R2-clone/notes.txt" \
   && ok "control — it is a CRLF checkout, and the project's own files are left to git's setting" \
   || bad "control: the clone has no CRLF file, so this measures nothing"
+cp "$R2-clone/docs/agent-templates/check-convention.sh.template" "$R2-clone/scripts/check-ours.sh"; chmod +x "$R2-clone/scripts/check-ours.sh"
+"$R2-clone/scripts/check-ours.sh" >/dev/null 2>&1; rc=$?
+[ "$rc" -ne 126 ] && [ "$rc" -ne 127 ] && [ "$(git -C "$R2-clone" check-attr eol -- .claude/hooks/session-start.sh | sed 's/.*: //')" = lf ] \
+  && ok "a check and a SessionStart hook made from the templates start there too" \
+  || bad "a check copied from its template in a CRLF checkout ends with exit status $rc"
+rm -rf "$R2-clone/scripts/check-ours.sh" "$R2-clone/.claude/skills/semver"
+"$BOOTSTRAP" --tool claude --target "$R2-clone" </dev/null > "$WORK/crlf-again.log" 2>&1
+grep -q $'\r' "$R2-clone/.starter-kit-version" && ! grep -q 'was installed for' "$WORK/crlf-again.log" \
+  && ok "and a second run there does not take the recorded tool for another one" \
+  || bad "a second run in a CRLF checkout: $(grep -m1 'was installed for' "$WORK/crlf-again.log" | tr -d '\r')"
 
 echo "=== a project with a lint job of its own ==="
 # GitHub knows a required check by its job's name alone. Two jobs of one name are
@@ -1811,6 +1875,21 @@ for jobs in "  lint:\n$body" "  test:\n$body\n  lint: # ours\n$body" "  style:\n
 done
 [ -z "$left" ] && ok "a job of the project that is also called lint is named, with what to do about it" \
   || bad "a second job called lint is not named:$left"
+# A lint.yml of the project's own stays. Then nothing runs the kit's gates in CI
+# until somebody has it do so, and the run said that the installed workflow does.
+X="$WORK/own-lint-yml"; fresh_repo "$X"; mkdir -p "$X/.github/workflows"
+printf 'name: lint\non: [pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm run lint\n' > "$X/.github/workflows/lint.yml"
+printf 'lint:\n\t@echo own linter\n' > "$X/Makefile"
+"$BOOTSTRAP" --tool agents --target "$X" </dev/null > "$WORK/own-lint-yml.log" 2>&1
+out="$(flat "$WORK/own-lint-yml.log")"
+[[ "$out" == *".github/workflows/lint.yml was already here"*"run 'make lint'"* ]] && [[ "$out" != *"the installed workflow runs"* ]] \
+  && ok "a lint.yml of the project's own: the run says that it has to run 'make lint'" \
+  || bad "a lint.yml of the project's own: nothing says that no CI runs the kit's gates"
+printf 'include registry.mk\nlint: registry-drift registry-ids kb-shape graph-links ci-lint-coverage\n' >> "$X/Makefile"
+out="$( cd "$X" && make ci-lint-coverage 2>&1 )"; rc=$?
+[ "$rc" -eq 0 ] && [[ "$out" == *"NOTE: "*"registry-drift"*"Have CI run 'make lint'"* ]] \
+  && ok "and after the printed lines the coverage gate says so as well" \
+  || bad "the coverage gate (exit $rc) says only: $(printf '%s\n' "$out" | grep -v '^make\|^\./' | head -2 | tr '\n' ' ')"
 left=""
 for jobs in "  style:\n$body" "  lint:\n    name: ESLint\n$body" "  lint:\n    strategy:\n      matrix:\n        node: [22, 24]\n$body" "  lint:\n    uses: ./.github/workflows/style.yml\n"; do
   [ -z "$(own_job "$jobs")" ] || left="$left [$jobs]"
@@ -1841,6 +1920,17 @@ mkdir -p "$X/.github/workflows"; cp "$KIT_DIR/ci/lint.yml.template" "$X/.github/
 out="$( cd "$X" && make ci-lint-coverage 2>&1 )"
 [[ "$out" == *"NOTE: .gitlab-ci.yml"* ]] && ok "with both files there, the gate's OK is followed by a note on the one it does not read" \
   || bad "with a workflow GitLab never runs the gate says only: $(printf '%s' "$out" | tail -1)"
+# GitHub may hold the code and another platform run the CI. The weekly workflows
+# are then the only ones: no CI to judge, and no reason to add lint.yml.
+X="$WORK/other-ci-weekly"; fresh_repo "$X"; mkdir -p "$X/.circleci"; : > "$X/.circleci/config.yml"
+"$BOOTSTRAP" --tool claude --with-coach-schedule --with-upgrade-notice --target "$X" </dev/null >/dev/null 2>&1
+out="$( cd "$X" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage 2>&1 )"; rc=$?
+[ "$rc" -eq 0 ] && [[ "$out" == *"NOTE: .circleci/config.yml"* ]] && [ -f "$X/.github/workflows/agent-feedback.yml" ] \
+  && ok "with the weekly workflows beside CircleCI the gates pass, and the coverage gate names the file it did not read" \
+  || bad "with the weekly workflows beside CircleCI the gates exit $rc: $(printf '%s\n' "$out" | grep -m1 -E '^(FAIL|OK: CI)')"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null >/dev/null 2>&1
+[ ! -e "$X/.github/workflows/lint.yml" ] && ok "and a later run does not take them for GitHub running the CI" \
+  || bad "a later run installs lint.yml, because the kit's own weekly workflows are there"
 left=""
 for ci in bitbucket-pipelines.yml azure-pipelines.yml Jenkinsfile .circleci/config.yml; do
   X="$WORK/ci-$(basename "$ci")"; fresh_repo "$X"; mkdir -p "$(dirname "$X/$ci")"; : > "$X/$ci"
@@ -1886,6 +1976,15 @@ for mf in makefile GNUmakefile; do
   [ "$rc" -eq 0 ] && [[ "$out" == *check-registry-drift.sh* ]] && [[ "$out" != *"SKIP: no Makefile"* ]] \
     && ok "$mf: and with those two lines 'make lint' runs them" || bad "$mf: the two lines do not chain the gates (exit $rc)"
 done
+
+# '%: ; @:' passes words on to a target. It answers for a target that is not
+# there, so the run left 'include registry.mk' out, and every gate did nothing.
+X="$WORK/mk-catch-all"; fresh_repo "$X"; printf 'lint:\n\t@echo ours\n%%:\n\t@:\n' > "$X/Makefile"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/mk-catch-all.log" 2>&1
+sed -n 's/^         \(include registry\.mk\|lint: .*\)$/\1/p' "$WORK/mk-catch-all.log" >> "$X/Makefile"
+[[ "$(make -C "$X" lint 2>&1)" == *check-registry-drift.sh* ]] \
+  && ok "a Makefile with a rule for every name: with the lines it prints 'make lint' runs the gates" \
+  || bad "a Makefile with a rule for every name: 'make lint' with the printed lines runs no gate"
 
 echo "=== the commands it prints can be pasted ==="
 SP="$WORK/Mein Kit"; mkdir -p "$SP"; cp -R "$KIT_DIR" "$SP/starter-kit"; X="$WORK/Mein Projekt"; fresh_repo "$X"

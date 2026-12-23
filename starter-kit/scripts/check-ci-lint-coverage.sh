@@ -100,11 +100,14 @@ prereqs="$(awk '{ while (sub(/\\$/, " ") && (getline more) > 0) $0 = $0 more; pr
 all_prereqs="$(make -f "$MAKEFILE" -pq : 2>/dev/null \
   | sed -n "/=/!s/^${TARGET}::* *//p" | tr ' ' '\n' | sed '/^$/d; /^|$/d' || true)"
 case "$prereqs" in *'$'*) prereqs="${all_prereqs:-$prereqs}" ;; esac
+# The first line as it is written. Up to 5.0.0 this gate took a variable and a
+# closing backslash on it for targets, and an allowlist entry was the way past.
+written="$(sed -n "s/^${TARGET}:[[:space:]]*//p" "$MAKEFILE" | head -1 | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
 listed() { # $1 = target; $2 = a list, one per line
   case $'\n'"$2"$'\n' in *$'\n'"$1"$'\n'*) return 0 ;; esac
   return 1
 }
-if [ -z "$prereqs" ]; then
+if [ -z "$prereqs" ] && { [ "$fail" -ne 0 ] || [ -z "$all_prereqs" ]; }; then
   [ "$fail" -eq 0 ] && echo "OK: '$TARGET' has no sub-targets to cover."
   exit "$fail"
 fi
@@ -387,6 +390,9 @@ for path in sorted(set(workflows) - set(reached)):
         notes.append("%s is a reusable workflow that no push, pull-request or merge-queue workflow calls — "
                      "its steps are not counted." % path)
 
+# A file that cannot be read may be one that a change starts.
+if any(os.path.normpath(p) not in workflows or triggers(workflows[os.path.normpath(p)]) & AUTOMATIC for p in files):
+    print("started\t")
 covered = set()
 for path in reached:
     workflow = workflows[path]
@@ -411,9 +417,21 @@ ci_report="$(list_ci_targets)"
 ci_targets="$(printf '%s\n' "$ci_report" | sed -n 's/^target[[:space:]]//p')"
 ci_notes="$(printf '%s\n' "$ci_report" | sed -n 's/^note[[:space:]]//p')"
 
+# GitHub may hold the code while another platform runs the CI. Its workflows are
+# then the ones no change starts, such as the kit's two weekly ones.
+unread="$(say_unread)"
+if [ -n "$unread" ] && [[ "$ci_report" != *started$'\t'* ]]; then
+  echo "SKIP: no push, pull request or merge queue starts a workflow in $WORKFLOW_DIR — nothing to cross-check."
+  echo "$unread"
+  exit "$fail"
+fi
+
 runs_target() { listed "$1" "$ci_targets"; } # $1 = make target name
-exempt=""
+exempt=""; hiding=""
 [ ! -f "$ALLOWLIST" ] || exempt="$(sed 's/#.*//; s/[[:space:]]*$//' "$ALLOWLIST")"
+while read -r entry; do
+  case "$entry" in *'$'*|\\) if listed "$entry" "$written"; then hiding="$hiding $entry"; fi ;; esac
+done <<< "$exempt"
 
 # The simple, total case: CI runs the aggregate, so nothing can fall out of it.
 # Coverage of lint by CI says nothing about coverage of the registry gates BY
@@ -427,7 +445,7 @@ if runs_target "$TARGET"; then
   exit "$fail"
 fi
 
-uncovered=()
+uncovered=(); hidden=""
 for target in $prereqs; do
   if runs_target "$target"; then
     continue
@@ -436,6 +454,7 @@ for target in $prereqs; do
     echo "note: '$target' is allowlisted as intentionally not run in CI."
     continue
   fi
+  if [ -n "$hiding" ] && ! listed "$target" "$written"; then hidden="$hidden $target"; continue; fi
   uncovered+=("$target")
   fail=1
 done
@@ -443,9 +462,16 @@ further=""
 for target in $all_prereqs; do
   listed "$target" "$prereqs" || runs_target "$target" || listed "$target" "$exempt" || further="$further $target"
 done
+if [ -n "$hidden" ]; then
+  echo "NOTE: $ALLOWLIST exempts$hiding, and no workflow runs what stands behind it:$hidden"
+fi
 if [ -n "$further" ]; then
-  echo "NOTE: '$TARGET' is written on more than one line, and this gate judges the first. No workflow runs:$further"
-  echo "      Have CI run 'make $TARGET', or put all of them on one line."
+  echo "NOTE: no workflow runs these targets of a further '$TARGET:' line:$further"
+  echo "      Have CI run 'make $TARGET'. This gate fails only for the targets of the first line."
+fi
+if [ -z "$prereqs" ]; then
+  echo "OK: the first '$TARGET:' line has no sub-targets to cover."
+  exit 0
 fi
 
 # Stale allowlist entries are drift in their own right: they claim an exemption
@@ -454,7 +480,7 @@ fi
 if [ -f "$ALLOWLIST" ]; then
   while read -r entry; do
     [ -z "$entry" ] && continue
-    if ! listed "$entry" "$prereqs" && ! listed "$entry" "$all_prereqs"; then
+    if ! listed "$entry" "$prereqs" && ! listed "$entry" "$all_prereqs" && [[ "$hiding " != *" $entry "* ]]; then
       echo "FAIL: $ALLOWLIST names '$entry', which is not a sub-target of '$TARGET' — remove the stale line."
       fail=1
     fi

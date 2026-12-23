@@ -325,6 +325,22 @@ contract_shape_gate_reads_entries() {
     || { bad "an empty Related line failed the shape gate"; show "$out"; }
 
   write_entry "$repo" flaky-fixture "RULE:testing"
+  # Two shapes that open no block, or close one, in another way: three backticks
+  # around words in one line, and a block that opens on a list item's own line.
+  # shellcheck disable=SC2016
+  sed 's/^\*\*Symptom:\*\*.*/**Symptom:** the log says\
+```npm ERR! code ELIFECYCLE```\
+\
+1. ```bash\
+   npm test\
+   ```\
+/' "$entry" > "$repo/entry.new" && mv "$repo/entry.new" "$entry"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  grep -q 'ELIFECYCLE' "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md" || bad "control: the sample did not reach the knowledge base"
+  out="$(shape_gate "$repo")" && ok "backticks around words in one line, and a block that opens in a list, hide no field" \
+    || { bad "a code sample in the Symptom hides the fields below it"; show "$out"; }
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
   # A '## ' line in a sample, a longer fence around a shorter one, tildes.
   # shellcheck disable=SC2016
   printf '\n```markdown\n## Heading in the sample\n```\n\n````text\n```\n## Another\n````\n\n~~~\n## Third\n~~~\n' >> "$entry"
@@ -350,6 +366,10 @@ contract_shape_gate_reads_entries() {
     *) bad "an entry written by hand at the end of the file goes unnoticed"; show "$out" ;;
   esac
 
+  # shellcheck disable=SC2016
+  { printf '# Debugging Knowledge Base\n\nSearch it with ```grep -rn```, like this:\n\n```grep -rn ELIFECYCLE docs/```\n'
+    sed 1d "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
   printf '\n## Not an entry\n' >> "$entry"
   ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
   out="$(shape_gate "$repo")" && { bad "a malformed heading among the entries passed"; show "$out"; } \
