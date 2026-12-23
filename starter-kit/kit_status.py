@@ -312,7 +312,11 @@ def same(target, reference, rel, tool):
         return False
     rule = is_rule(rel, tool)
     theirs = content(os.path.join(target, rel), rule)
-    return theirs is not None and theirs == content(os.path.join(reference, rel), rule)
+    kits = content(os.path.join(reference, rel), rule)
+    if theirs and kits and rel.startswith("docs/agent-templates/"):
+        # Written once, with the rules directory of the tool that was installed first.
+        theirs, kits = (text.replace(b"docs/agent-rules/", b".claude/rules/") for text in (theirs, kits))
+    return theirs is not None and theirs == kits
 
 
 def owned_files(reference, tool):
@@ -444,6 +448,19 @@ def print_changes(text, after, upto, unreleased):
                 for bullet in rest:
                     wrap("- ", bullet)
     return shown
+
+
+def say_other_layout(target, tool, reference):
+    """The report and the record are about one tool's files. A second copy of
+    the kit's rules, installed for another tool, is named and not compared."""
+    other, flag = ("docs/agent-rules", "agents") if tool == "claude" else (".claude/rules", "claude")
+    for rel in owned_files(reference, tool):
+        second = os.path.join(target, other, os.path.basename(rel))
+        if is_rule(rel, tool) and os.path.isfile(second) \
+                and os.path.realpath(second) != os.path.realpath(os.path.join(target, rel)):
+            print("Not compared: %s/ holds rules of the kit too, for another tool. For those files, run" % other)
+            print("this again with --tool %s." % flag)
+            return
 
 
 def list_class(title, note, paths):
@@ -608,6 +625,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
             print("Verdict: a newer kit is available — changes made after release %s, not in a release yet." % base_version)
         else:
             print("Verdict: a newer kit is available — %s → %s." % (base_version or "?", available_version or "?"))
+    say_other_layout(target, tool, available)
 
     if not same_kit and not older_kit and base_version:
         code, tagged = git("describe", "--tags", "--exact-match", "--match", "v[0-9]*", base_commit) if base_commit else (1, "")
@@ -676,6 +694,7 @@ def record_it(args, target, tool, record, bench, available, available_version, h
         return 1
     write_record(target, version, commit, tool)
     print("Recorded in %s: kit %s, tool %s." % (RECORD, label, tool))
+    say_other_layout(target, tool, new)
     if dirty and not args.ref:
         print("Note: this kit checkout has uncommitted changes under starter-kit/; the record names the commit.")
     if classes["changed"]:

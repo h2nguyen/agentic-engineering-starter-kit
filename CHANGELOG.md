@@ -110,6 +110,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The installer names installed files that the project's `.gitignore` hides, with the line that hides them. `*.d`, a usual line in C and C++ projects, hid `changelog.d/` and the knowledge base's fragments: entries stayed on one machine, and a fresh clone failed the drift gate.
 - A changelog, knowledge base or decision record that is not UTF-8 no longer ends the installer with a traceback and most of the kit installed. The gates and `adopt` name the file and the line, and how to convert it.
 - A decision record that opens with a byte-order mark is read. It failed with "fragment has no title".
+- Where the kit is installed for two tools, `kit-status.sh` says which copy of the rules it did not compare, and with which `--tool` you compare it. Before, the second copy could stay at an older release under the verdict "up to date".
 - A project that keeps its decisions the MADR way passes the kit's gates as it
   is. Its records open with YAML front matter, and its template and an index
   lie beside them; the installer declared the kit's default name for the whole

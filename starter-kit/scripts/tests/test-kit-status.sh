@@ -278,6 +278,34 @@ mkdir -p "$R7/.claude/rules"; printf '# Documentation, our way\n' > "$R7/.claude
   && ok "the record is written, and the run names the kit file it kept as yours and that kit-status lists it" \
   || bad "a first install beside the project's own rule does not say what the record covers"
 
+echo "=== the kit installed for two tools ==="
+# The record names one tool, and the report compares that tool's files. The
+# second copy of the rules stayed at the old release, and the verdict beside
+# it was "up to date".
+R8="$WORK/two-layouts"; fresh_repo "$R8"
+"$K/starter-kit/bootstrap.sh" --tool claude --target "$R8" >/dev/null 2>&1 < /dev/null
+out="$("$STATUS" --target "$R8" 2>&1)"
+! printf '%s\n' "$out" | q 'Not compared' \
+  && ok "control — installed for one tool, the report names nothing it did not compare" \
+  || bad "control: a single install is told about a second copy of the rules"
+"$K/starter-kit/bootstrap.sh" --tool agents --target "$R8" >/dev/null 2>&1 < /dev/null
+cp "$K0/starter-kit/rules/working-principles.md" "$R8/docs/agent-rules/working-principles.md"
+out="$("$STATUS" --target "$R8" 2>&1)"
+printf '%s\n' "$out" | q '^Not compared: docs/agent-rules/' && printf '%s\n' "$out" | q -- '--tool agents' \
+  && ok "with a second copy of the rules for another tool, the report names it and the command that compares it" \
+  || bad "a second, older copy of the rules goes unsaid: $(printf '%s\n' "$out" | grep '^Verdict')"
+"$STATUS" --target "$R8" --record 2>&1 | q '^Not compared: docs/agent-rules/' \
+  && ok "and so does --record" || bad "--record says nothing of the second copy"
+out="$("$STATUS" --target "$R8" --tool agents 2>&1)"
+[ "$(class "$out" "changed here")" = "    docs/agent-rules/working-principles.md" ] && printf '%s\n' "$out" | q '^Not compared: .claude/rules/' \
+  && ok "that command lists the older rule and nothing else, and names the first copy" \
+  || bad "--tool agents lists: $(class "$out" "changed here" | tr '\n' ' ')"
+rm -rf "$R8/docs/agent-rules"; ln -s ../.claude/rules "$R8/docs/agent-rules"
+out="$("$STATUS" --target "$R8" 2>&1)"
+! printf '%s\n' "$out" | q 'Not compared' \
+  && ok "control — a docs/agent-rules/ that is a link to the same files is not a second copy" \
+  || bad "control: a linked rules directory is called a second copy"
+
 echo "=== every file the installer ships is classified ==="
 for tool in claude agents; do
   R4="$WORK/all-$tool"; fresh_repo "$R4"
