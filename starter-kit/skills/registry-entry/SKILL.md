@@ -4,10 +4,11 @@ description: >
   Write an entry into a shared append-only registry — a changelog bullet, a
   debugging knowledge-base entry, a decision record — as a fragment file rather
   than as an appended line. Use whenever a change needs a changelog bullet, a
-  bug took more than about thirty minutes to diagnose, or a cross-file design
-  decision needs recording; also when asked to "add a changelog entry", "write
-  it up in the KB", "log this bug", or "write an ADR". Not for resolving merge
-  conflicts in those files — that is registry-conflict-triage.
+  bug misled its first diagnosis (the first explanation was wrong, the cause was
+  not where the symptom was, or the first fix did not hold), or a cross-file
+  design decision needs recording; also when asked to "add a changelog entry",
+  "write it up in the KB", "log this bug", or "write an ADR". Not for resolving
+  merge conflicts in those files — that is registry-conflict-triage.
 ---
 
 # Registry Entry
@@ -18,7 +19,7 @@ the file. It never resolves a merge and never renames an identifier.
 ## Phase 1 — Identify the registry
 
 Read `registries.json` at the repository root. It declares every registry, its
-fragment directory, and the identifier scheme in use. `registry_tool.py list`
+fragment directory, and the identifier scheme in use. `make registry-list`
 prints the same thing in readable form.
 
 If the change belongs to a registry that is not declared there, stop and say
@@ -29,8 +30,8 @@ Which registry, by what happened:
 
 | What happened | Registry | Category |
 |---|---|---|
-| A user- or operator-observable change | `changelog` | exactly one of Added / Changed / Deprecated / Removed / Fixed / Security |
-| A bug that took >30 min to diagnose | the debugging knowledge base | — |
+| A user- or operator-observable change | `changelog` | Added, Changed, Deprecated, Removed, Fixed or Security — one heading for each the change touches, each bullet under exactly one |
+| A bug whose first explanation was wrong, whose cause was not where the symptom was, or whose first fix did not hold | the debugging knowledge base | — |
 | A decision affecting multiple files or future choices | the decision records | — |
 
 Internal refactors, test-only changes and formatting sweeps need no changelog

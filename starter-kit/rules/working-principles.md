@@ -81,9 +81,9 @@ bigger.
   the user can answer (stop and ask — batch them, don't trickle) vs. parked questions
   you can resolve yourself during research. Only blockers pause the work.
 - **Research with evidence.** Resolve parked questions before designing: read the full
-  ticket INCLUDING its comment thread (descriptions go stale — the most recent
-  authoritative comment wins), follow linked tickets/PRs one hop deep, and search the
-  codebase for prior art before inventing anything new.
+  ticket INCLUDING its comment thread (descriptions go stale — the newest comment by
+  the reporter or a maintainer wins; say so when it does), follow linked tickets/PRs one
+  hop deep, and search the codebase for prior art before inventing anything new.
 - **Design with alternatives.** Propose your design plus at least one alternative with
   a one-line trade-off, and let the user redirect. Record significant decisions in a
   durable home (e.g. an ADR), not only in chat.
@@ -92,6 +92,7 @@ bigger.
   of it is real.
 - **Publish the plan where the work is tracked.** Put the checkpointed task list on the
   ticket/PR — not only in chat — so progress is observable and survives the session.
+  With no tracker, or nobody's leave to write to it, chat is the place.
 - **Then implement** under the normal quality gates: principles 1–4 apply unchanged,
   including TDD from principle 4.
 
@@ -99,7 +100,7 @@ bigger.
 
 - [ ] Did I state my assumptions in chat before coding the ambiguous parts?
 - [ ] Does every changed line trace directly to the user's request?
-- [ ] Would a senior engineer call any part of this overcomplicated?
+- [ ] Is nothing left that a senior engineer would call overcomplicated?
 - [ ] Did I avoid refactoring code that wasn't part of the task?
 - [ ] Did I write the test before the implementation (or the regression test before
       the bug fix)?

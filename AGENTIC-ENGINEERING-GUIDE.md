@@ -97,7 +97,7 @@ The setup's long-term value comes from a conversion discipline — every recurri
 
 | Signal | Convert into |
 |---|---|
-| Bug that took >30 min to diagnose | Debugging-KB entry (symptom → root cause → fix → prevention → shortcut) |
+| Bug that misled its first diagnosis: the first explanation was wrong, the cause was not where the symptom was, or the first fix did not hold | Debugging-KB entry (symptom → root cause → fix → prevention → shortcut) |
 | Instruction you've typed twice in chat | A line in the constitution or a rule file |
 | Workflow you've walked an agent through twice | A skill |
 | Review comment made on two different PRs | A rule + a subagent check |
@@ -238,7 +238,7 @@ your-repo/
 │   └── <date>-<slug>.md             #   categories are `## ` headings inside
 ├── docs/
 │   ├── agent-templates/             # rule, check-script, skill and reviewer templates — copied, never loaded
-│   ├── rule-reference/              # worked examples and gotchas the long rules point at — read on demand
+│   ├── rule-reference/              # the rules at length, worked examples, gotchas — read on demand
 │   ├── DEBUGGING-KNOWLEDGE-BASE.md  # generated from the fragment directory
 │   └── DEBUGGING-KNOWLEDGE-BASE.d/  # one file per entry — the authored source
 └── scripts/
@@ -355,14 +355,16 @@ Shortcut, and a `Related:` line naming the rule or check that now prevents it
 5. Cross-reference sibling rule files rather than duplicating (duplicated rules drift).
 6. Document reality, not aspiration. A rule the codebase itself violates everywhere trains agents to ignore rules; either fix the code or scope the rule ("new code follows X; migrate legacy files only when touched").
 7. **Cross-cutting concerns earn a rule file early.** Security (AuthN/AuthZ defaults, secret handling, data classification), infrastructure & deployment, and messaging/integration contracts span modules — no single file teaches them by example, which is exactly where agents most need written rules. Testing and per-language conventions are the other early candidates.
-8. **Keep what is always loaded lean.** A rule file is paid for in every session. Once one passes ~200 lines, keep the imperative, the litmus tests and the tables a reader fills in, and *move* the worked examples, anti-pattern galleries and gotcha write-ups to an on-demand reference, leaving a pointer — move, never summarise, so nothing is lost. The starter kit's two longest rules ship this way (`rules/reference/`, installed to `docs/rule-reference/`), and a gate holds every shipped rule under a ceiling.
+8. **Keep what is always loaded lean.** A rule file is paid for in every session. Once one passes ~200 lines, keep the imperative, the litmus tests and the tables a reader fills in, and *move* the worked examples, anti-pattern galleries and gotcha write-ups to an on-demand reference, leaving a pointer — move, never summarise, so nothing is lost. Four of the starter kit's rules ship this way: the rule is the short form, and its reference (`rules/reference/`, installed to `docs/rule-reference/`) says the same at length, with the examples. A gate holds each shipped rule under a ceiling, and all of them together under another.
 
 **Template** (starter kit: `rules/_rule-template.md`)
 
 ````markdown
 # <Domain> Rules
 
-<One or two sentences: what this file governs and when an agent should load it.>
+<One or two sentences: what this file governs and when an agent should load it. On
+Claude Code, a rule about particular files opens with a `paths:` header that binds
+it to them, as `shared-registries.md` does; without one every session pays for it.>
 
 **Related:** <ISSUE-… or ADR-… this rule came from — delete the line if there is none>
 
@@ -873,7 +875,7 @@ Use this to locate yourself and pick the next step. Don't skip levels — each o
 
 5. Each time you correct the agent twice about the same thing → add the rule (constitution table row if short; new rule file if it needs examples).
 6. Wire an umbrella `make lint` target into CI — the kit installs one, already chained to the knowledge-base shape check, the registry drift and identifier gates, the typed-link gate, and the coverage check that proves all of them actually run in CI. Add your first mined `check-*.sh` when a documented rule gets violated anyway — its header names the rule (`# Enforces: RULE:<name>`), so the rule and its script can find each other.
-7. First >30-min bug → the first knowledge-base entry (`registry_tool.py new --registry debugging-kb`). Enforce the discipline from the start; the KB's value is compounding.
+7. First bug that misled its first diagnosis → the first knowledge-base entry (`./scripts/python.sh scripts/registry_tool.py new --registry debugging-kb --title "<symptom>"`). Enforce the discipline from the start; the KB's value is compounding.
 
 **Month 1 — Level 3:**
 
@@ -926,7 +928,7 @@ The single habit that separates a living setup from a decorative one — run the
 
 | When this happens | Do this, in the same PR / same day |
 |---|---|
-| Bug took >30 min | KB entry (next ISSUE-NNN) |
+| A bug misled its first diagnosis | KB entry (its name comes from the tool) |
 | You typed the same instruction a second time | Constitution row or rule-file section |
 | You walked the agent through the same workflow a second time | Skill |
 | Same review comment on a second PR | Rule + agent violations-list entry |

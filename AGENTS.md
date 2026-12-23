@@ -53,7 +53,7 @@ scripts/eval-run.sh --cwd /abs/dir --log /abs/log -- <command>   # run one comma
 | **Links** | `Related:`, `Enforces:` and `Hands off to:` lines name artifacts that exist. Run `make graph-impact` before a rename |
 | **Changelog** | A fragment per change via `registry_tool.py new --registry changelog`; never edit `CHANGELOG.md` by hand |
 | **Decisions** | A decision record via `registry_tool.py new --registry adr`. An accepted record's decision is not edited; a new record supersedes it |
-| **Rule files** | 250 lines at most; worked examples go to `starter-kit/rules/reference/` |
+| **Rule files** | 250 lines at most, and 700 for all of them with the constitution; reasoning at length and worked examples go to `starter-kit/rules/reference/` |
 | **Nothing speculative** | An artifact ships on day 1 only when waiting for a signal means waiting for one that never comes, and a decision record says so |
 
 ### The kit's rules apply here

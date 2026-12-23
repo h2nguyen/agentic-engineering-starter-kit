@@ -106,7 +106,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `rules/documentation.md` | `.claude/rules/documentation.md` | Use as-is (docs-with-the-change, ADR format (Michael Nygard), where rationale lives) |
 | `rules/comments-and-annotations.md` | `.claude/rules/comments-and-annotations.md` | Use as-is. Its pointers and your project's own marker shapes are resolved in the next file |
 | `rules/project-annotations.md.template` | `.claude/rules/project-annotations.md` | Yours: fill in every `<fill in: …>` — see [Adopting the comments-and-annotations rule](#adopting-the-comments-and-annotations-rule). First installs only; an upgrade creates it in step 3 |
-| `rules/reference/` | `docs/rule-reference/` | The worked examples of the comments rule and the gotchas of the registries rule — read on demand, never loaded. Same location for every tool |
+| `rules/reference/` | `docs/rule-reference/` | The long form of four rules: the reasoning, the worked examples, the tables, the gotchas in full — read on demand, never loaded. Same location for every tool |
 | `rules/versioning-and-changelog.md` | `.claude/rules/versioning-and-changelog.md` | Use as-is (SemVer + Keep-a-Changelog discipline) |
 | `rules/shared-registries.md` | `.claude/rules/shared-registries.md` | Use as-is (fragment layout, identifier schemes, merge behaviour). On Claude Code the installer binds it to the registry paths — [Load classes](#load-classes-of-the-rules-claude-code) |
 | `registries.json.template` | `registries.json` | Reference only — bootstrap runs `registry_tool.py init`, which writes the file from the conventions your repo already has |
@@ -152,7 +152,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `hooks/session-start.sh.template` | `docs/agent-templates/session-start.sh.template` | Template (Claude Code) — nothing runs it. Copy it to `.claude/hooks/session-start.sh` when sessions need environment setup; its header has the steps and the `settings.json` entry |
 | `scripts/check-kb-shape.sh` | `scripts/check-kb-shape.sh` | Ready to run; already chained into the installed `make lint` (guards the KB's graph-ready shape) |
 | `scripts/check-convention.sh.template` | `docs/agent-templates/check-convention.sh.template` | Template — copy to `scripts/check-<convention>.sh`, `chmod +x`, wire into your lint target |
-| `docs/DEBUGGING-KNOWLEDGE-BASE.md` | `docs/DEBUGGING-KNOWLEDGE-BASE.md` | Generated — start empty; add the first entry at the first >30-min bug |
+| `docs/DEBUGGING-KNOWLEDGE-BASE.md` | `docs/DEBUGGING-KNOWLEDGE-BASE.md` | Generated — start empty; add the first entry at the first bug that misled its first diagnosis |
 
 ## Bootstrap order (Level 1 — guide § 4.2)
 
@@ -643,9 +643,9 @@ right after bootstrap; `make constitution` names the ones still open.
    Write a shape exactly as `make registry-list` prints it, in backticks. The
    date-slug form ends in `<slug>`, and that angle-bracket token is part of
    the shape, not something left to fill.
-2. **The protected shapes of your project.** The rule's first table holds the
-   markers the kit's own tooling parses, its second the kinds a project adds.
-   Which of those your project has goes into the second table of
+2. **The protected shapes of your project.** The rule names the markers the
+   kit's own tooling parses and the kinds a project adds; its reference has
+   both as tables. Which of those your project has goes into the second table of
    `project-annotations.md`. Grep your own tooling once for the tokens it
    reads out of comments and list each one — a marker is anything a linter, a
    build step, a test runner, a template engine or a CI script matches on:

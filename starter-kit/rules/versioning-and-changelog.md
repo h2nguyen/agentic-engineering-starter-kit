@@ -1,7 +1,9 @@
 # Versioning & Changelog Rules
 
 Semantic Versioning 2.0.0 + Keep a Changelog. Project-agnostic defaults; adapt
-component names and file locations to the project.
+component names and file locations to the project. A sample fragment, how to cut
+a release and the release checklist are in
+`docs/rule-reference/versioning-and-changelog.md`, read on demand.
 
 **Related:** RULE:shared-registries
 
@@ -19,9 +21,9 @@ component names and file locations to the project.
 - **0.y.z carve-out:** while the major version is 0, breaking changes are
   permitted in MINOR; PATCH must still stay bug-fix-only. From 1.0.0 on,
   breaking changes require MAJOR.
-- **Releases are immutable.** Never re-tag or edit a released version. A
-  misversioned release is recovered by shipping the *next* version at the
-  correct level and noting the misclassification in the changelog.
+- **Releases are immutable.** Never re-tag or edit a released version, its section
+  in the changelog included. A misversioned release is recovered by shipping the
+  *next* version at the correct level and noting the misclassification there.
 - **Declare intent, don't infer it.** Use Conventional Commits in commit
   subjects / PR titles (`fix:` → PATCH, `feat:` → MINOR, `feat!:` or a
   `BREAKING CHANGE:` footer → MAJOR) so tooling can verify the announced bump
@@ -44,52 +46,22 @@ feat: add /api/export endpoint        → v1.5.0
 - **One fragment file per change, in `changelog.d/`.** A PR adds a single file
   describing everything it changed, then runs `make registry-generate`; the
   `[Unreleased]` section is assembled from those files and must not be
-  hand-edited. A conventional changelog re-emits all six category headings on
-  every release, so two PRs adding an `### Added` bullet insert at the same
-  line and always conflict — see the shared-registries rule for why this is a
-  file-shape problem rather than a git-skill problem.
+  hand-edited.
 
   ```bash
   ./scripts/python.sh scripts/registry_tool.py new --registry changelog \
     --title "Ledger export"
   ```
-
-  ```markdown
-  # Ledger export
-
-  ## Added
-
-  - `/api/export` endpoint for CSV extraction of the account ledger (#1234).
-
-  ## Fixed
-
-  - Retry loop no longer swallows the timeout error (#1235).
-  ```
 - Each bullet sits under exactly one of the six categories: **Added / Changed /
   Deprecated / Removed / Fixed / Security** — a `## ` heading inside the
   fragment. One change may touch several; that is one file, not several.
+- A bullet that breaks something for its reader opens with `**Breaking:**`, under
+  the category it belongs to. Whoever cuts the release picks its level from these.
 - One bullet per logical change (not per commit), ticket linked, written for
   the operator who reads it after a deploy — never pasted commit messages.
-- Releasing = `registry_tool.py release --registry changelog --version X.Y.Z`,
-  which renders the current fragments as a dated section and deletes the ones
-  it consumed. Released sections are immutable; errata go under a new
-  `[Unreleased]` `Fixed` bullet. Consuming the *files* is what makes a release
-  safe to run while other branches are open: a branch that added a bullet in
-  parallel still holds its own file, so its bullet reappears under
-  `[Unreleased]`; a copy a union merge leaves in the released section fails
-  the drift check, which names the line to delete. `release` refuses to run
-  on a changelog with such damage.
 - Internal refactors, test-only changes, and formatting sweeps need no bullet —
   when in doubt, add one anyway; an extra `Changed` line is cheaper than an
   unrecorded behaviour shift.
-
-## Release checklist (generic shape — adapt to your pipeline)
-
-1. Decide the bump level from the `[Unreleased]` content + declared commit intents.
-2. Promote: `registry_tool.py release --registry changelog --version X.Y.Z`.
-3. Bump the version literal(s) in one commit; tag on merge.
-4. Build/publish from the tag.
-5. Verify the deployed version reports the new number.
 
 ## Litmus tests
 

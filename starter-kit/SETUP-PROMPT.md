@@ -322,7 +322,7 @@ Appendix A.7 — the sequence:
   and zero duplicate identifiers. This is the acceptance test for the registry
   layer; run it rather than assuming it.
 - The knowledge-base protocol (search before debugging, write after any
-  >30-minute bug) is documented in the constitution, and KB entries are
+  non-obvious bug) is documented in the constitution, and KB entries are
   machine-parseable as graph nodes (stable IDs + typed `Related:` links), and
   every typed link in the workspace names an artifact that exists.
 - The documentation, comments-and-annotations and versioning/changelog defaults
@@ -360,7 +360,7 @@ table, the documentation wins.
 4. Commands — dev, test, lint (each verified to run)
 5. Non-Negotiable Rules table — one row per rule: imperative + link (git discipline, TDD stance, security defaults, docs-with-the-change, comments and annotations, versioning discipline first)
 6. Detailed Rules index — one line per rule file
-7. Debugging protocol — search the KB before investigating; write ISSUE-NNN after any >30-minute bug
+7. Debugging protocol — search the KB before investigating; write an entry after any non-obvious bug (A.4)
 ```
 
 ### A.3 The five working principles
@@ -383,7 +383,9 @@ table, the documentation wins.
 Append-only registry, authored one file per entry (A.9); fixed fields:
 **Symptom → Investigation Trail → Root Cause → Fix → Prevention → Debug
 Shortcut.** Protocol: search before investigating any bug; add an entry after
-resolving any bug that took over 30 minutes to diagnose.
+resolving any non-obvious one: the first explanation was wrong, the cause was
+not where the symptom was, or the first fix did not hold. An agent can observe
+that; it cannot observe how long a diagnosis took.
 
 Graph conventions (A.10): entry IDs are stable and never reused; an optional
 `Related:` line carries typed links — `ISSUE-NNN`, `ADR-NNN`, or
@@ -404,7 +406,7 @@ silent. Non-trivial scripts get their own tests.
 
 | When this happens | Create |
 |---|---|
-| Bug took >30 min to diagnose | Knowledge-base entry |
+| A bug misled its first diagnosis (A.4) | Knowledge-base entry |
 | Same instruction typed twice in chat | Constitution row or rule-file section |
 | Same workflow walked through twice | Skill / playbook |
 | Same review comment on a second PR | Rule + reviewer-agent check |
@@ -448,7 +450,7 @@ the check is not deferred.
 ### A.8 Default rule files (ship with the kit; synthesize when kit-less)
 
 - **working-principles** — the five directives in A.3.
-- **documentation** — docs are part of the change (same-PR updates); >30-minute
+- **documentation** — docs are part of the change (same-PR updates); non-obvious
   bugs become KB entries; cross-file design decisions become decision records
   — in the register the project already keeps, where it has one, else as ADRs
   (Michael Nygard format: Status → Context → Decision → Consequences, with

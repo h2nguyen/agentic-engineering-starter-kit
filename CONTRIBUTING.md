@@ -79,7 +79,7 @@ cause; none of these has a quiet override.
 |---|---|
 | `guide-templates` | Every template the guide embeds is byte-identical to its kit file. Change the kit file, then paste it into the guide |
 | `graph-links` | Every `Related:`, `Enforces:` and `Hands off to:` line names an artifact that exists |
-| `rule-budget` | Every rule file the kit ships stays under 250 lines; worked examples go to `starter-kit/rules/reference/` |
+| `rule-budget` | Every rule file the kit ships stays under 250 lines, and all of them with the constitution under 700; reasoning at length and worked examples go to `starter-kit/rules/reference/` |
 | `documented-commands` | No command the kit or this repository writes down for someone to type starts Python as `python3 …`; each goes through `scripts/python.sh` or a make target (ADR-0013) |
 | `registry-drift`, `registry-ids` | `CHANGELOG.md` matches its fragments; identifiers are well-shaped and unique |
 | `ci-lint-coverage` | Every check in `make lint` is invoked by a CI workflow step. It reads the workflow files; that a run completed is seen on the pull request, not here (ADR-0019) |
