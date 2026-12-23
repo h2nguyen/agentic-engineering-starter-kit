@@ -35,4 +35,4 @@ The default stays as it was. The reference of the shared-registries rule and the
 
 **Not covered.** The knowledge base has no release that would assemble it. Two open pull requests with an entry there still need the merge.
 
-**Open.** Whether new installs should start with the setting. That changes what ADR-0002 decided for everybody, so it is a decision of its own.
+**A decision of its own.** Whether new installs should start with the setting: ADR-0041.

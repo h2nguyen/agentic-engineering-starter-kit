@@ -15,7 +15,7 @@ are in `docs/rule-reference/documentation.md`, read on demand.
 
 | Change | Update, in the same PR |
 |---|---|
-| New feature | Feature doc (or README section) + CHANGELOG `[Unreleased]` bullet |
+| New feature | Feature doc (or README section) + CHANGELOG bullet, as a fragment file |
 | Behaviour or API change | The affected doc + CHANGELOG bullet |
 | Bug whose first explanation was wrong, whose cause was not where the symptom was, or whose first fix did not hold | Debugging-KB entry + CHANGELOG `Fixed` bullet — both as fragment files |
 | Architectural decision (affects multiple files or future choices) | New decision record — an ADR, or what this project keeps in its place (see below) |

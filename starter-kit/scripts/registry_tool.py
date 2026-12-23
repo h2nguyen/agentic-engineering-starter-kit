@@ -1541,23 +1541,34 @@ def cmd_init(args) -> int:
     registries.append(kb)
 
     # --- changelog ---------------------------------------------------------
-    registries.append({
+    changelog: dict = {
         "name": "changelog", "kind": "changelog", "fragments": "changelog.d",
         "output": "CHANGELOG.md",
+        # A pull request then leaves the file alone, and no two of them conflict in it.
+        "assemble": "at-release",
         "categories": ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"],
-    })
+    }
+    registries.append(changelog)
     changelog_path = os.path.join(root, "CHANGELOG.md")
     if os.path.isfile(changelog_path):
-        generated = "BEGIN GENERATED: changelog" in _look_at(changelog_path)
-        if generated:
+        text = _look_at(changelog_path)
+        if "BEGIN GENERATED: changelog" in text:
             # bootstrap installs the template changelog before it runs init,
             # so "exists" alone used to tell a brand-new repository to adopt
             # the empty file it had just been given.
             notes.append("changelog: CHANGELOG.md is in the fragment layout -> nothing to adopt")
+            if waiting_line(Registry(changelog, {}, root)) not in text:
+                del changelog["assemble"]
         else:
             notes.append("changelog: CHANGELOG.md exists -> run `adopt --registry changelog` to move its [Unreleased] bullets into a fragment")
     else:
         notes.append("changelog: none found -> install CHANGELOG.md.template, or let bootstrap do it")
+    if "assemble" in changelog:
+        notes.append(
+            "changelog: entries wait in changelog.d/ until the release writes them into CHANGELOG.md, so no two "
+            "pull requests change that file. No releases here? Name them by date, or delete \"assemble\" from "
+            "the registry and run `make registry-generate`: the file then holds the entries at any time"
+        )
 
     # A disk that ignores case has Changelog.md and CHANGELOG.md in one file.
     others = sorted(n for n in os.listdir(root) if os.path.isfile(os.path.join(root, n))

@@ -87,6 +87,10 @@ Commit the fragment **and** the regenerated artifact together. A fragment
 without its regenerated artifact fails the drift check; an artifact edited
 without its fragment fails it the other way.
 
+`CHANGELOG.md` does not change where `registries.json` says
+`"assemble": "at-release"`: the entry waits in `changelog.d/` until a release
+writes it there. Commit the fragment alone, and leave the file as it is.
+
 ## Failure modes
 
 - **Editing the generated artifact directly.** The next generation overwrites

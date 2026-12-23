@@ -93,14 +93,14 @@ have landed and both are cited, record the pair, with the reason, in
   drift check is what makes it safe, and the two ship or go together.
 - **A hosting platform may merge without `merge=union`; GitHub does.** The second of two
   open pull requests with an entry then conflicts in the assembled file. Merge the
-  default branch into it, run `make registry-generate`, push. The reference has the
-  setting that ends this for a changelog.
+  default branch into it, run `make registry-generate`, push. A changelog declared with
+  `"assemble": "at-release"` is spared: only a release writes into it.
 - **Where union merge stops being safe.** Two concurrent entries sharing two or more
   consecutive identical lines are interleaved; the drift check says so and one
   `make registry-generate` restores them.
 - **A release moves the anchor other branches are appending to.** A parallel bullet
-  reappears under `[Unreleased]`. A merge can leave a copy in the released section:
-  do what the drift check says about that line, and edit nothing else there.
+  keeps its file and belongs to the next one. A merge can leave a copy in the released
+  section: do what the drift check says about that line, and edit nothing else there.
 - **Assert the shape before asserting uniqueness.** `ISSUE-7` and `ISSUE-007` are one
   identifier to a reader and two to a number comparison.
 - **Key the duplicate allowlist on the filename pair, not the identifier.**

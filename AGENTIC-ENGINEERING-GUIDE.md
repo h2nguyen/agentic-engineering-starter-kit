@@ -232,7 +232,7 @@ your-repo/
 ├── .ci-lint-coverage-allowlist      # exceptions to two gates, each with its reason
 ├── .registry-id-duplicate-allowlist
 ├── .starter-kit-version             # which kit this is, for the next upgrade
-├── CHANGELOG.md                     # generated from changelog.d/
+├── CHANGELOG.md                     # a release writes it from changelog.d/
 ├── changelog.d/                     # one file per change
 │   └── <date>-<slug>.md             #   categories are `## ` headings inside
 ├── docs/
@@ -789,7 +789,7 @@ The third tier deserves its demotion for a specific reason. An agent resolving t
 | Component | What it does |
 |---|---|
 | `.gitattributes` | `merge=union` on the generated artifacts, with both hazards documented inline. It works where git merges on a machine; GitHub decides without it whether a pull request can be merged |
-| `"assemble": "at-release"` | a setting for the changelog, for a project on GitHub that cuts releases: the release assembles it, and no two pull requests change it |
+| `"assemble": "at-release"` | how a new install declares its changelog: the release assembles it, and no two pull requests change it. A project without releases names them by date, or takes the line out |
 | fragment directories | `<artifact>.d/` and `changelog.d/` — one file per entry (per *change*, for changelogs), named so two branches cannot collide |
 | `registry_tool.py` | creates fragments, assembles them deterministically, promotes a release, gates identifiers, adopts an existing hand-maintained artifact |
 | drift check | regenerate and compare what the artifact *says* to its fragments — same entries, same content, any order — so a union merge that only reorders is green, and one that mangles an entry is not |

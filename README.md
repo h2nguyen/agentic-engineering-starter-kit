@@ -40,7 +40,7 @@ to two hours for that. [Other ways to start](#other-ways-to-start) are below.
 | `CLAUDE.md`, `AGENTS.md` or `.github/copilot-instructions.md`, depending on your tool. The kit calls this page the *constitution* | Your agent reads it at the start of every session: your commands, the traps, the rules without exceptions |
 | Six rule files | How to plan work and prove it, keep documents current, write comments, choose a version number and add to the records |
 | Four skills, five on Claude Code | Steps your agent follows when the task comes up: a changelog or decision entry, a merge conflict in one, a version number, a better prompt |
-| A changelog, decision records and a collection of solved bugs | One file per entry: two branches never edit the same one, and none is lost in a merge. On GitHub, two open pull requests still conflict in the `CHANGELOG.md` made from them; [one setting](starter-kit/rules/reference/shared-registries.md#the-hosting-platform-decides-without-mergeunion) ends that |
+| A changelog, decision records and a collection of solved bugs | One file per entry: two branches never edit the same one, and none is lost in a merge. A release writes the waiting changelog entries into `CHANGELOG.md`. The solved bugs are also assembled into one page, and there [two open pull requests still conflict on GitHub](starter-kit/rules/reference/shared-registries.md#the-hosting-platform-decides-without-mergeunion) |
 | `make lint`, and a CI workflow that runs it | Five checks that keep these records, and the links between these files, correct. Your own checks go in there too |
 
 That is about 60 files of text, Bash and Python; more than half of the lines are
@@ -52,9 +52,10 @@ package. Do you publish an npm package yourself? Without a `files` list in its
 changes is an existing `.gitattributes`, to which it adds a few lines. All of it
 is one commit on a branch: do not merge the branch, or revert the commit later.
 The revert stops at each file that has changed since, `CHANGELOG.md` after the
-first entry: delete it or keep it. A changelog you had before the kit is merged
+first release: delete it or keep it. A changelog you had before the kit is merged
 without a stop: keep it, and look through it. After a release the kit's
-`<!-- … -->` lines are still in it, and an entry can stand twice.
+`<!-- … -->` lines are still in it, and an entry can stand twice. What no release
+has written there yet is still in `changelog.d/`.
 
 **Leaving a part out.** To go without a single file, delete it and list its path
 in `.starter-kit-declined`; a later run of the installer then leaves it out.

@@ -97,7 +97,7 @@ esac
 # Regenerating deletes what somebody typed into the generated part. The gate
 # used to answer every difference with "regenerate": the entry was gone, and
 # everything was green.
-awk '{ print } /^<!-- category: Fixed -->/ { print "### Fixed"; print ""; print "- INV-117 typed by hand." }' \
+awk '{ print } /^<!-- BEGIN GENERATED: changelog/ { print "### Fixed"; print ""; print "- INV-117 typed by hand." }' \
   "$R/CHANGELOG.md" > "$WORK/typed.md" && cp "$WORK/typed.md" "$R/CHANGELOG.md"
 drift="$( cd "$R" && ./scripts/check-registry-drift.sh 2>&1 )" && bad "the drift gate passed an entry typed into the generated part"
 case "$drift" in
@@ -106,12 +106,12 @@ case "$drift" in
   *) bad "the drift gate sends a typed entry straight to the command that deletes it" ;;
 esac
 git -C "$R" checkout -q -- CHANGELOG.md
-printf '# A thing\n\n## Fixed\n\n- A thing works.\n' > "$R/changelog.d/2026-08-29-a-thing.md"
+printf '# A thing fails\n\n**Symptom:** a\n\n**Investigation Trail:** b\n\n**Root Cause:** c\n\n**Fix:** d\n\n**Prevention:** e\n\n**Debug Shortcut:** f\n' > "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-08-29-a-thing-fails.md"
 drift="$( cd "$R" && ./scripts/check-registry-drift.sh 2>&1 )"
-[ "$(printf '%s\n' "$drift" | grep -c 'registry-generate')" -eq 1 ] && case "$drift" in *"BEFORE YOU"*) false ;; esac \
+[ "$(printf '%s\n' "$drift" | grep -v 'BEGIN GENERATED' | grep -c 'registry-generate')" -eq 1 ] && case "$drift" in *"BEFORE YOU"*) false ;; esac \
   && ok "control: a fragment nobody regenerated for gets one instruction, and no warning" \
   || bad "an ordinary forgotten regenerate gets more than one instruction"
-rm -f "$R/changelog.d/2026-08-29-a-thing.md"
+rm -f "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-08-29-a-thing-fails.md"
 # The catalog is in the kit, not in the repository installed into. With
 # --target the two are different directories, and a relative path names a
 # file the reader's repository does not have.
@@ -2079,6 +2079,61 @@ printf 'build:\n  script: [make]\n' > "$X/.gitlab-ci.yml"; printf 'name: ours\no
 [ -f "$X/.github/workflows/lint.yml" ] && grep -q 'gh run list' "$WORK/both-ci.log" \
   && ok "control — a project that has GitHub workflows gets the kit's, whatever else is there" \
   || bad "control: beside a GitHub workflow of the project's own lint.yml was left out"
+
+echo "=== a new install lets the release assemble the changelog ==="
+assembled() { # $1 = repo: what registries.json says about the changelog
+  "$PY" -c 'import json, sys
+print(next(r.get("assemble", "always") for r in json.load(open(sys.argv[1], encoding="utf-8"))["registries"] if r["name"] == "changelog"))' "$1/registries.json"
+}
+# A hosting platform decides without merge=union whether a pull request can be merged.
+three_pull_requests() { # $1 = repo; prints how many of three open pull requests such a platform merges
+  local n merged=0
+  git -C "$1" config merge.conflictStyle merge
+  for n in 1 2 3; do
+    git -C "$1" checkout -q -b "pr-$n" main; mkdir -p "$1/changelog.d"
+    printf '# Change %s\n\n## Added\n\n- What pull request %s adds.\n' "$n" "$n" > "$1/changelog.d/2026-08-29-change-$n.md"
+    ( cd "$1" && make registry-generate ) >/dev/null 2>&1; git -C "$1" add -A; git -C "$1" commit -q -m "change $n"
+  done
+  git -C "$1" checkout -q main; echo '* merge=text' > "$1/.git/info/attributes"
+  for n in 1 2 3; do
+    if git -C "$1" merge -q --no-edit "pr-$n" >/dev/null 2>&1; then merged=$((merged + 1)); else git -C "$1" merge --abort; fi
+  done
+  rm -f "$1/.git/info/attributes"; echo "$merged"
+}
+for tool in claude agents cursor copilot; do
+  X="$WORK/assembled-$tool"; fresh_repo "$X"; "$BOOTSTRAP" --tool "$tool" --target "$X" </dev/null > "$X.log" 2>&1
+  git -C "$X" add -A; git -C "$X" commit -q -m install
+  told="$( cd "$X" && make lint 2>&1 )"; rc=$?
+  [ "$(assembled "$X")" = at-release ] && [ "$rc" -eq 0 ] \
+    && ok "$tool: the entries wait for the release, and the first 'make lint' passes" \
+    || bad "$tool: assembled $(assembled "$X"), 'make lint' exits $rc: $(printf '%s\n' "$told" | grep '^FAIL' | head -2)"
+done
+X="$WORK/assembled-claude"; cp -R "$X" "$X-always"
+n="$(three_pull_requests "$X")"
+[ "$n" -eq 3 ] && ( cd "$X" && make lint ) >/dev/null 2>&1 \
+  && ok "three open pull requests with an entry each merge on a platform that decides without merge=union" \
+  || bad "$n of three pull requests merge, or 'make lint' fails after them"
+( cd "$X" && ./scripts/python.sh scripts/registry_tool.py release --registry changelog --version 1.0.0 ) >/dev/null 2>&1
+[ "$(sed -n '/^## \[1\.0\.0\]/,$p' "$X/CHANGELOG.md" | grep -c '^- What pull request . adds\.$')" -eq 3 ] \
+  && ok "and the release writes all three into the version's section" \
+  || bad "the release did not write the three entries"
+# Control: an install from before this default, or a project that took it out.
+X="$X-always"
+"$PY" - "$X/registries.json" <<'PYT'
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+for registry in cfg["registries"]:
+    registry.pop("assemble", None)
+json.dump(cfg, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+PYT
+( cd "$X" && make registry-generate ) >/dev/null 2>&1; git -C "$X" add -A; git -C "$X" commit -q -m "assemble with every change"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$X.log" 2>&1
+[ -z "$(git -C "$X" status --porcelain)" ] && [ "$(assembled "$X")" = always ] && ( cd "$X" && make lint ) >/dev/null 2>&1 \
+  && ok "control: a project without the setting keeps assembling with every change when the installer runs again" \
+  || bad "a re-run changed how a project assembles its changelog, or its lint: $(git -C "$X" status --porcelain | tr '\n' ' ')"
+n="$(three_pull_requests "$X")"
+[ "$n" -eq 1 ] && ok "control: there the second and the third pull request conflict" \
+  || bad "control: $n of three pull requests merge without the setting — the test no longer measures anything"
 
 echo "=== a changelog the project keeps out of the layout ==="
 X="$WORK/own-changelog"; fresh_repo "$X"; printf '# Changelog\n\n## [1.2.3](https://example.invalid/c) (2026-01-02)\n\n### Bug Fixes\n\n* retry\n' > "$X/CHANGELOG.md"

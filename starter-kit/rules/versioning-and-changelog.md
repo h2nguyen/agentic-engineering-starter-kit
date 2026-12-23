@@ -22,10 +22,10 @@ a release and the release checklist are in
   permitted in MINOR; PATCH must still stay bug-fix-only. From 1.0.0 on,
   breaking changes require MAJOR.
 - **Releases are immutable.** Never re-tag or edit a released version, its section
-  in the changelog included: a correction is a new `Fixed` bullet under
-  `[Unreleased]`. One exception: a copy that a merge left there; the drift check
-  says when to delete it. A misversioned release is recovered by shipping the
-  *next* version at the correct level and noting the misclassification there.
+  in the changelog included: a correction is a new entry, under `Fixed`. One
+  exception: a copy that a merge left there; the drift check says when to delete
+  it. A misversioned release is recovered by shipping the *next* version at the
+  correct level and noting the misclassification there.
 - **Declare intent, don't infer it.** Use Conventional Commits in commit
   subjects / PR titles (`fix:` → PATCH, `feat:` → MINOR, `feat!:` or a
   `BREAKING CHANGE:` footer → MAJOR) so tooling can verify the announced bump
@@ -43,12 +43,13 @@ feat: add /api/export endpoint        → v1.5.0
 
 - One `CHANGELOG.md` per released component: an `[Unreleased]` section on top,
   then one section per released version.
-- **Every PR with a user-observable change adds an `[Unreleased]` bullet in the
-  same PR.** The author of the change is the only one who knows what to write.
+- **Every PR with a user-observable change adds its changelog entry in the same
+  PR.** The author of the change is the only one who knows what to write.
 - **One fragment file per change, in `changelog.d/`.** A PR adds a single file
-  describing everything it changed, then runs `make registry-generate`; the
-  `[Unreleased]` section is assembled from those files and must not be
-  hand-edited.
+  describing everything it changed and leaves `CHANGELOG.md` alone: the release
+  writes the entries into it. Where `registries.json` has no
+  `"assemble": "at-release"`, the PR also runs `make registry-generate`, which
+  keeps them under `[Unreleased]`. Nobody edits that section by hand.
 
   ```bash
   ./scripts/python.sh scripts/registry_tool.py new --registry changelog \

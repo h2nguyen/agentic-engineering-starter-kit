@@ -95,9 +95,10 @@ make registry-generate                      # commit what it changes
 make lint && git push
 ```
 
-It comes back with the next pull request that is merged before this one. When
-it does, tell the user about `"assemble": "at-release"`, the setting that ends
-it for a changelog (`docs/rule-reference/shared-registries.md`).
+It comes back with the next pull request that is merged before this one. Is the
+file the changelog, and has `registries.json` no `"assemble": "at-release"` for
+it? Then tell the user about that setting, which ends the conflict
+(`docs/rule-reference/shared-registries.md`).
 
 ## Phase 3 — Conflicts where content is genuinely at stake
 
@@ -126,8 +127,8 @@ make registry-generate && make lint
 **Modify/delete: an edit to a bullet the release already shipped.** The
 fragment is gone because its bullet now lives in a released section, which is
 immutable. Do not restore the fragment — that would ship the bullet twice.
-Take the deletion, and if the edit still matters, record it as an erratum
-under `[Unreleased]`, the mechanism the versioning rule prescribes:
+Take the deletion, and if the edit still matters, record it as an erratum in a
+new fragment, the mechanism the versioning rule prescribes:
 
 ```bash
 git rm changelog.d/2026-08-20-the-feature.md

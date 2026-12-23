@@ -5,9 +5,18 @@
 - `"assemble": "at-release"` for a changelog in `registries.json`: `CHANGELOG.md`
   says where the entries wait, and `registry_tool.py release` writes them into the
   new version. A pull request then carries its entry file and leaves
-  `CHANGELOG.md` alone, so two of them cannot conflict in it. It suits a project
-  on GitHub that cuts releases (ADR-0039). Without the setting nothing changes. You
-  get it by upgrade step 2.
+  `CHANGELOG.md` alone, so two of them cannot conflict in it (ADR-0039). Without
+  the setting nothing changes. You get it by upgrade step 2, and switch it on with
+  that line and `make registry-generate`.
+
+## Changed
+
+- A new install declares its changelog that way (ADR-0041). Between two releases,
+  what is new is then in `changelog.d/` and not in `CHANGELOG.md`. A project
+  without releases names them by date, or takes the line out of `registries.json`.
+  The text at the top of a new `CHANGELOG.md` and `changelog.d/README.md` say so.
+  Your project keeps assembling with every change: no upgrade step changes your
+  `registries.json`.
 
 ## Fixed
 

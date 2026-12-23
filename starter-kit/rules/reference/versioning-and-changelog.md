@@ -33,17 +33,19 @@ rather than a git-skill problem.
 ```
 
 It renders the current fragments as a dated section and deletes the ones it
-consumed. Released sections are immutable; errata go under a new
-`[Unreleased]` `Fixed` bullet. Consuming the *files* is what makes a release
-safe to run while other branches are open: a branch that added a bullet in
-parallel still holds its own file, so its bullet reappears under
-`[Unreleased]`; a copy a union merge leaves in the released section fails the
-drift check, which names the line to delete. `release` refuses to run on a
-changelog with such damage.
+consumed. Released sections are immutable; errata go into a new fragment, under
+`Fixed`. Consuming the *files* is what makes a release safe to run while other
+branches are open: a branch that added a bullet in parallel still holds its own
+file, so its bullet is in the next release; a copy a union merge leaves in the
+released section fails the drift check, which names the line to delete.
+`release` refuses to run on a changelog with such damage.
+
+A project without version numbers passes the date as one, `--version 2026-08-29`,
+whenever the readers of `CHANGELOG.md` should see what is new.
 
 ## Release checklist (generic shape — adapt to your pipeline)
 
-1. Decide the bump level from the `[Unreleased]` content + declared commit intents.
+1. Decide the bump level from the fragments in `changelog.d/` + declared commit intents.
 2. Promote the fragments with the command above. Where the changelog ends with a
    link for each version, add the new one and let `[Unreleased]` start at it: the
    command leaves those lines to you and says so.

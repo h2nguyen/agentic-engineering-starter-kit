@@ -1621,6 +1621,51 @@ class TestInit(unittest.TestCase):
             cfg = self.init(*extra)
         return cfg, out.getvalue()
 
+    def declared(self, *extra):
+        cfg, out = self.init_output(*extra)
+        return self.registry(cfg, "changelog").get("assemble"), out
+
+    def drift(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = rt.main(["generate", "--check"])
+        return code, out.getvalue()
+
+    def test_the_release_assembles_the_changelog_of_a_new_project(self):
+        setting, out = self.declared()
+        self.assertEqual(setting, "at-release")
+        self.assertIn("the release writes them into CHANGELOG.md", out)
+
+    def test_and_a_changelog_kept_by_hand_is_adopted_into_that(self):
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- An old one.\n\n## [0.9.0]\n\n- First.\n")
+        setting, out = self.declared()
+        self.assertEqual(setting, "at-release")
+        self.assertIn("adopt --registry changelog", out)
+
+    def test_control_a_changelog_assembled_with_every_change_stays_one(self):
+        # registries.json is gone or is written anew, and the file holds its entries.
+        self.write("changelog.d/2026-08-29-export.md", "# Export\n\n## Fixed\n\n- Export keeps the last row.\n")
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n<!-- BEGIN GENERATED: changelog -->\n<!-- END GENERATED: changelog -->\n")
+        self.init()
+        with open("registries.json", encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        self.registry(cfg, "changelog").pop("assemble", None)
+        self.write("registries.json", json.dumps(cfg))
+        with contextlib.redirect_stdout(io.StringIO()):
+            rt.main(["generate", "--registry", "changelog"])
+        setting, _ = self.declared("--force")
+        self.assertIsNone(setting)
+        self.assertNotIn("CHANGELOG.md is out of date", self.drift()[1])
+
+    def test_and_one_that_waits_for_the_release_stays_that_too(self):
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n<!-- BEGIN GENERATED: changelog -->\n<!-- END GENERATED: changelog -->\n")
+        self.write("registries.json", json.dumps({"registries": [{
+            "name": "changelog", "kind": "changelog", "fragments": "changelog.d",
+            "output": "CHANGELOG.md", "assemble": "at-release"}]}))
+        with contextlib.redirect_stdout(io.StringIO()):
+            rt.main(["generate", "--registry", "changelog"])
+        self.assertEqual(self.declared("--force")[0], "at-release")
+
     def test_numbered_decision_records_do_not_make_the_knowledge_base_numeric(self):
         # The scheme is per registry. A repository with adr-tools records and
         # no knowledge base yet still gets the collision-free default for the

@@ -176,12 +176,14 @@ instead: it works without the kit.
     - whether a CI run was seen to succeed, or that CI is not confirmed and
       why (nothing was pushed), and that the default branch needs `lint` as a
       required status check;
-    - where the project is on GitHub and cuts releases, as a question: should
-      the release assemble the changelog? Otherwise two open pull requests with
-      a changelog entry each conflict in `CHANGELOG.md`, because GitHub decides
-      without `merge=union`. On a yes, give the changelog in the target's
-      `registries.json` `"assemble": "at-release"`, run `make registry-generate`
-      and commit;
+    - that changelog entries wait in `changelog.d/` until a release writes them
+      into `CHANGELOG.md`, so that no two pull requests change that file. Where
+      the project cuts no releases, as a question: a section by date now and
+      then (`registry_tool.py release --registry changelog --version <date>`),
+      or every entry in the file at once? The second makes two open pull requests
+      with an entry each conflict on GitHub, which decides without `merge=union`.
+      If that is what they want, delete the `"assemble": "at-release"` line from
+      the target's `registries.json`, run `make registry-generate` and commit;
     - the two weekly workflows, as a question. They are the only parts of the
       kit that use the network, both run on GitHub, and both write to issues
       only. The feedback digest (`--with-coach-schedule`) posts the week's

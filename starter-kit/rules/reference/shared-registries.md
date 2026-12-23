@@ -61,28 +61,38 @@ make registry-generate                      # commit what it changes
 make lint && git push
 ```
 
-This comes back with every pull request that is merged before yours. Where that
-happens often and the project cuts releases, let the release assemble the changelog:
-give it `"assemble": "at-release"` in `registries.json`, and run
-`make registry-generate` once. A pull request then carries its fragment and leaves
-`CHANGELOG.md` alone, so no two of them change it. `[Unreleased]` says where the
-entries wait, and `registry_tool.py release` writes them into the new version's
-section. Leave it out in a project that never cuts a release: nothing would ever
-assemble the entries. A knowledge base has no release, so there the merge above is
-the answer.
+This comes back with every pull request that is merged before yours.
+
+**A changelog need not have this conflict.** With `"assemble": "at-release"` in
+`registries.json`, a pull request carries its fragment and leaves `CHANGELOG.md`
+alone, so no two of them change it. `[Unreleased]` says where the entries wait, and
+`registry_tool.py release` writes them into the new version's section. A project
+that is new to this layout starts with the setting. One that was set up before it
+existed adds the line to its changelog's entry and runs `make registry-generate`
+once.
+
+The price: between two releases, `CHANGELOG.md` does not say what is new, and
+without a release nothing ever writes it down there. A project that has no releases
+can
+
+- name one by its date, whenever the readers of the file should see what is new:
+  `./scripts/python.sh scripts/registry_tool.py release --registry changelog --version 2026-08-29`;
+- or delete the line and run `make registry-generate`: the file then holds every
+  entry at any time, and on such a platform the merge above comes back.
+
+A knowledge base has no release, so there the merge above is the answer.
 
 ### A release moves the anchor other branches are appending to
 
 Promoting `[Unreleased]` into a version section relocates the heading concurrent
 branches were writing under. Under a plain text merge their bullet lands in a
 section that has moved, and nothing fails. Promotion here consumes the fragment
-*files*, so a branch that added one in parallel still holds its own file and its
-bullet reappears under `[Unreleased]` on the next generation. Under `merge=union`
-the merge can also leave a copy of that bullet — or a generated-region marker —
-inside the new release section; regenerating cannot repair what lies outside the
-region, so the drift check fails on it and names the line to delete. Never
-hand-edit a released section otherwise: errata go under a new `[Unreleased]`
-bullet.
+*files*, so a branch that added one in parallel still holds its own file, and its
+bullet is in the next release. Under `merge=union` the merge can also leave a copy
+of that bullet — or a generated-region marker — inside the new release section;
+regenerating cannot repair what lies outside the region, so the drift check fails
+on it and names the line to delete. Never hand-edit a released section otherwise:
+errata go into a new fragment.
 
 ### Assert the shape before asserting uniqueness
 
@@ -254,7 +264,7 @@ One object per registry, under `registries`:
 | `filename_prefix` | what every file name begins with and no identifier shows, such as `adr-` | no prefix |
 | `required_fields`, `required_headings` | the `**Field:**` labels, or the `## ` headings, each entry must have | nothing is required |
 | `categories` | the headings a changelog accepts | the six of Keep a Changelog |
-| `assemble` | for a changelog, `at-release`: its entries wait in their files until [the release assembles them](#the-hosting-platform-decides-without-mergeunion) | `always` |
+| `assemble` | for a changelog, `at-release`: its entries wait in their files until [the release assembles them](#the-hosting-platform-decides-without-mergeunion). `init` declares a new project's like that | `always`: the file holds them at any time |
 | `comment` | how the marker lines of the generated region are written: `html`, `hash` or `slash` | `html` |
 
 At the top of the file, `regen_command` and `rule_pointer` are what the gates'

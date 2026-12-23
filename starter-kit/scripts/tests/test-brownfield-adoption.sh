@@ -193,11 +193,12 @@ cfg="$("$PY" -c "import json;c=json.load(open('$R/registries.json'));a=[r for r 
 # 3. Adoption is lossless and identifier-preserving.
 ( cd "$R" && "$PY" scripts/registry_tool.py adopt --registry changelog --date 2026-09-03 >/dev/null 2>&1 ) || bad "adopt changelog failed"
 ( cd "$R" && "$PY" scripts/registry_tool.py adopt --registry debugging-kb >/dev/null 2>&1 ) || bad "adopt knowledge base failed"
-for text in "Ledger export endpoint (#41)." "Retry no longer swallows timeouts (#39)." "Multi-tenant accounts."; do
-  grep -qF "$text" "$R/CHANGELOG.md" || bad "changelog lost: $text"
+lost=""
+for text in "Ledger export endpoint (#41)." "Retry no longer swallows timeouts (#39)."; do
+  cat "$R"/changelog.d/2026-09-03-*.md | grep -F "$text" >/dev/null || lost="$lost $text"
 done
-grep -qF "Multi-tenant accounts." "$R/CHANGELOG.md" && grep -qF "(#41)" "$R/CHANGELOG.md" \
-  && ok "every changelog bullet survives adoption; released section untouched"
+grep -qF "Multi-tenant accounts." "$R/CHANGELOG.md" || lost="$lost Multi-tenant accounts."
+[ -z "$lost" ] && ok "every changelog bullet survives adoption: the unreleased ones wait in changelog.d/" || bad "changelog lost:$lost"
 awk '/## \[1\.2\.0\]/{f=1} f' "$R/CHANGELOG.md" | grep 'Multi-tenant' >/dev/null && ok "released [1.2.0] section still holds its own bullet" || bad "released section damaged"
 ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep '^001-' >/dev/null && ls "$R/docs/DEBUGGING-KNOWLEDGE-BASE.d/" | grep '^002-' >/dev/null \
   && ok "both KB entries became fragments, numbered as before (### heading and ' - ' separator accepted)" \

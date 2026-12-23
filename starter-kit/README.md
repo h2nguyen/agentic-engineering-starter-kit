@@ -447,7 +447,14 @@ with the kit's, whichever version you started from.
    hook only if your install has one: kits up to 3.0.1 installed and registered that skeleton, and it is
    yours to keep, fill in or remove together with its `SessionStart` entry.
    Newer kits ship it as a template in `docs/agent-templates/` and register
-   nothing.) Three more came from a kit template:
+   nothing.
+   `registries.json` is not in this list, because the installer writes it from what
+   it finds. A new install now declares its changelog with
+   `"assemble": "at-release"`: the entries wait in `changelog.d/` until a release
+   writes them into `CHANGELOG.md`, and two open pull requests no longer conflict in
+   it on GitHub. Yours goes on as before. To have the same, add that line to the
+   changelog's entry in `registries.json` and take the newer
+   `changelog.d/README.md`, which describes it; step 6 does the rest.) Three more came from a kit template:
    the constitution, and the hand-written preamble above the generated region
    of `CHANGELOG.md` and of the knowledge base. A change to one of those is
    named in the kit's changelog.
@@ -664,7 +671,7 @@ say which file is missing.
 | `more than one agentic tool is set up … no --tool was given` | The installer found the files of several agent tools and nobody to ask | Re-run with `--tool` naming the one to install for. Nothing was written |
 | `link '…' names a file that does not exist` or `unfilled placeholder '<…>'` (`make constitution`) | The constitution points at a file that does not exist, or it or `project-annotations.md` still has template text in it | Write the file, fix the link or delete the line; replace the placeholder or delete the row. Angle brackets that are meant to stay go in backticks |
 | `CHANGELOG.md is out of date with changelog.d/` | A fragment was added or changed and the file was not regenerated, or somebody typed into the generated part | `make registry-generate`, and commit the result with the fragment. If the message says `BEFORE YOU REGENERATE`, first move the lines it names into a fragment: regenerating deletes them |
-| `This branch has conflicts that must be resolved`, for `CHANGELOG.md` (GitHub), and git here reports none | GitHub decides without `merge=union`: of two pull requests that each add an entry, the second one conflicts there | On the branch: `git fetch origin && git merge origin/main`, `make registry-generate`, commit, push. The section "The hosting platform decides without `merge=union`" in `docs/rule-reference/shared-registries.md` has the setting that ends it |
+| `This branch has conflicts that must be resolved`, for `CHANGELOG.md` (GitHub), and git here reports none | GitHub decides without `merge=union`: of two pull requests that each add an entry, the second one conflicts there | On the branch: `git fetch origin && git merge origin/main`, `make registry-generate`, commit, push. `"assemble": "at-release"` for the changelog in `registries.json` ends it, and a new install has that: see "The hosting platform decides without `merge=union`" in `docs/rule-reference/shared-registries.md` |
 | `still contains the template placeholder` | A fragment created by `registry_tool.py new` was not filled in | Fill in the fields, or delete the fragment |
 | `no '## [Unreleased]' … heading to adopt under` | The changelog has no section for what is not released yet, often because a release tool writes the file | Add the line `## [Unreleased]` above the newest version and run `adopt` again. Or leave the file to the tool: delete the `changelog` registry from `registries.json`, the line for `CHANGELOG.md` from `.gitattributes` and the directory `changelog.d/`, list `changelog.d` in `.starter-kit-declined`, and say in the constitution where changelog entries come from |
 | `… is named by date, and this registry numbers its records` | A fragment was named `YYYY-MM-DD-<slug>.md` where `registries.json` declares `"id_scheme": "numeric"`. At width 4 it would be read as record number `<year>` | Rename it to the numbered form the message shows; `registry_tool.py new --registry <name> --title "…"` allocates the number. If the records really are date-named and the declaration is wrong — an install made before this was fixed — set `"id_scheme": "slug"` for that registry |

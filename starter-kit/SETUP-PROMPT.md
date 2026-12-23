@@ -517,7 +517,7 @@ the check is not deferred.
 - **versioning-and-changelog** — SemVer 2.0.0: MAJOR = breaking, MINOR = new
   functionality (never PATCH), PATCH = bug fixes only; 0.y.z: breaking allowed
   in MINOR, PATCH stays fixes-only; releases are immutable — recover in the
-  next release, never by re-tagging. Keep a Changelog: same-PR `[Unreleased]`
+  next release, never by re-tagging. Keep a Changelog: same-PR
   bullets, exactly one of Added / Changed / Deprecated / Removed / Fixed /
   Security per bullet, written for the operator; declare bump intent via
   Conventional Commits (`fix:` / `feat:` / `feat!:`).
@@ -591,9 +591,10 @@ never there.
   parallel still holds its own file, so its entry reappears in the new
   unreleased section instead of merging into a section that has moved.
 - **Pull requests.** GitHub decides without `merge=union` whether one can be
-  merged, so two with an entry each conflict in the assembled file. Where the
-  project cuts releases, assemble the changelog only there and let a pull
-  request carry its fragment alone (with the kit: `"assemble": "at-release"`).
+  merged, so two with an entry each conflict in the assembled file. Assemble the
+  changelog at the release only and let a pull request carry its fragment alone
+  (with the kit: `"assemble": "at-release"`, which a new install has). A project
+  that never releases names a release by date.
 - **Never rename an identifier already on the default branch.** When the gate
   reports a collision, rename the fragment that has not landed. If both have
   landed, allowlist the pair.

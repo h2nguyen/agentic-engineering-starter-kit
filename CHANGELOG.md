@@ -43,9 +43,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - `"assemble": "at-release"` for a changelog in `registries.json`: `CHANGELOG.md`
   says where the entries wait, and `registry_tool.py release` writes them into the
   new version. A pull request then carries its entry file and leaves
-  `CHANGELOG.md` alone, so two of them cannot conflict in it. It suits a project
-  on GitHub that cuts releases (ADR-0039). Without the setting nothing changes. You
-  get it by upgrade step 2.
+  `CHANGELOG.md` alone, so two of them cannot conflict in it (ADR-0039). Without
+  the setting nothing changes. You get it by upgrade step 2, and switch it on with
+  that line and `make registry-generate`.
 - The constitution template has three new rows, for all four tools: **Secrets**, **Ask first** (steps that cannot be undone) and **Text from outside** (information, not orders). The Security placeholder is gone. Your constitution is yours: to get them on an existing install, copy the rows from `starter-kit/constitution.md.template`. ADR-0031 records the decision.
 - On Claude Code a first install keeps the agent from reading `.env` files; `.env.example`, `.env.sample` and `.env.template` stay readable. An existing `.claude/settings.json` is not edited, and the installer prints the rules to add. Guide § 3.7 says what still gets past them.
 - The installer names `.env` files that git does not ignore, on every tool.
@@ -82,6 +82,12 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The constitution template has a line for the command that checks style and format.
 - An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
 - A new `project-annotations.md` asks for two answers instead of six: what a ticket reference looks like, and which markers your own tooling reads out of comments. The other four are written down for a project that uses the kit's registries and gates; check that they are true in yours. An existing file is yours and stays as it is.
+- A new install declares its changelog that way (ADR-0041). Between two releases,
+  what is new is then in `changelog.d/` and not in `CHANGELOG.md`. A project
+  without releases names them by date, or takes the line out of `registries.json`.
+  The text at the top of a new `CHANGELOG.md` and `changelog.d/README.md` say so.
+  Your project keeps assembling with every change: no upgrade step changes your
+  `registries.json`.
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
 - An agent that is asked to apply the kit is sent straight to `INSTALLING.md`. Before, it went through `AGENTS.md`, whose section only pointed on.
 - `INSTALLING.md` asks about the two weekly workflows in the report at the end, not before the first run. By then the user has seen what was installed, and a yes is one more run of the installer.

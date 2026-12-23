@@ -18,7 +18,11 @@
     "                     the exact digit count you use; a variant width is",
     "                     rejected before uniqueness is ever tested.",
     "",
-    "Set the scheme once at the top level, or override it per registry."
+    "Set the scheme once at the top level, or override it per registry.",
+    "",
+    "assemble   'at-release'  The changelog's entries wait in their files until",
+    "                     a release writes them into it, so no two pull requests",
+    "                     change it. Without the field it holds them at any time."
   ],
 
   "id_scheme": "slug",
@@ -47,6 +51,7 @@
       "kind": "changelog",
       "fragments": "changelog.d",
       "output": "CHANGELOG.md",
+      "assemble": "at-release",
       "categories": ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]
     },
     {
