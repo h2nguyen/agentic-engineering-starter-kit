@@ -60,7 +60,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 # Importing a sibling module would write scripts/__pycache__/ into the
-# adopting repository, which gets no .gitignore from the kit.
+# adopting repository, whose .gitignore the kit does not edit.
 sys.dont_write_bytecode = True
 try:
     # One resolver for tokens: the link gate's. A second one here would accept

@@ -27,7 +27,7 @@
 #
 # Tool mapping (guide § 3.10 — conventions move fast; your tool's docs win):
 #   claude  → CLAUDE.md, .claude/rules/ (DEFAULT_RULES + shared-registries), .claude/skills/,
-#             .claude/settings.json, .claude/hooks/ (workspace-graph)
+#             .claude/settings.json, .claude/.gitignore, .claude/hooks/ (workspace-graph)
 #   agents  → AGENTS.md, docs/agent-rules/, .agents/skills/   (Codex and other AGENTS.md-convention tools)
 #   cursor  → AGENTS.md, docs/agent-rules/, .agents/skills/   (note printed re .cursor/rules/*.mdc)
 #   copilot → .github/copilot-instructions.md, docs/agent-rules/, .agents/skills/
@@ -567,6 +567,10 @@ install_file skills/registry-entry/SKILL.md "$SKILLS_DIR/registry-entry/SKILL.md
 install_file skills/registry-conflict-triage/SKILL.md "$SKILLS_DIR/registry-conflict-triage/SKILL.md" || true
 if [ "$TOOL" = claude ]; then
   install_file settings.json.template .claude/settings.json || true
+  # `git add -A` in the main checkout would commit a worktree of a second
+  # session as a repository inside this one. The project's own .gitignore is
+  # never edited, so the line is in a file of its own.
+  install_file claude-gitignore.template .claude/.gitignore || true
   # What actually loads is decided by Claude Code, not by this script: a header
   # it cannot parse is ignored in silence, and a session already running keeps
   # the rules it started with. The check is a skill because it has to run
@@ -1006,6 +1010,16 @@ say_settings() {
   echo '         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit || true", "timeout": 20}]}],'
   echo '         "Stop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop || true", "timeout": 30}]}]'
 }
+say_worktrees() {
+  # Asked of git, not of the file: a line in the project's own .gitignore does as well.
+  [ "$TOOL" = claude ] && [ -f "$TARGET/.claude/.gitignore" ] \
+    && git -C "$TARGET" rev-parse --git-dir >/dev/null 2>&1 \
+    && ! git -C "$TARGET" check-ignore -q .claude/worktrees/x 2>/dev/null || return 0
+  step "Keep the checkout of a second session out of your commits. Claude Code puts it in"
+  echo "     .claude/worktrees/, which git does not ignore here: 'git add -A' would commit it as a"
+  echo "     repository inside yours. Your .claude/.gitignore was left untouched. Add this line to it:"
+  echo "         /worktrees/"
+}
 say_open_env() {
   # One 'git add -A' puts such a file into the history, and no gate would say so.
   local _env
@@ -1066,7 +1080,7 @@ if [ "$RERUN" -eq 1 ]; then
     echo "     one per line, '# reason' after it; a directory covers everything beneath it. The"
     echo "     installer then leaves it out, on every later run."
   fi
-  say_makefile; say_adopt; say_settings
+  say_makefile; say_adopt; say_settings; say_worktrees
   _open="$(say_agents_md; say_authors)"
   if [ -n "$_open" ]; then step "Fill in what only this project can supply:"; echo "$_open"; fi
   step "Run 'make lint'."
@@ -1128,7 +1142,7 @@ else
     echo "       $KIT_DIR/README.md."
   fi
   say_authors
-  say_settings
+  say_settings; say_worktrees
   step "Check it. Both commands must end without an error:"
   echo "         make constitution"
   echo "         make lint"
@@ -1250,8 +1264,9 @@ esac
 if [ "$TOOL" != claude ]; then
   echo "  Note ($TOOL): the skills are in $SKILLS_DIR/, which Codex, Cursor and GitHub Copilot load"
   echo "  themselves. Left out, because they are Claude Code's: the rule-load-check skill, the"
-  echo "  workspace-graph hook ('make graph-impact NODE=…' answers what it would have said) and the"
-  echo "  deny rules for .env files in settings.json (here the constitution's Secrets row is all there is)."
+  echo "  workspace-graph hook ('make graph-impact NODE=…' answers what it would have said), the deny"
+  echo "  rules for .env files in settings.json (here the constitution's Secrets row is all there is)"
+  echo "  and .claude/.gitignore."
   [ "$TOOL" = cursor ] || echo "  To add the hook by hand: 'The same hook in Codex and in Copilot CLI' in $KIT_DIR/README.md"
   if [ "$WITH_META" -eq 1 ]; then
     echo "  Of the Level-4 layer the agent-coach subagent is left out for the same reason."

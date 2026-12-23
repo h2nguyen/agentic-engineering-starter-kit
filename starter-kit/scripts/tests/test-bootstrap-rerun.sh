@@ -998,7 +998,7 @@ grep -q ':(glob)' "$WORK/claude/.claude/skills/rule-load-check/SKILL.md" \
   || bad "the skill lists candidate files with git's default pathspec, or only tracked ones"
 
 echo "=== the kit's own tools leave no bytecode behind in the repository ==="
-# The installer ships no .gitignore, so a __pycache__ the tools create shows
+# The installer does not edit the project's .gitignore, so a __pycache__ the tools create shows
 # up as untracked files and rides into the next `git add -A`. A machine with
 # PYTHONDONTWRITEBYTECODE set hides this, so it is unset here on purpose.
 R="$WORK/claude"
@@ -1035,6 +1035,39 @@ case "$out" in
   *"RULE:documentation — "*) ok "and with NODE it answers" ;;
   *) bad "'make graph-impact NODE=RULE:documentation' does not answer" ;;
 esac
+
+echo "=== the checkout of a second Claude Code session stays out of a commit ==="
+# `claude --worktree <name>` makes a git worktree under .claude/worktrees/ of
+# the project. Not ignored there, `git add -A` in the main checkout commits it
+# as a repository inside the project, which nobody else can check out.
+staged_beside_a_worktree() { # $1 = repository → what `git add -A` stages there
+  git -C "$1" add -A >/dev/null 2>&1; git -C "$1" commit -q -m "install the kit" >/dev/null 2>&1
+  git -C "$1" worktree add -q -b second "$1/.claude/worktrees/second" >/dev/null 2>&1 || echo "no worktree was made"
+  git -C "$1" add -A >/dev/null 2>&1; git -C "$1" diff --cached --raw
+}
+R="$WORK/second-session"; fresh_repo "$R"
+"$BOOTSTRAP" --tool claude --target "$R" > "$WORK/second.log" 2>&1 < /dev/null
+echo '{}' > "$R/.claude/settings.local.json"; staged="$(staged_beside_a_worktree "$R")"
+[ -z "$staged" ] && [ -z "$(git -C "$R" status --porcelain)" ] && ! git -C "$R" ls-files | grep -q 'settings.local.json' \
+  && ok "after an install, 'git add -A' takes neither the worktree nor one person's settings, and the status is clean" \
+  || bad "'git add -A' beside a second session's worktree staged: ${staged:-$(git -C "$R" status --porcelain | tr '\n' ' ')}"
+R="$WORK/second-session-open"; fresh_repo "$R"
+"$BOOTSTRAP" --tool claude --target "$R" >/dev/null 2>&1 < /dev/null; rm -f "$R/.claude/.gitignore"
+staged="$(staged_beside_a_worktree "$R")"
+[[ "$staged" == *" 160000 "*".claude/worktrees/second"* ]] \
+  && ok "control — without .claude/.gitignore it is staged as an embedded repository" \
+  || bad "control: the worktree was not staged, so this section cannot fail: '$staged'"
+# One of the project's own is kept, and the line it lacks is said until it is there.
+R="$WORK/second-session-own"; fresh_repo "$R"; mkdir -p "$R/.claude"; echo '/cache/' > "$R/.claude/.gitignore"
+"$BOOTSTRAP" --tool claude --target "$R" > "$WORK/second-own.log" 2>&1 < /dev/null
+[ "$(cat "$R/.claude/.gitignore")" = /cache/ ] && grep -q '^ *\/worktrees\/$' "$WORK/second-own.log" \
+  && ok "a .claude/.gitignore of the project's own is left as it was, and the run prints the line it lacks" \
+  || bad "a .claude/.gitignore of the project's own was changed, or the run does not print the line"
+echo '.claude/worktrees/' > "$R/.gitignore"
+"$BOOTSTRAP" --target "$R" > "$WORK/second-own.log" 2>&1 < /dev/null
+! grep -q '^ *\/worktrees\/$' "$WORK/second-own.log" && ! grep -q '^ *\/worktrees\/$' "$WORK/second.log" \
+  && ok "control — it says nothing once git ignores the place, by whichever file" \
+  || bad "the run asks for a line that is not needed"
 
 echo "=== a machine where Python is not called python3 ==="
 # What Windows looks like from Git Bash: python3 is on PATH and is not Python

@@ -198,6 +198,7 @@ def yours(rel, tool):
                 "changelog.d/*", "docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md", ".gitattributes",
                 ".registry-id-duplicate-allowlist", ".ci-lint-coverage-allowlist",
                 ".agent-feedback-authors", ".github/workflows/*", ".claude/settings.json",
+                ".claude/.gitignore",
                 rules_dir(tool) + "/project-annotations.md",
                 ".claude/workspace-changelog/*", "docs/workspace-changelog/*", RECORD)
     return any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns)

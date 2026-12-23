@@ -749,6 +749,8 @@ Translation bundles, message-code catalogues and entity registries qualify too. 
 
 **Why it belongs in a guide about agents rather than in a git tutorial.** Contention scales with parallelism, not with repository size. One person opening one pull request a week meets this once a month and calls it an annoyance. Five agents opening five pull requests in an afternoon meet it constantly, and it becomes the dominant source of merge friction — the characteristic failure mode of this way of working, arriving exactly when the workflow starts paying off.
 
+**Give each session its own checkout.** Two agent sessions that work in the same directory write over each other's files, and a commit of one can take in the half-finished work of the other. A git worktree is a second checkout of the same repository on a branch of its own: `git worktree add ../<project>-<task> -b <branch>`, or `claude --worktree <name>` in Claude Code. It holds only what git tracks. So install the dependencies there first, and copy over what git ignores and the project needs, such as `.env`. Into a worktree it makes itself, Claude Code copies the ignored files that a `.worktreeinclude` in the project's root names. Worktrees keep the sessions apart while they work; the layout in this section is what lets their branches merge afterwards.
+
 **The constraint that ranks every option:**
 
 > A merge conflict costs thirty seconds. **A duplicate identifier is permanent, because the identifier is a citation target.**

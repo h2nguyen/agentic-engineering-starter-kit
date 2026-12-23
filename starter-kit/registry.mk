@@ -104,8 +104,8 @@ kit-status:
 	  echo "A checkout of the kit says which release its files match: make kit-status KIT=<path>"; \
 	fi
 
-## registry-test — the registry layer's own suites. -B: the kit installs no
-## .gitignore, so its tools must not leave a __pycache__ in your repository.
+## registry-test — the registry layer's own suites. -B: the kit does not edit
+## your .gitignore, so its tools must not leave a __pycache__ in your repository.
 ## -b: the suites exercise the gates' failure paths, and a passing run must
 ## not print their FAIL lines into a green `make lint`.
 registry-test:
