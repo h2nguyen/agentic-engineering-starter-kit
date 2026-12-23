@@ -803,9 +803,9 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
 
     # [Unreleased] holds the generated region and nothing else.
     heading = next((i for i in range(begin - 1, -1, -1) if lines[i].startswith("## ")), None)
-    release = next((i for i in versions if i > end), None)
+    after = [i for i in versions if i > end]
     outside = list(range(heading + 1, begin)) if heading is not None else []
-    outside += range(end + 1, release if release is not None else len(lines))
+    outside += range(end + 1, after[0] if after else len(lines))
     for i in outside:
         if i not in hidden and lines[i][:2] in ("- ", "* ", "+ ") and not RULE_LINE.match(lines[i]):
             problems.append(
@@ -814,7 +814,9 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
                 f"in a fragment under {reg.fragments}/ and delete this line."
             )
 
-    # The newest release must not hold a bullet whose fragment is unreleased.
+    # The newest release must not hold a bullet whose fragment is unreleased. A
+    # heading such as "# Older releases" ends [Unreleased] and is no release.
+    release = next((i for i in after if lines[i].startswith("##") or VERSION_LINE.match(lines[i])), None)
     if release is not None:
         live = {
             bullet.split("\n")[0].strip(): reg.rel(path)

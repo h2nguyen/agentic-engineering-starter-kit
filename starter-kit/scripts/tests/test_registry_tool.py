@@ -662,6 +662,13 @@ class TestChangelog(RegistryTestCase):
         self.damage("- Shipped in 1.0.0", "- Shipped in 1.0.0\n- From a parallel branch")
         self.assert_outside_damage_fails()
 
+    def test_a_heading_above_the_newest_release_does_not_hide_that_bullet(self):
+        self.released()
+        self.fragment("2026-08-29-parallel.md", [("Fixed", ["From a parallel branch"])])
+        self.damage("- Shipped in 1.0.0", "- Shipped in 1.0.0\n- From a parallel branch")
+        self.damage("## [1.0.0]", "# Older releases\n\n## [1.0.0]")
+        self.assert_outside_damage_fails()
+
     def layout_problems(self):
         args = rt.build_parser().parse_args(["generate", "--registry", "changelog"])
         reg = rt.load_registries(args)[0][0]
