@@ -40,6 +40,18 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 
 - `registry_tool.py adopt --registry changelog` moved the whole released history into the new `[Unreleased]` fragment when the version headings were not written as `## [1.2.0]`, and the next release would have published it again under its own number. Every version heading now ends the section: `## 1.2.0`, `# 1.2.0`, and the `### 1.2.1` some release tools write. The drift check reads the same headings. If your changelog went through this, restore `CHANGELOG.md` from the commit before the adoption, delete the `…-migrated-from-changelog.md` fragment and adopt again.
 - On a changelog without an `[Unreleased]` section, `adopt` now says what to do: add that heading above the newest version and run it again.
+- The `registry-conflict-triage` skill no longer drops a released section of the
+  changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
+  starting point. The generator rebuilds its own region only, so a rebase over a
+  release, or a merge into the default branch, could lose the whole section with
+  every gate green. The skill now starts from the side that has every release,
+  shows how to tell, and compares the headings afterwards. It also says what to
+  do when the drift check names a line in a released section after a clean
+  merge. Only a changelog that `merge=union` does not cover can conflict like
+  this. You get this by copying the skill, upgrade step 2.
+- The header of `.registry-id-duplicate-allowlist` asks for a reason after each
+  pair, as the comments rule has said all along. An existing file is yours and
+  stays as it is.
 - A project that keeps its decisions the MADR way passes the kit's gates as it
   is. Its records open with YAML front matter, and its template and an index
   lie beside them; the installer declared the kit's default name for the whole

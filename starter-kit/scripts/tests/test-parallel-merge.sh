@@ -611,6 +611,53 @@ contract_append_vs_release_populated() { # $1 = category the parallel branch add
   fi
 }
 
+contract_triage_keeps_released_sections() { # $1 = merge | rebase | into-main | release-branch
+  # Without union merge — another file name, a .gitattributes that lacks the
+  # line — a changelog conflicts, and the conflict-triage skill says what to
+  # type. The generator rebuilds its own region only: started from the side
+  # that predates a release, the release is gone and every gate is green.
+  local how="$1" repo="$WORK/triage-$1" skill="$KIT_DIR/skills/registry-conflict-triage/SKILL.md"
+  [ -f "$skill" ] || return 0   # an installed project keeps its skills elsewhere, and may edit them
+  scaffold_fragment_repo "$repo" slug
+  grep -v '^CHANGELOG.md' "$repo/.gitattributes" > "$repo/.gitattributes.new"; mv "$repo/.gitattributes.new" "$repo/.gitattributes"
+  printf 'registry-generate:\n\t@"%s" scripts/registry_tool.py generate\n' "$PY" > "$repo/Makefile"
+  commit_all "$repo" "no union merge for the changelog"
+  bullet() { mkdir -p "$repo/changelog.d"; printf '# %s\n\n## Added\n\n- %s\n' "$1" "$1" > "$repo/changelog.d/2026-08-2$2.md"
+             ( cd "$repo" && make -s registry-generate >/dev/null ); commit_all "$repo" "$1"; }
+  release() { ( cd "$repo" && "$PY" scripts/registry_tool.py release --registry changelog --version 1.0.0 --date 2026-08-28 >/dev/null )
+              commit_all "$repo" "release 1.0.0"; }
+  if [ "$how" = release-branch ]; then
+    bullet "First" 1-first; git -C "$repo" branch other
+  else
+    git -C "$repo" branch other; bullet "First" 1-first; release
+  fi
+  bullet "On the default branch" 2-main
+  git -C "$repo" checkout -q other
+  bullet "On the branch" 3-branch
+  [ "$how" != release-branch ] || release
+  case "$how" in
+    merge)  git -C "$repo" merge -q --no-edit main ;;
+    rebase) git -C "$repo" rebase -q main ;;
+    *)      git -C "$repo" checkout -q main; git -C "$repo" merge -q --no-edit other ;;
+  esac >/dev/null 2>&1
+  git -C "$repo" diff --name-only --diff-filter=U | grep -qx CHANGELOG.md \
+    || { bad "[triage/$how] the changelog did not conflict — the test no longer measures anything"; return; }
+
+  # The commands as the skill prints them, with the side its comments choose.
+  local block side=--ours
+  block="$(awk '/^## Phase 2/{p=1} p && /^```$/{exit} f{print} p && /^```bash$/{f=1}' "$skill")"
+  [ "$( cd "$repo" && git show :3:CHANGELOG.md | grep -c '^## \[' )" -gt "$( cd "$repo" && git show :2:CHANGELOG.md | grep -c '^## \[' )" ] && side=--theirs
+  ( cd "$repo" && printf '%s\n' "$block" | sed "s/^git checkout --ours CHANGELOG.md  *#.*/git checkout $side CHANGELOG.md/" | bash ) >/dev/null 2>&1
+
+  if grep -q '^## \[1\.0\.0\]' "$repo/CHANGELOG.md" && ! grep -q '^<<<<<<<' "$repo/CHANGELOG.md" \
+     && ( cd "$repo" && "$PY" scripts/registry_tool.py generate --check >/dev/null 2>&1 ); then
+    ok "[triage/$how] the skill's commands leave the released section and a drift-free region"
+  else
+    bad "[triage/$how] following the conflict-triage skill lost the [1.0.0] section"
+    [ "$VERBOSE" -eq 1 ] && cat "$repo/CHANGELOG.md"
+  fi
+}
+
 contract_adr_numbers() { # $1 = id_scheme
   # Decision records are already one file per decision, so the FILE never
   # conflicts under either scheme. What differs is the identifier: the numeric
@@ -697,6 +744,7 @@ else
   contract_append_vs_release
   contract_append_vs_release_populated fixed
   contract_append_vs_release_populated security
+  for how in merge rebase into-main release-branch; do contract_triage_keeps_released_sections "$how"; done
   contract_adr_numbers slug
   contract_adr_numbers numeric
   contract_gate_catches_duplicates

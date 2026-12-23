@@ -42,7 +42,8 @@ git status --short                       # which files, and how they conflicted
 
 | What you see | What it means | Where to go |
 |---|---|---|
-| Conflict in a **generated artifact** (`CHANGELOG.md`, the assembled KB) | noise — the artifact is derived, so no authored content is at stake | Phase 2 |
+| Conflict in a **generated artifact** (`CHANGELOG.md`, the assembled KB) | noise inside the generated region, which is derived; the released sections of a changelog lie outside it and are not | Phase 2 |
+| A clean merge, and the drift check names a line in a **released section** | union merge put a parallel branch's bullet into the section a release had just closed | Delete the lines it names, then `make registry-generate` |
 | Conflict in a **fragment file** | two branches edited the same entry | Phase 3 |
 | **Duplicate identifier**, neither side merged | an allocator handed both branches the same number | Phase 3 |
 | **Duplicate identifier**, both sides already on the default branch | too late to prevent; both may be cited | Phase 4 |
@@ -51,21 +52,31 @@ git status --short                       # which files, and how they conflicted
 
 ## Phase 2 — Conflicts in generated artifacts
 
-Do not hand-resolve them. The artifact is derived from the fragments, so the
-correct content is whatever the generator produces from the merged fragment
-set:
+Do not hand-resolve the generated region. It is derived from the fragments, so
+its correct content is whatever the generator produces from the merged fragment
+set. The generator rebuilds nothing outside it: a released section that is
+missing from the side you start from stays missing. So start from the side
+with every release:
 
 ```bash
-git checkout --theirs CHANGELOG.md || git checkout --ours CHANGELOG.md
+git show :2:CHANGELOG.md | grep '^## '    # the releases --ours has
+git show :3:CHANGELOG.md | grep '^## '    # the releases --theirs has
+git checkout --ours CHANGELOG.md          # or --theirs, if that side has more
 make registry-generate
 git add CHANGELOG.md
 ```
 
-Either side is a fine starting point because the region is overwritten. Then
-confirm nothing was lost — the fragment count is the ground truth, and the
-drift check is what proves the artifact matches it:
+Go by the two lists, not by the names: in a rebase, `--ours` is the branch you
+rebase onto. Where each side has a release the other lacks, start from one and
+copy the other's section in, unchanged. An assembled knowledge base has no
+such sections; either side will do.
+
+Then confirm nothing was lost. The drift check proves that the region matches
+the fragments. It cannot see a release that is gone, so compare the headings
+with the two lists once more:
 
 ```bash
+grep '^## ' CHANGELOG.md
 make lint
 ```
 
@@ -117,12 +128,13 @@ the duplicate — content merged, not one side discarded unread.
 Nothing can be renamed. Record the pair and move on:
 
 ```bash
-echo "docs/adr/095-first-decision.md docs/adr/095-second-decision.md" \
+echo "docs/adr/095-first-decision.md docs/adr/095-second-decision.md  # both cited since <merge>" \
   >> .registry-id-duplicate-allowlist
 ```
 
 Both filenames, never the bare number — a number-keyed line reads as "this
-number is exempt" and would let a third file join the pair unnoticed.
+number is exempt" and would let a third file join the pair unnoticed. And the
+reason after the `#`: nobody will ever fix this pair, so the line has to say why.
 
 Then say plainly that a duplicate reached the default branch, and that the
 identifier is now ambiguous in every future citation. That is a signal about the
@@ -135,14 +147,15 @@ After any resolution beyond Phase 2's mechanical regeneration:
 
 1. `make lint` passes.
 2. Every entry present before the merge is still present after it — count the
-   fragments, do not eyeball the artifact.
+   fragments, do not eyeball the artifact — and so is every released section.
 3. If the conflict was caused by something the gates did not catch, that is a
    knowledge-base entry and possibly a new check. Recurrence is the signal.
 
 ## Failure modes
 
 - **Resolving by picking one side of a generated file.** Whichever side you
-  pick, the region is stale; regenerate instead.
+  pick, the region is stale; regenerate it. And the side that predates a release
+  drops the release, with every gate green.
 - **Renumbering to make a sequence look tidy.** See the prohibition.
 - **Retyping a lost entry from the diff.** Recover the file from its branch.
 - **Treating a duplicate-identifier failure as a formatting complaint.** It is
