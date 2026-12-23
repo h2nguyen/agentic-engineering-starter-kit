@@ -1169,8 +1169,9 @@ if [ "$KIT_DIRTY" -eq 1 ] && [ -z "$RECORD_NOTE" ] && [ "$RERUN" -eq 0 ]; then
   echo "  its commit; 'make kit-status' will list the files that differ from that commit."
 fi
 if [ "$TOOL" = claude ] && [ -n "$BOUND" ]; then
-  echo "  Load classes: a rule with a 'paths:' header loads when a matching file is read or"
-  echo "  edited; every other rule loads into every session. Bound by this run:$BOUND."
+  echo "  Load classes: a rule with a 'paths:' header loads when Claude Code reads a matching file"
+  echo "  or changes it with its Edit or Write tool, not when the shell changes it; every other"
+  echo "  rule loads into every session. Bound by this run:$BOUND."
   if [ ${#SOURCE_GLOBS[@]} -eq 0 ]; then
     echo "  comments-and-annotations and versioning-and-changelog load into every session, because"
     echo "  where this project's source is was not given. To bind them, add a 'paths:' header to"

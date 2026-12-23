@@ -486,11 +486,16 @@ paths:
 # Versioning & Changelog Rules
 ```
 
-Three things to know before relying on it:
+Four things to know before relying on it:
 
 - **A bound rule arrives after the first matching access**, not before it.
   What holds until then is the rule's one line in the constitution's
   Non-Negotiable Rules table, so keep that line for every rule you bind.
+- **A change through the shell brings no bound rule.** Claude Code loads one
+  when the agent uses its Read, Edit or Write tool on a matching file, or
+  shows one file with `cat` or `head`. After `sed -i` or a heredoc it does
+  not, and small changes are often made that way. The rule's line in the
+  constitution is what holds then.
 - **Binding the comments rule narrows when its full text is in context, not
   where it applies.** The rule covers documents and prompts as well as
   source. In a session that touches only documents the constitution's line is
@@ -720,7 +725,8 @@ says why — so there is no script to wire into `make lint`.
   file, not a path, so it holds in every tool layout. `make lint` fails on a
   link that names nothing, and `make graph-impact NODE=<KIND:name>` lists what
   cites an artifact before you rename, delete or rewrite it (guide § 3.12).
-  On Claude Code a hook hands the agent that list after an edit, unasked.
+  On Claude Code a hook hands the agent that list, unasked, after a change
+  with the Edit or Write tool.
 - PR-only trunk: agents never commit to the default branch.
 - Placeholders are written `<like-this>`; grep for `<` after filling in a template
   to catch leftovers.

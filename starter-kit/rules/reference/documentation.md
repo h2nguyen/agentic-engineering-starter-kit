@@ -150,8 +150,9 @@ make graph-links                     # every typed link resolves (part of make l
 ```
 
 Where the agent tool runs the kit's hook (Claude Code), you are handed that
-list after an edit to a cited file. It is a reminder, not a substitute: ask
-before a rename, and act on the list when it arrives.
+list after you change a cited file with the Edit or Write tool, not after a
+change through the shell, such as `sed`. It is a reminder, not a substitute:
+ask before a rename, and act on the list when it arrives.
 
 **Litmus test:** does `make graph-links` pass, and does every check script and
 reviewer agent added in this PR carry an `Enforces` line naming its rule?

@@ -84,8 +84,10 @@ For each distinct `paths:` list:
 No file matches any pattern of a rule: record "no file to test with". That
 rule's load class is unverified, and the pattern may be wrong.
 
-Claude Code documents Read, Write and Edit of a matching file as triggers.
-This check uses Read; say so in the report instead of claiming the others.
+Claude Code documents Read, Write and Edit of a matching file as triggers, and
+`cat` or `head` of a single one. A change through the shell, such as `sed -i`,
+loads no rule. This check uses Read; say so in the report instead of claiming
+the others.
 
 ## Phase 4 — Compare the quotes, then report
 
