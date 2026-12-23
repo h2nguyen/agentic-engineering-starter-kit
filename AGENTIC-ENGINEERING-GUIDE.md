@@ -96,18 +96,9 @@ Model tiering belongs here too: mechanical checks run on cheap/fast models, judg
 
 #### P6 — Compounding memory: the learning flywheel
 
-The setup's long-term value comes from a conversion discipline — every recurring signal becomes a durable artifact:
+The setup's long-term value comes from a conversion discipline — every recurring signal becomes a durable artifact. A bug that was hard to find becomes a knowledge-base entry. An instruction you typed twice becomes a rule. A workflow you walked through twice becomes a skill. A rule that was broken although it was written down becomes a script. §5.1 has the whole table.
 
-| Signal | Convert into |
-|---|---|
-| Bug that misled its first diagnosis: the first explanation was wrong, the cause was not where the symptom was, or the first fix did not hold | Debugging-KB entry (symptom → root cause → fix → prevention → shortcut) |
-| Instruction you've typed twice in chat | A line in the constitution or a rule file |
-| Workflow you've walked an agent through twice | A skill |
-| Review comment made on two different PRs | A rule + a subagent check |
-| Rule violated despite being documented | An enforcement script (layer 3) |
-| A person corrects what an artifact made the agent do | An `Agent-Feedback:` line naming that artifact, in the commit or the review — the raw material of the next proposal |
-
-**Memory the agent writes itself is an inbox, not the archive.** Some agent tools keep notes between sessions on their own (Claude Code's auto memory, for one). They capture fast, but nobody reviews them, they change every session, and they live with one person's tool rather than in the repository the team and every other tool read. Treat such a note as a signal like any other in the table: when it holds a second time, promote it — into a rule line, a skill or a KB entry, in a pull request — and delete the note. Rules and skills are the stable, reviewed store; memory is where a candidate waits.
+**Memory the agent writes itself is an inbox, not the archive.** Some agent tools keep notes between sessions on their own (Claude Code's auto memory, for one). They capture fast, but nobody reviews them, they change every session, and they live with one person's tool rather than in the repository the team and every other tool read. Treat such a note as a signal like any other: when it holds a second time, promote it — into a rule line, a skill or a KB entry, in a pull request — and delete the note. Rules and skills are the stable, reviewed store; memory is where a candidate waits.
 
 *Reference project:* its debugging knowledge base holds 160 ISSUE entries. Rules cite them (`see ISSUE-019`), agents check for them, and the constitution mandates: *"Before investigating any bug, search the KB first."* A repeated bug class costs the team once.
 
@@ -776,27 +767,7 @@ The third tier deserves its demotion for a specific reason. An agent resolving t
 | coverage check | proves every check in that target is invoked by a CI workflow step — not that a run completed, which only the hosting platform shows |
 | two skills | authoring the entry; triaging a conflict — deliberately separate |
 
-**Granularity is a separate decision from layout, and it is easy to get wrong.**
-The first version of this pattern used one file per changelog *bullet*, under a
-directory per category. It satisfied every guarantee above and was still the
-wrong shape: a file held one line and no coherent unit of meaning, a change
-touching three categories became three near-empty files, and 2.5 KB of content
-occupied 56 KB once filesystem blocks were counted. One file per *change* —
-with the categories as headings inside it — keeps the disjoint paths that make
-merging safe while making each file something you can read. Pick the smallest
-unit that is still a unit of meaning: for a changelog that is a change, not a
-bullet; for a knowledge base it is the entry, because each entry is already a
-document and its identifier is cited elsewhere.
-
-**Identifier schemes.** Both ship; the choice is declared in `registries.json`. `slug` (`ISSUE-2026-08-29-cache-warms-before-config`) is the default: the date and slug come from the author, so no allocator exists and no collision is possible. `numeric` (`ISSUE-042`) keeps short identifiers at the cost of an allocator that can only see the local checkout — parallel branches *will* be handed the same number, so there the gate is not a safety net but the mechanism itself. A short commit SHA is the third obvious candidate and the worst of the three: it solves collisions and destroys readability, which matters in a file whose whole purpose is to be searched by a human under time pressure.
-
-**Three traps worth designing out on day one.**
-
-*A Makefile target is not a CI step.* A check chained into `make lint` but not into a workflow step does not run. Where CI enumerates sub-targets one at a time, the two lists drift apart one pull request at a time and nothing reports it — the checks still pass locally, the rule files still describe the conventions as enforced, and the gate that quietly stopped running is discovered only by the bug it should have caught. **A rules file claiming mechanical enforcement is only as true as the workflow step behind it.** Have CI invoke the aggregate target; that makes coverage total by construction. Keep the coverage check for the day per-path job gating forces enumeration.
-
-*Union merge without a downstream gate is a downgrade on doing nothing.* It removes the loud failure and leaves the quiet one. Ship it only where something can still see the damage — here the drift check, which notices any artifact that stopped matching its fragments. Remove that check and the union entries have to go with it.
-
-*Custom merge drivers do not travel with the repository.* `merge=union` is built into git. A **custom** driver named in `.gitattributes` needs `git config merge.<name>.driver` in every clone, and when it is missing git falls back **silently** — the repository looks configured and is not. Committed hooks have the same shape of problem until `core.hooksPath` points at them. Anything needing per-clone setup ships with its bootstrap *and* a check that the setup took effect.
+**The rest is in the rule the kit installs** (`starter-kit/rules/shared-registries.md`) and in its reference (`starter-kit/rules/reference/shared-registries.md`): which identifier scheme to choose; why a file holds one change and not one bullet — with one bullet per file, 2.5 KB of text took 56 KB on disk; why a Makefile target is not a CI step, and a CI step is not a CI run; why union merge needs a gate behind it; and why a custom merge driver does not travel with the repository. The options that were weighed are in ADR-0002.
 
 **The acceptance test to write first.** Two branches each add a registry entry; both merge with zero conflicts and zero duplicate identifiers. Write it before the mechanism and watch it fail — and keep a control case in it that reproduces the defect on the shape you are replacing, because a test that cannot fail proves nothing. The kit ships this as `scripts/tests/test-parallel-merge.sh`.
 
@@ -949,7 +920,7 @@ The next session starts with this text. It first runs the commands under "Done",
 
 ### 5.1 The conversion flywheel (the daily discipline)
 
-The single habit that separates a living setup from a decorative one — run the P6 table relentlessly:
+The single habit that separates a living setup from a decorative one — run this table every day (§1.2 P6 says why):
 
 | When this happens | Do this, in the same PR / same day |
 |---|---|
