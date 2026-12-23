@@ -401,6 +401,7 @@ entry or ticket that produced this knowledge.>
 4. Name the failure modes: what to do when a step fails, when to stop and ask.
 5. A skill exists because a workflow *recurred*. Don't write speculative skills.
 6. **Exception to rule 5 — seed from the commons.** A few skills are generic enough to enable at initial setup, before any recurrence in your repo: versioning/semver decisions, architecture review, architecture documentation, plan-first ticket execution. The starter kit's `skills/common-catalog.md` lists them with per-tool adoption notes.
+7. Check that your tool can read the skill: `claude plugin validate .claude/skills`, or `copilot skill list` in the Copilot CLI. Neither calls a model. One mistake shows only in the second: a colon in a one-line description. That is broken YAML. Claude Code and Codex read the skill all the same; GitHub Copilot loads nothing of it. The block form of the template (`description: >`) avoids it.
 
 **Template** (starter kit: `skills/_template/SKILL.md`)
 
@@ -458,6 +459,7 @@ is skipped or reordered. It lets an agent adapt a step instead of dropping it.>
 3. Pin the **model tier** to the task: strong models for judgment-heavy domains (security), cheap ones for mechanical checks a CI gate backstops anyway.
 4. The body enumerates **concrete violations to detect** — greppable patterns, not vibes — and defines an output format (severity, file:line, rationale).
 5. Keep agents aligned with the rule files they enforce; when a rule changes, its agent is part of the diff. An `Enforces:` line naming the rule (§3.12) is what makes that findable: `make graph-impact NODE=RULE:<name>` lists every agent and script that holds it.
+6. Know what a subagent costs. On Claude Code it starts with the constitution and with every rule that is not bound to a path, as each session does. So its body names a rule and does not repeat it. `omitClaudeMd: true` in the header leaves all of that out; use it only for a reviewer whose body holds everything it checks.
 
 **Template** (starter kit: `agents/_agent-template.md`)
 

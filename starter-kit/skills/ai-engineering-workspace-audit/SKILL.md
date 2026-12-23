@@ -69,6 +69,13 @@ audit/consolidation.
    rules a script enforces and an agent reviews, and
    `make graph-impact NODE=<token>` what cites any one artifact. It sees typed
    links only — prose mentions still need the reading in step 1.
+7. Let the tool check its own files where it can. The result is input for
+   Phase 1, not the verdict. Claude Code: `claude plugin validate
+   .claude/skills`, then the same for `.claude/agents` and
+   `.claude/commands`, names a header it cannot read; the user can also run
+   `/doctor prompt-audit`, which reports instructions that are outdated,
+   that contradict each other or that point at files which are gone. Copilot
+   CLI: `copilot skill list` ends with the skills it failed to load.
 
 ## Phase 1 — Assessment
 
