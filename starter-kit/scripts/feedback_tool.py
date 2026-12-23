@@ -372,6 +372,9 @@ def cmd_collect(args) -> int:
     elif counts["excluded"]:
         print(f"agent-feedback: excluded lines are from authors not listed in {report['authors_file']}; "
               "their text is not in the report.", file=sys.stderr)
+    if not args.no_git and _git(root, "rev-parse", "--is-shallow-repository").stdout.strip() == b"true":
+        print("agent-feedback: this is a shallow clone, so older commits were not read. "
+              "'git fetch --unshallow' brings the whole history.", file=sys.stderr)
     return 0
 
 

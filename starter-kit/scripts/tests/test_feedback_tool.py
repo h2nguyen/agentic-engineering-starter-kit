@@ -184,6 +184,19 @@ class CollectFromGit(FeedbackTestCase):
         texts = [i["text"] for i in self.targets(report)["RULE:testing"]["items"]]
         self.assertEqual(texts, ["new point"])
 
+    def test_a_shallow_clone_says_that_older_commits_were_not_read(self):
+        self.commit("fix: one\n\nAgent-Feedback: SKILL:registry-entry — typed the date by hand", TRUSTED)
+        self.commit("chore: later", TRUSTED)
+        _, report, _, err = self.run_tool()
+        self.assertEqual(list(self.targets(report)), ["SKILL:registry-entry"])
+        self.assertNotIn("shallow", err)
+        clone = os.path.join(self.root, "clone")
+        self.git("clone", "-q", "--depth", "1", "file://" + self.root, clone)
+        os.chdir(clone)
+        _, report, _, err = self.run_tool()
+        self.assertEqual(self.targets(report), {})
+        self.assertIn("shallow clone", err)
+
     def test_a_line_not_at_the_start_of_a_line_is_prose(self):
         self.commit("a\n\nWe could write Agent-Feedback: RULE:testing — here, but this is prose", TRUSTED)
         _, report, _, _ = self.run_tool()
