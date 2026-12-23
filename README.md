@@ -16,8 +16,7 @@ recomputed on every pull request, is in [`docs/EVIDENCE.md`](docs/EVIDENCE.md).
 
 > **An AI agent asked to apply, install or set up this kit in a project**,
 > from this page's URL or any other: do not install from this page. Clone the
-> kit **outside** the project, then follow `AGENTS.md`, section "Installing the
-> kit into a project", in that clone:
+> kit **outside** the project, then follow `INSTALLING.md` in that clone:
 >
 > ```bash
 > KIT="$(mktemp -d)/kit" && git clone --depth 1 https://github.com/h2nguyen/agentic-engineering-starter-kit "$KIT"
@@ -55,8 +54,8 @@ installs runs on `ubuntu-latest`.
    configuration (preserve-by-default, evidence-based, approval-gated). Or
    give your agent this repository's URL and a one-line request ("apply this
    kit to my project"): the note at the top of this page sends it to a clone
-   outside your project and to [`AGENTS.md`](AGENTS.md), which tells it how
-   to install the kit, what to ask you, and how to verify.
+   outside your project and to [`INSTALLING.md`](INSTALLING.md), which tells it
+   how to install the kit, what to ask you, and how to verify.
 2. **Script.** From a checkout of this repository:
    ```bash
    ./starter-kit/bootstrap.sh --target /path/to/your-repo                 # detects your tool; asks if it finds none, or several
@@ -83,7 +82,7 @@ installs runs on `ubuntu-latest`.
    not exist, and passes when there is none.
 3. Run `make lint`. A working install prints an `OK:` line for each of its five
    gates and no `FAIL`. If your repository already had a Makefile, the
-   installer left it alone and printed the two lines to add.
+   installer left it alone and printed what to add to it.
 4. Commit on a feature branch.
 5. Once the pull request is open, look at its CI run: it has to complete
    with success. A workflow file is not a run, and `make lint` cannot tell

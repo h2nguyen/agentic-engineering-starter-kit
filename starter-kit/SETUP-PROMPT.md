@@ -64,8 +64,8 @@ memory — all encoded as files under version control.
    ```bash
    KIT="$(mktemp -d)/kit" && git clone --depth 1 https://github.com/h2nguyen/agentic-engineering-starter-kit "$KIT"
    ```
-   Then read `$KIT/AGENTS.md`, section "Installing the kit into a project",
-   for the installer's steps. Never clone into this repository: the installer
+   Then read `$KIT/INSTALLING.md` for the installer's steps. Never clone into
+   this repository: the installer
    refuses a kit inside its target. Only where the clone is not possible (no
    network, refused), build from Appendix A.
 3. **Existing setup.** If any agent config exists, note it — Phases 2–3 will be
@@ -218,17 +218,10 @@ Appendix A.7 — the sequence:
 5. **Gap-fill** whatever the Phase 2–3 checklist covers and the existing setup
    lacks (working principles, KB, enforcement, common skills) — extending
    existing files where they exist, never creating duplicates.
-   For the shared-registry layer specifically (Appendix A.9), the sequence is:
-   `registry_tool.py init` to write `registries.json` **from the conventions
-   already on disk** (an adr-tools directory of `0001-title.md` files stays
-   exactly that; a knowledge base of `ISSUE-042` entries keeps its identifiers
-   frozen) → review what it inferred → `adopt --registry <name>` for each
-   existing artifact → chain the gates into the existing lint target with the
-   two lines bootstrap prints → confirm `make lint` **actually runs** the
-   gates (`make -n lint | grep check-registry`), because an installed gate that
-   the umbrella target never reaches is green and checks nothing. Never
-   renumber an existing record to fit a convention; change the config to fit
-   the record.
+   For the shared-registry layer (Appendix A.9) only look, and plan: which
+   changelog, knowledge base and decision records exist, and how their entries
+   are named. Step 6 brings them into the layout, because its tool arrives with
+   the installer and it changes files that exist.
    **Decisions that already live somewhere `init` cannot see** — a register
    table in a document, a wiki, a tracker label — stay there. `init` declares
    an `adr` registry whenever it finds no decision-record directory: delete
@@ -244,6 +237,18 @@ Appendix A.7 — the sequence:
    editing any pre-existing file. The installer stops at an existing workspace
    until it is told otherwise: run it with `--alongside-existing` once the
    approved plan includes installing the kit's files beside the existing ones.
+   Then the shared-registry layer, in this order:
+   1. Read `registries.json`. The installer wrote it **from the conventions
+      already on disk**: an adr-tools directory of `0001-title.md` files stays
+      exactly that, and a knowledge base of `ISSUE-042` entries keeps its
+      identifiers. Never renumber an existing record to fit a convention;
+      change this file to fit the record.
+   2. Run `registry_tool.py adopt --registry <name>` for each existing artifact.
+   3. Add the lines the installer printed for the existing Makefile.
+   4. Confirm that `make lint` **runs** the gates (`make -n lint | grep
+      check-registry`): a gate the lint target never reaches is green and
+      checks nothing.
+
    On Claude Code, a `CLAUDE.md` added beside an existing `AGENTS.md` needs the
    line `@AGENTS.md`, or Claude Code stops reading that file; the installer
    writes it. Apply as small, one-concern commits. Remediate

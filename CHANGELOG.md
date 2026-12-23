@@ -46,6 +46,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
 - A new `project-annotations.md` asks for two answers instead of six: what a ticket reference looks like, and which markers your own tooling reads out of comments. The other four are written down for a project that uses the kit's registries and gates; check that they are true in yours. An existing file is yours and stays as it is.
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
+- An agent that is asked to apply the kit is sent straight to `INSTALLING.md`. Before, it went through `AGENTS.md`, whose section only pointed on.
+- `INSTALLING.md` asks about the two weekly workflows in the report at the end, not before the first run. By then the user has seen what was installed, and a yes is one more run of the installer.
 - The template asks for no stack table: an agent reads the stack from the build files. The commands are a table of placeholders, so `make constitution` names the ones nobody filled in; `make dev`, which no install has, is gone. Every rule is complete in its row, and the list of rule files says for which work to open each. An existing constitution is yours and is not changed: compare it with `starter-kit/constitution.md.template` and take over what helps.
 - The guide opens with a reading path for newcomers, less than a quarter of its
   text, and links its sections. Its steps for a new and an existing project
@@ -138,6 +140,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The kit's README said that Claude Code asks you before it edits a file under `.claude/`. That holds in its manual mode. In auto mode a second model decides.
 - The installation instructions, the setup prompt and the installer's next steps ask an agent to run each command before it writes it down. They now name the exception: a command that deploys, publishes, deletes data or changes a database is read, not run, and written down with `not run, ask first` beside it.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
+- The setup prompt's Harmonize track no longer runs the registry tool before the step in which the installer brings it. What changes files that exist now stands after the approval.
 - The template no longer links `testing.md` and `security.md`, two files that no install has.
 - `check-ci-lint-coverage.sh` no longer takes help text for sub-targets (`lint: fmt vet ## Run all linters`), and reads prerequisites that go on after a backslash. It asked for CI steps named `##` and `\`, and did not see a sub-target on the second line.
 - Both opt-in weekly workflows use the network, not only the check for a newer

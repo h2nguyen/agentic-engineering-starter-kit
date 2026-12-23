@@ -49,7 +49,7 @@ drives the whole setup (detect tool → mine the repo → install → verify), u
 this kit when present, clones it outside the repo when it can, and carries
 fallback specs when neither works. A one-line request with the kit's URL
 works too: the note at the top of the repository's README sends the agent to
-a clone outside your project and to its `AGENTS.md`. Repos that
+a clone outside your project and to its `INSTALLING.md`. Repos that
 **already have** an agentic workspace are routed to a harmonize track:
 preserve-by-default, evidence-based keep/enhance/fix/relocate classification,
 lossless-first remediation, approval-gated changes — existing working
@@ -123,7 +123,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `CHANGELOG.md.template` | `CHANGELOG.md` | Skip if you already have one — run `registry_tool.py adopt --registry changelog` on it instead |
 | `changelog.d/` | `changelog.d/` | One fragment per change; categories are `## ` headings inside it |
 | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | One file per entry — the authored source of the KB |
-| `Makefile.template` | `Makefile` | Greenfield only — includes `registry.mk`. An existing Makefile is never touched; bootstrap prints the two lines to add, and says whether `make lint` reaches the gates yet (run it again after the edit to confirm) |
+| `Makefile.template` | `Makefile` | Greenfield only — includes `registry.mk`. An existing Makefile is never touched; bootstrap prints what to add to it, and says whether `make lint` reaches the gates yet (run it again after the edit to confirm) |
 | `ci/lint.yml.template` | `.github/workflows/lint.yml` | Adapt the runner; add the step that installs your project's dependencies; keep the step that invokes the aggregate target |
 | `ci/agent-feedback.yml.template` | `.github/workflows/agent-feedback.yml` | **Opt-in** — only with `bootstrap.sh --with-coach-schedule`, or a yes to the installer's question. Every Monday it posts the week's `Agent-Feedback:` lines as a digest on an issue labelled `agent-feedback`. On Claude Code the flag brings the coach's file too, and with an `ANTHROPIC_API_KEY` secret, or else a `CLAUDE_CODE_OAUTH_TOKEN` one from `claude setup-token` (a Claude subscription), its proposals follow on the same issue; on the other tools it is the digest alone. The key wins where both are set; the token is its maker's, with their usage limit. For the proposals a Claude model reads the repository's files; without a secret nothing leaves GitHub. It reads code and writes to issues only: no push, no branch, no pull request |
 | `ci/kit-upgrade-notice.yml.template` | `.github/workflows/kit-upgrade-notice.yml` | **Opt-in** — only with `bootstrap.sh --with-upgrade-notice`, or a yes to the installer's question. Every Monday it lists the kit's release tags and opens an issue labelled `kit-upgrade` when one is newer than `.starter-kit-version` records. It downloads no code and writes to issues only |

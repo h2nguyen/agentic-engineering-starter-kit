@@ -59,19 +59,8 @@ instead: it works without the kit.
    repository does not make it evident. Without it two rules that are about
    source load into every session
    ([Load classes](starter-kit/README.md#load-classes-of-the-rules-claude-code)).
-   Before you run it, ask the user about the two weekly workflows. They are the
-   only parts of the kit that use the network, both run on GitHub, and both
-   write to issues only:
-   - the feedback digest (`--with-coach-schedule`) posts the week's
-     `Agent-Feedback:` lines to an issue. On an install for Claude Code, once
-     the repository has an API key or a Claude subscription token as a secret, a
-     Claude model also reads the repository's files there and comments the
-     coach's proposals;
-   - the check for a newer kit (`--with-upgrade-notice`) lists the kit's release
-     tags and opens an issue when one is newer than the install records.
-
-   Add a flag only on a yes: run from you, the installer has nobody to ask, and
-   leaves both out.
+   Two weekly workflows are left out unless a flag names them. Step 10 offers
+   them to the user.
    Read what it prints: which kit it is (the `Kit:` line), what it installed,
    what it skipped because it already existed, and the next steps for this
    particular project.
@@ -156,6 +145,16 @@ instead: it works without the kit.
     - whether a CI run was seen to succeed, or that CI is not confirmed and
       why (nothing was pushed), and that the default branch needs `lint` as a
       required status check;
+    - the two weekly workflows, as a question. They are the only parts of the
+      kit that use the network, both run on GitHub, and both write to issues
+      only. The feedback digest (`--with-coach-schedule`) posts the week's
+      `Agent-Feedback:` lines to an issue. On an install for Claude Code, once
+      the repository has an API key or a Claude subscription token as a secret, a
+      Claude model also reads the repository's files there and comments the
+      coach's proposals. The check for a newer kit (`--with-upgrade-notice`)
+      lists the kit's release tags and opens an issue when one is newer than the
+      install records. Only on a yes, run the installer again with that flag and
+      commit what it adds;
     - on Claude Code, which rules are bound to which paths, and that what
       really loads has to be checked in a new session with the
       `rule-load-check` skill: this session cannot see the rules it installed.
