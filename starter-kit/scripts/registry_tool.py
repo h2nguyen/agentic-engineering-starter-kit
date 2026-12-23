@@ -1026,6 +1026,50 @@ def load_allowlist(root: str) -> set[frozenset]:
     return pairs
 
 
+def changelog_fragment_problems(reg: Registry) -> list[str]:
+    """What is wrong with the fragments of a changelog.
+
+    Bullets carry no identifier; the path is the only key, and git already
+    guarantees paths are unique. What can go wrong instead is placement: a
+    fragment under a mistyped category directory is never scanned by the
+    generator, so the bullet simply never appears — no conflict, no error, no
+    missing-line symptom. That is the silent loss this whole design exists to
+    remove, so every file under the tree is looked at, not only the ones the
+    generator would find. `release` asks too: it makes what it reads permanent.
+    """
+    problems = []
+    for path in fragment_paths(reg):
+        try:
+            read_fragment(reg, path)
+            sections = parse_changelog_fragment(reg, path)
+        except RegistryError as exc:
+            problems.append(str(exc))
+            continue
+        if any("<what an operator" in b for bs in sections.values() for b in bs):
+            problems.append(
+                f"{reg.rel(path)}:1 — still contains the template "
+                f"placeholder bullet. Replace it with what changed. "
+                f"See {reg.rule_pointer}."
+            )
+        if not sections:
+            problems.append(
+                f"{reg.rel(path)}:1 — no bullets under any "
+                f"category, so this fragment contributes nothing.\n"
+                f"  Add '## <category>' with at least one '- ' bullet, "
+                f"or delete the file. See {reg.rule_pointer}."
+            )
+    for path in stray_changelog_paths(reg):
+        problems.append(
+            f"{reg.rel(path)}:1 — this fragment is nested in a "
+            f"subdirectory, where the generator never looks, so its "
+            f"bullets would silently never reach the changelog.\n"
+            f"  Move it directly into {reg.fragments}/ and put the "
+            f"category as a '## ' heading inside the file.\n"
+            f"  See {reg.rule_pointer}."
+        )
+    return problems
+
+
 def cmd_check(args) -> int:
     registries, root, _ = load_registries(args)
     allowlist = load_allowlist(root)
@@ -1034,50 +1078,9 @@ def cmd_check(args) -> int:
     for reg in registries:
         paths = fragment_paths(reg)
         if reg.kind == "changelog":
-            # Bullets carry no identifier; the path is the only key, and git
-            # already guarantees paths are unique. What can go wrong instead is
-            # placement: a fragment under a mistyped category directory is
-            # never scanned by the generator, so the bullet simply never
-            # appears — no conflict, no error, no missing-line symptom. That is
-            # the silent loss this whole design exists to remove, so the gate
-            # looks at every file under the tree, not only the ones the
-            # generator would find.
-            for path in paths:
-                try:
-                    read_fragment(reg, path)
-                    sections = parse_changelog_fragment(reg, path)
-                except RegistryError as exc:
-                    failures += 1
-                    print(f"FAIL: {exc}", file=sys.stderr)
-                    continue
-                if any("<what an operator" in b for bs in sections.values() for b in bs):
-                    failures += 1
-                    print(
-                        f"FAIL: {reg.rel(path)}:1 — still contains the template "
-                        f"placeholder bullet. Replace it with what changed. "
-                        f"See {reg.rule_pointer}.",
-                        file=sys.stderr,
-                    )
-                if not sections:
-                    failures += 1
-                    print(
-                        f"FAIL: {reg.rel(path)}:1 — no bullets under any "
-                        f"category, so this fragment contributes nothing.\n"
-                        f"  Add '## <category>' with at least one '- ' bullet, "
-                        f"or delete the file. See {reg.rule_pointer}.",
-                        file=sys.stderr,
-                    )
-            for path in stray_changelog_paths(reg):
+            for problem in changelog_fragment_problems(reg):
                 failures += 1
-                print(
-                    f"FAIL: {reg.rel(path)}:1 — this fragment is nested in a "
-                    f"subdirectory, where the generator never looks, so its "
-                    f"bullets would silently never reach the changelog.\n"
-                    f"  Move it directly into {reg.fragments}/ and put the "
-                    f"category as a '## ' heading inside the file.\n"
-                    f"  See {reg.rule_pointer}.",
-                    file=sys.stderr,
-                )
+                print(f"FAIL: {problem}", file=sys.stderr)
             continue
 
         # 1. SHAPE first. A digit-count variant (ISSUE-7 next to ISSUE-007)
@@ -1173,9 +1176,25 @@ def cmd_release(args) -> int:
         raise RegistryError(
             f"{reg.fragments}/ holds no entries — there is nothing to release."
         )
+    problems = changelog_fragment_problems(reg)
+    if problems:
+        raise RegistryError(
+            "refusing to release these fragments — a release would make them "
+            "permanent:\n  " + "\n  ".join(problems)
+        )
     body = _render_changelog(reg, paths)
 
     current = read_text(reg.output_path)
+    version = args.version.strip()
+    if not version:
+        raise RegistryError("--version is empty")
+    bare = re.escape(version.lstrip("vV"))
+    for number, line in enumerate(current.splitlines(), 1):
+        if re.match(rf"##?\s+\[?[vV]?{bare}(?![\w.+-])", line):
+            raise RegistryError(
+                f"{reg.rel(reg.output_path)}:{number} — '{line.strip()}' is released already. "
+                f"A release is not edited: pass the next version."
+            )
     damage = changelog_layout_problems(reg, current)
     if damage:
         raise RegistryError(
@@ -1200,7 +1219,7 @@ def cmd_release(args) -> int:
             + f"\n  Then run `{reg.regen_command}`, and release again."
         )
 
-    section = [""] + f"## [{args.version}] — {date}".splitlines() + [""] + body.splitlines()
+    section = [""] + f"## [{version}] — {date}".splitlines() + [""] + body.splitlines()
     updated = "\n".join(lines[: end_index + 1] + section + lines[end_index + 1:]) + "\n"
     with open(reg.output_path, "w", encoding="utf-8") as fh:
         fh.write(updated)
@@ -1215,7 +1234,7 @@ def cmd_release(args) -> int:
     with open(reg.output_path, "w", encoding="utf-8") as fh:
         fh.write(splice(reg, current, render(reg)))
 
-    print(f"released {args.version} ({len(paths)} entries promoted)")
+    print(f"released {version} ({len(paths)} entries promoted)")
     return 0
 
 

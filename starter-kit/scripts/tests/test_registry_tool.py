@@ -452,6 +452,35 @@ class TestChangelog(RegistryTestCase):
         with self.assertRaises(rt.RegistryError):
             self.run_raw("release", "--registry", "changelog", "--version", "1.0.0")
 
+    def refuses_to_release(self, version, said):
+        before = self.read("CHANGELOG.md")
+        kept = sorted(os.listdir(os.path.join(self.root, "changelog.d")))
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("release", "--registry", "changelog", "--version", version, "--date", "2026-09-01")
+        self.assertIn(said, str(caught.exception))
+        self.assertEqual(self.read("CHANGELOG.md"), before)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "changelog.d"))), kept)
+
+    def test_release_refuses_a_version_that_is_released_already(self):
+        self.released()
+        self.fragment("2026-08-29-later.md", [("Fixed", ["Landed after the release"])])
+        self.refuses_to_release("1.0.0", "'## [1.0.0] — 2026-08-28' is released already")
+        self.refuses_to_release("v1.0.0", "is released already")
+        self.refuses_to_release(" ", "--version is empty")
+
+    def test_release_accepts_what_only_looks_like_a_released_version(self):
+        # A pre-release's final version, a longer number, and a patch of an
+        # older line after a newer one are all ordinary.
+        for version in ("1.0.0-rc.1", "1.0.0", "1.0.01", "2.0.0", "1.0.2"):
+            self.fragment("2026-08-29-next.md", [("Fixed", [f"Shipped in {version}"])])
+            self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", version), 0)
+
+    def test_release_refuses_what_check_refuses(self):
+        self.run_tool("new", "--registry", "changelog", "--title", "Unfinished", "--date", "2026-08-29")
+        self.refuses_to_release("1.0.0", "placeholder")
+        self.write("changelog.d/2026-08-29-unfinished.md", "# Only a title\n\nNotes nobody would see again.\n")
+        self.refuses_to_release("1.0.0", "contributes nothing")
+
     # What a merge can leave outside the region. Regenerating repairs only the
     # region, so each of these must fail the drift check AND `generate`.
 
