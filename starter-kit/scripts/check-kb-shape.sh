@@ -88,7 +88,7 @@ awk -v entry="## ${PREFIX}-" -v kb="$KB" '
   /BEGIN GENERATED: / { inside = 1; fence = ""; comment = 0 }
   /END GENERATED: / { inside = 0; fence = "" }
   { own = region && !inside }
-  own && fence == "" && /^ *<!--/ && !/-->/ { comment = 1 }
+  own && fence == "" && /^[ \t]*<!--/ && !/-->/ { comment = 1 }
   comment {
     if (/-->/) comment = 0
     if (/^(## |[*][*]Related:)/) print ""; else print

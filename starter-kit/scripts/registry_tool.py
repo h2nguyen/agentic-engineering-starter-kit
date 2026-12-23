@@ -67,8 +67,8 @@ DEFAULT_CATEGORIES = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Sec
 VERSION_HEADING = re.compile(r"##?\s|###\s+\[?v?\d+\.\d")
 # The same with other marks: "**1.2.0**", "#### 1.2.0", "Version 1.2.0" underlined.
 VERSION_LINE = re.compile(r"[^\w|>]*(?:(?:version|release)\s+)?v?\d+\.\d", re.I)
-# One that a code block does not turn into a comment of the code.
-VERSION_NUMBER = re.compile(r"#{1,3}\s+\[?v?\d+\.\d")
+# One that a code block does not turn into a comment of the code, as "# python 3.11" is.
+VERSION_NUMBER = re.compile(r"(?:#{1,3}|##\s+\w+)\s+\W*v?\d+[.-]\d", re.I)
 RULE_LINE = re.compile(r" {0,3}([-*_])(?:[ \t]*\1){2,}[ \t]*$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -1718,7 +1718,7 @@ def cmd_adopt(args) -> int:
         if stop < len(lines) and not re.search(r"\d", lines[stop]):
             said.append(
                 f"note: [Unreleased] ends above '{lines[stop].strip()}' in line {stop + 1}, and what is below "
-                f"that line was left as it is; put entries that are not released yet into a file under {reg.fragments}/"
+                f"that line was left as it is; move entries that are not released yet into a file under {reg.fragments}/"
             )
         moved: list[str] = []
         kept: list[str] = []   # stays in the changelog, below the region
@@ -1736,14 +1736,12 @@ def cmd_adopt(args) -> int:
         while at < stop:
             line, (last, kind) = lines[at], blocks.get(at, (at, ""))
             block, number, at = lines[at:last + 1], at + 1, last + 1
-            if line[:2] in ("- ", "* ", "+ "):
-                margin = ""
+            own = re.match(r"(\s*)[-*+] ", line)
+            if own and (not in_bullet or own[1] != margin and margin.startswith(own[1])):
+                margin, line = own[1], line[len(own[1]):]  # a list that begins, or one further left
             elif in_bullet and margin and line.startswith(margin):
                 block = [l[len(margin):] if l.startswith(margin) else l for l in block]
                 line = block[0]
-            elif not in_bullet and re.match(r"\s+[-*+] ", line):
-                margin = line[:len(line) - len(line.lstrip())]
-                line = line.lstrip()
             in_it = in_bullet and line[:1].isspace()
             if kind and in_it:
                 moved.extend(block)
@@ -1799,7 +1797,8 @@ def cmd_adopt(args) -> int:
                     f"{rel}:{number} — '{line.strip()}' reads as the heading of a version, and what is "
                     f"below it would be filed under [Unreleased].\n"
                     f"  If it is one, write '## {line.strip('#*_ ')}'; the versions below it can stay as they "
-                    f"are. If it is an entry, start it with '- '. Then run adopt again. Nothing was changed."
+                    f"are. If it is an entry, start it with '- '; if it belongs to the bullet above, indent it by "
+                    f"two spaces. Then run adopt again. Nothing was changed."
                 )
             elif after_bullet and re.match(r"[^\s#>|`~]", line):
                 moved.append(f"  {line}")  # Markdown reads this as the bullet's next line
@@ -1827,7 +1826,7 @@ def cmd_adopt(args) -> int:
         if count:
             if os.path.exists(fragment):
                 raise RegistryError(f"{reg.rel(fragment)} already exists — adopt would overwrite it")
-            planned.append((fragment, "# Migrated from CHANGELOG.md [Unreleased]\n\n" + "\n".join(moved).rstrip() + "\n"))
+            planned.append((fragment, "# Migrated from CHANGELOG.md [Unreleased]\n\n" + "\n".join(moved).strip() + "\n"))
             said.append(f"moved {count} bullets into {reg.rel(fragment)}")
             if prose:
                 said.append(f"note: {len(prose)} line(s) of prose under [Unreleased] kept as comments in "
@@ -1853,8 +1852,13 @@ def cmd_adopt(args) -> int:
                 f"re-run adopt."
             )
         level = lines[heads[0]].split(" ", 1)[0]
-        said.extend(f"note: '{l}' in line {i + 1} is in a code block or comment above the first entry, and stays there"
-                    for i, l in enumerate(lines[:heads[0]]) if pattern.match(l))
+        samples = [f"'{l}' in line {i + 1}" for i, l in enumerate(lines[:heads[0]]) if pattern.match(l)]
+        if samples:
+            said.append(
+                f"note: taken for a sample, because it is in a code block or comment above the first entry, and "
+                f"left there: {', '.join(samples)}. If one is an entry, nobody closed the block above it: take "
+                f"this adoption back with git, close the block, and run adopt again"
+            )
         names_one = re.compile(rf"#{{1,6}}\s+[\W_]*{re.escape(reg.id_prefix)}-\d", re.I)
         unread = [f"  {reg.rel(reg.output_path)}:{i + 1} — {l}" for i, l in enumerate(lines)
                   if names_one.match(l) and i not in heads and i not in hidden]

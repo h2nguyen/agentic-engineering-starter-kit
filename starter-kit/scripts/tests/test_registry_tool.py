@@ -1895,6 +1895,9 @@ class TestAdoptTolerance(RegistryTestCase):
             with self.subTest(opened):
                 self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n\n{opened}\nnever closed\n\n{released}", 7, "'## [1.0.0]'")
                 self.refused(f"# C\n\n{opened}\nnever closed\n\n## [Unreleased]\n\n- New.\n\n{released}", 3, "'## [Unreleased]'")
+        for heading in ("## Version 1.0.0", "## 2025-01-01", "## [2025-01-01]", "## ledger v1.0.0", "## **1.0.0**", "# 1.0.0", "### 1.0.0"):
+            with self.subTest(heading):
+                self.refused(f"# C\n\n## [Unreleased]\n\n- New.\n```\nnever closed\n\n{heading}\n\n- Old:\n```\nx\n```\n", 6, heading)
         # Control: a sample, indented as the message says.
         self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- New form:\n\n  ```\n  ## [1.0.0]\n  ```\n\n## [0.9.0]\n\n- Old.\n")
         self.assertEqual(self.adopt()[0], 0)
@@ -1939,6 +1942,14 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertEqual(self.adopt()[0], 0)
         self.assertIn("- New shape:\n\n  ```yaml\n  server:\n    port: 1\n  ```\n- Export:\n\n  one row per account.\n",
                       self.read("CHANGELOG.md"))
+
+    def test_a_bullet_further_left_begins_a_list_of_its_own(self):
+        # Its paragraph and its sub-bullets kept one space too many or too few.
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n  * One\n * Two\n\n   more of two.\n   * part\n\n## [1.0.0]\n\n- Initial.\n")
+        self.assertEqual(self.adopt()[0], 0)
+        self.assertIn("- One\n- Two\n\n  more of two.\n  * part\n", self.read("CHANGELOG.md"))
+        fragment = self.read("changelog.d/2026-09-03-migrated-from-changelog.md")
+        self.assertTrue(fragment.startswith("# Migrated from CHANGELOG.md [Unreleased]\n\n## Added\n"), fragment)
 
     def test_a_table_row_that_begins_with_a_number_is_no_version(self):
         self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- Supported:\n\n| Version | Python |\n|---|---|\n| 1.2 | 3.9 |\n\n"
@@ -2026,6 +2037,18 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
         self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
         self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), ["001-first.md"])
         self.assertTrue(self.read("KB.md").startswith(sample + "<!-- BEGIN GENERATED: kb"))
+
+    def test_what_stays_in_the_introduction_is_said(self):
+        # Above the first entry a block may be a sample, or one that nobody closed:
+        # then it holds real entries, and no gate would say that they stayed behind.
+        entry = "## ISSUE-00{0}: E{0}\n\n**Symptom:** a.\n\n```bash\nrun\n```\n\n**Fix:** b.\n\n"
+        self.write("KB.md", "# KB\n\n```\nnever closed\n\n" + "".join(entry.format(n) for n in (1, 2, 3)))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.run_raw("adopt", "--registry", "kb")
+        self.assertEqual(sorted(os.listdir(os.path.join(self.root, "kb.d"))), ["002-e2.md", "003-e3.md"])
+        self.assertIn("'## ISSUE-001: E1' in line 6", out.getvalue())
+        self.assertIn("If one is an entry", out.getvalue())
 
     def test_an_entry_behind_a_block_nobody_closed_is_named(self):
         # It was filed inside the entry above, and its number was given away again.
