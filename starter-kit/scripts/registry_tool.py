@@ -177,7 +177,7 @@ class Registry:
                 r"^%s(\d{4}-\d{2}-\d{2})-([a-z0-9]+(?:-[a-z0-9]+)*)$" % head
             )
         # The number is the identifier; the rest of the name is the author's.
-        return re.compile(r"^%s(\d{%d})-(.+)$" % (head, self.id_width))
+        return re.compile(r"^%s(\d{%d})[-_](.+)$" % (head, self.id_width))
 
     def id_for(self, path: str) -> str:
         """Derive the identifier from the fragment filename.
@@ -834,7 +834,7 @@ def next_number(reg: Registry) -> str:
         # the allocator must not count on from it in the meantime.
         if stem.startswith(reg.filename_prefix) and starts_with_date(stem[len(reg.filename_prefix):]):
             continue
-        match = re.match(head + r"(\d+)-", stem)
+        match = re.match(head + r"(\d+)[-_]", stem)
         if match:
             highest = max(highest, int(match.group(1)))
     return str(highest + 1).zfill(reg.id_width)
@@ -1249,7 +1249,7 @@ def _infer_numbered_convention(paths: list[str]) -> tuple[str, int] | None:
     seen: set[tuple[str, int]] = set()
     for path in paths:
         stem = os.path.splitext(os.path.basename(path))[0]
-        match = re.match(r"^([A-Za-z]+[-_])?(\d+)-", stem)
+        match = re.match(r"^([A-Za-z]+[-_])?(\d+)[-_]", stem)
         if not match:
             return None
         # A date is not a 4-digit number. Read as one, every record of a year

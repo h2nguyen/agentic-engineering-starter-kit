@@ -155,7 +155,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   folder, and the first `make lint` failed on every file in it. Now the front
   matter is skipped, `index.md` and MADR's template files are not read as
   records, and a numbered record may carry any title in its name, capitals
-  included. You get this by copying the scripts, upgrade step 2. A folder that
+  included, and an underscore after the number (`0001_use_postgresql.md`). You
+  get this by copying the scripts, upgrade step 2. A folder that
   an earlier version declared with the wrong names needs
   `registry_tool.py init --force`, or its entry in `registries.json` corrected.
 - One file without a number among numbered decision records no longer makes the

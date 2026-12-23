@@ -1195,6 +1195,16 @@ class TestInit(unittest.TestCase):
         self.assertEqual(adr["id_width"], 4)
         self.assertEqual(adr["id_scheme"], "numeric")
 
+    def test_numbered_records_with_underscores_keep_their_names(self):
+        record = "# t\n\n## Status\nA\n## Context\nc\n## Decision\nd\n## Consequences\ne\n"
+        self.write("docs/adr/0001_use_postgresql.md", record)
+        self.write("docs/adr/0002_drop_xml.md", record)
+        adr = self.registry(self.init(), "adr")
+        self.assertEqual((adr["id_scheme"], adr["id_width"], adr["filename_prefix"]), ("numeric", 4, ""))
+        self.assertEqual(rt.main(["check", "--registry", "adr"]), 0)
+        rt.main(["new", "--registry", "adr", "--title", "Third"])
+        self.assertIn("0003-third.md", os.listdir("docs/adr"))
+
     def test_madr_prefixed_naming_is_inferred(self):
         self.write("docs/adr/adr-0007-thing.md", "# t\n\n## Status\nA\n## Context\nc\n## Decision\nd\n## Consequences\ne\n")
         adr = self.registry(self.init(), "adr")
