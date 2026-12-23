@@ -123,9 +123,15 @@ echo "=== brownfield: existing workspace + populated registries ==="
 # This repository had a constitution and no kit. It is a first install, and
 # its reader needs the first-install steps — not to be told that the kit was
 # already here and that the way forward is the upgrade procedure.
-! grep -q 'Upgrading an existing install' "$WORK/bootstrap.log" && grep -q "Fill in the constitution" "$WORK/bootstrap.log" \
+! grep -q 'Upgrading an existing install' "$WORK/bootstrap.log" && grep -q "Fill in what only this project can supply" "$WORK/bootstrap.log" \
   && ok "a first install into a repository with its own constitution gets the first-install steps" \
   || bad "a first install into a repository with its own constitution is treated as a re-run of the kit"
+# That constitution is the project's. It has no placeholder of the kit's to
+# replace, and nobody may change it unasked.
+grep -q 'CLAUDE.md was already here and was left untouched' "$WORK/bootstrap.log" \
+  && ! grep -q 'CLAUDE.md: replace every <placeholder>' "$WORK/bootstrap.log" \
+  && ok "and is not told to fill in placeholders the kit did not write" \
+  || bad "the steps ask to fill in the placeholders of a constitution the project already had"
 
 # The hint that matters here: these two files are hand-maintained, were kept,
 # and are exactly what `adopt` is for. (A re-run on generated files must NOT
@@ -133,6 +139,35 @@ echo "=== brownfield: existing workspace + populated registries ==="
 grep -q 'adopt --registry changelog' "$WORK/bootstrap.log" && grep -q 'adopt --registry debugging-kb' "$WORK/bootstrap.log" \
   && ok "bootstrap points the hand-maintained changelog and knowledge base at adopt" \
   || bad "bootstrap kept a hand-maintained registry and did not say how to adopt it"
+
+# The steps are followed from top to bottom, so they have to work in that
+# order. `make constitution` stood above the lines that define it, and an
+# agent that ran the list met "No rule to make target".
+follow() { # $1 = repository, $2 = the installer's output → the first command that failed, or nothing
+  local line ran=0
+  while IFS= read -r line; do
+    line="${line#         }"
+    case "$line" in
+      include\ *|lint:*) printf '%s\n' "$line" >> "$1/Makefile" ;;
+      ./scripts/*|make\ *)
+        # What only a person can supply, supplied before the step that checks it.
+        [ "$line" != "make constitution" ] || sed_i 's/<fill in[^>]*>/none/g' "$1/.claude/rules/project-annotations.md"
+        ran=$((ran + 1))
+        ( cd "$1" && bash -c "$line" ) > "$WORK/follow.out" 2>&1 \
+          || { echo "'$line' failed: $(grep -v '^  ok' "$WORK/follow.out" | tail -1)"; return; } ;;
+    esac
+  done < <(sed -n '/^Next steps:/,/gh run list/p' "$2" | grep '^         [^ ]')
+  [ "$ran" -ge 3 ] || echo "only $ran of the printed commands stand on a line of their own"
+}
+F="$WORK/followed"; cp -R "$R" "$F"
+followed="$(follow "$F" "$WORK/bootstrap.log")"
+[ -z "$followed" ] && ok "every command the installer printed works, run from the first step to the last" \
+  || bad "following the printed steps in order: $followed"
+_dry="$( cd "$F" && make -n lint 2>/dev/null || true )"
+case "$_dry" in
+  *fmt\ ok*check-registry-drift.sh*|*check-registry-drift.sh*fmt\ ok*) ok "and 'make lint' then runs the kit's gates beside the project's own" ;;
+  *) bad "after the printed steps 'make lint' does not run both the kit's gates and the project's" ;;
+esac
 
 # 1. Nothing pre-existing was modified (only additions; .gitattributes appended).
 modified="$(git -C "$R" status --short | grep -E '^ M|^M ' | grep -v '.gitattributes' || true)"
@@ -227,6 +262,9 @@ printf 'include registry.mk\n.PHONY: lint fmt test\nlint: registry-drift registr
 grep -q "does not reach: graph-links$" "$WORK/rerun-unchained.log" \
   && ok "a re-run names the one gate the repository's own lint target does not reach" \
   || bad "a re-run does not say that lint misses graph-links"
+grep -q '^         lint: graph-links$' "$WORK/rerun-unchained.log" && ! grep -q 'include registry.mk' "$WORK/rerun-unchained.log" \
+  && ok "and prints the one line that is missing, not the include the Makefile has" \
+  || bad "a re-run on a Makefile that includes registry.mk prints the include line again"
 git -C "$R" checkout -q -- Makefile
 "$BOOTSTRAP" --tool claude --target "$R" > "$WORK/rerun-chained.log" 2>&1
 grep -q "already reaches every gate" "$WORK/rerun-chained.log" && ! grep -q 'include registry.mk' "$WORK/rerun-chained.log" \

@@ -121,9 +121,15 @@ grep -q 'Upgrading an existing install' "$WORK/run2.log" \
   || bad "a re-run reads like a first install and never mentions upgrading"
 ! grep -q 'Upgrading an existing install' "$WORK/run1.log" \
   && ok "and a first install does not" || bad "a first install talks about upgrading"
-! grep -q "Fill in the constitution" "$WORK/run2.log" \
+grep -q "replace every <placeholder>" "$WORK/run1.log" && ! grep -q "replace every <placeholder>" "$WORK/run2.log" \
   && ok "and a re-run does not repeat the first-install steps" \
   || bad "a re-run tells a repository that has the kit to fill in the constitution again"
+# An agent is sent to the file that has the rest of the procedure, and to the
+# step it is at: not to a page that sends it on.
+guide="$(sed -n '/Installed by an agent/{n;s/^ *\(.*\):$/\1/p;}' "$WORK/run1.log")"
+[ -f "$guide" ] && grep -q '^5\. \*\*Run the installer' "$guide" && grep -q "after step 5, 'Run the installer'" "$WORK/run1.log" \
+  && ok "an agent is sent to the step after 'Run the installer', in the file that has it" \
+  || bad "the file an agent is sent to does not have the step the installer names: '$guide'"
 # A workflow file is not a run. An install was "finished" with lint green and
 # every CI run aborted before its first step, on an unprotected default
 # branch. The installer cannot see a run; it can say that one has to be seen.

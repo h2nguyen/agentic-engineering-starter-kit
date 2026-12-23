@@ -778,74 +778,20 @@ if [ ${#SKIPPED[@]} -gt 0 ]; then
 fi
 echo ""
 echo "Next steps:"
-if [ "$RERUN" -eq 0 ] && [ -f "$_kit_repo/AGENTS.md" ]; then
-  echo "  Run by an agent? What this install still owes — the questions to ask, what to fill"
-  echo "  in, the checks and the report — is in $_kit_repo/AGENTS.md,"
-  echo "  section 'Installing the kit into a project'. Read it before you go on."
-fi
-if [ "$ALONGSIDE" -eq 1 ] && [ "$TOOL" != claude ] && [ -f "$TARGET/$CONSTITUTION" ]; then
-  # Off Claude Code a rule is read because the constitution links it. One the
-  # project already had does not link the kit's, so nothing would read them.
-  _unlinked=""
-  for _r in "$TARGET/$RULES_DIR"/*.md; do
-    [ -f "$_r" ] || continue
-    grep -qF "agent-rules/$(basename "$_r")" "$TARGET/$CONSTITUTION" || _unlinked="$_unlinked $(basename "$_r")"
+# Numbered as they apply here, in an order that works from top to bottom: a
+# target a step runs exists before that step.
+_step=0
+step() { _step=$((_step + 1)); echo "  $_step. $1"; }
+kept() { # $1 = target-relative path: was this file here before this run?
+  local _entry
+  for _entry in ${SKIPPED[@]+"${SKIPPED[@]}"}; do
+    case "$_entry" in "$1 (already exists"*) return 0 ;; esac
   done
-  if [ -n "$_unlinked" ]; then
-    echo "  $CONSTITUTION was already here and links none of these rules, so no session reads them:"
-    for _n in $_unlinked; do echo "      $RULES_DIR/$_n"; done
-    echo "  Link each from $CONSTITUTION, with the user's approval: it is their file. The kit's"
-    echo "  constitution.md.template shows the index. 'make constitution' fails until it links them."
-  fi
-fi
-if [ "$RERUN" -eq 1 ]; then
-  # A re-run is read by someone adding the Level-4 layer or moving to a newer
-  # kit. The first-install steps are done, and repeating them hides the one
-  # thing this reader needs to know.
-  echo "  This repository already had the kit, so this run only ADDED what was missing"
-  echo "  (the 'Installed' list above, if any). No file that was already here was changed —"
-  echo "  not your rules, and not the kit's own scripts."
-  echo "  1. To move those to this version of the kit, follow 'Upgrading an existing install'"
-  echo "     in $KIT_DIR/README.md. Which kit this repository records, what this one"
-  echo "     has that it lacks, and the changelog entries in between:"
-  echo "         $KIT_DIR/kit-status.sh --target $TARGET"
-  echo "  2. Run 'make lint'."
-  if [ "$RECORD_NOTE" = existing-install ]; then
-    echo "  $VERSION_RECORD was NOT written. This repository had the kit before this run, and"
-    echo "  the run replaced none of its files, so a record naming this kit would be false. The"
-    echo "  report above names the release the files match; the last upgrade step,"
-    echo "  'kit-status.sh --record', writes the record once the files bear it out."
-  fi
-  if [ ${#INSTALLED[@]} -gt 0 ]; then
-    echo "  If a path under 'Installed' is one you had deleted on purpose, this run could not"
-    echo "  know: delete it again and add the path to $DECLINE_LIST at the repository root —"
-    echo "  one per line, '# reason' after it; a directory covers everything beneath it. The"
-    echo "  installer then leaves it out, on every later run."
-  fi
-else
-  echo "  1. Fill in the constitution's <placeholders> (find them: grep -n '<' $CONSTITUTION)."
-  echo "     The template shows example rows, commands and links. Keep what your project has,"
-  echo "     and delete the rest: a command that does not run, a stack row with nothing in it,"
-  echo "     a link to a rule file that was not installed. Run a command before you keep it."
-  echo "     Then $RULES_DIR/project-annotations.md, the project's half of the comments rule:"
-  echo "     every '<fill in: …>' in it — what the rule's pointers stand for here, and the markers"
-  echo "     your own tooling reads out of comments. The rule itself is used as shipped; edit"
-  echo "     nothing in it. ('make registry-list' prints the identifier shapes this repo declares;"
-  echo "     see 'Adopting the comments-and-annotations rule' in $KIT_DIR/README.md.)"
-  echo "  2. Optional: enable further generic skills — the catalog is $KIT_DIR/skills/common-catalog.md"
-  echo "     (in the kit, not in this repository)."
-  echo "     A skill installed here ($SKILLS_DIR/) that your team already has from elsewhere — an"
-  echo "     organisation plugin, say — is a duplicate: delete the kit's copy and list its path in"
-  echo "     $DECLINE_LIST ('# reason' after it), or a later run of this installer puts it back."
-  echo "  3. Run 'make constitution'. It fails, naming the line, for as long as $CONSTITUTION"
-  echo "     links to a file that does not exist, or it or project-annotations.md still carries a"
-  echo "     template <placeholder> — 'make lint' does not check either, so a green lint does not"
-  echo "     mean step 1 is done."
-  echo "     Then run 'make lint' — the registry gates, the knowledge-base shape check, the"
-  echo "     typed-link gate and the CI-coverage check are already chained into it, and"
-  echo "     the installed workflow invokes that same target so nothing can fall out of CI."
-fi
-if [ "$MAKEFILE_KEPT" -eq 1 ]; then
+  return 1
+}
+say_makefile() {
+  local _dry_lint _unchained _gate
+  [ "$MAKEFILE_KEPT" -eq 1 ] || return 0
   # Capture before matching: `grep -q` exits at its first hit, and under
   # `pipefail` the SIGPIPE that kills `make` becomes the pipeline's status, so
   # a correctly chained lint target would be reported to the user as unchained.
@@ -857,113 +803,196 @@ if [ "$MAKEFILE_KEPT" -eq 1 ]; then
     if [ "${_dry_lint#*check-$_gate.sh}" = "$_dry_lint" ]; then _unchained="$_unchained $_gate"; fi
   done
   if [ -z "$_unchained" ]; then
-    echo "     Your existing Makefile was left untouched, and 'make lint' already reaches every gate."
-  else
-    echo "     Your existing Makefile was left untouched, and its 'make lint' does not reach:$_unchained"
-    echo "     Chain the gates in with two lines (registry.mk is installed next to it):"
-    echo "         include registry.mk"
-    echo "         lint: registry-drift registry-ids kb-shape graph-links ci-lint-coverage <your existing prerequisites>"
-    echo "     Keep your own test target among the prerequisites. Those two lines are all"
-    echo "     that is required. Optional: the kit's own suites are the target 'registry-test';"
-    echo "     add it to the same line to run them with every lint, as the installed Makefile"
-    echo "     does for a repository that had none."
-    echo "     Until then 'make lint' passes without running them;"
-    echo "     check-ci-lint-coverage.sh reports exactly that once it is chained in."
+    echo "  Your Makefile was left untouched, and 'make lint' already reaches every gate."
+    return 0
   fi
-fi
-if [ "$TOOL" = claude ] && ! grep -q 'workspace-graph.py' "$TARGET/.claude/settings.json" 2>/dev/null; then
-  echo "     .claude/settings.json was left untouched, and it does not register the workspace-graph"
-  echo "     hook (.claude/hooks/workspace-graph.py): the agent is not told what cites a file it"
-  echo "     edits, nor held once when a typed link breaks. To switch that on, add these two entries"
-  echo "     inside its \"hooks\" object (the whole file to compare with: $KIT_DIR/settings.json.template):"
+  step "Connect the kit's gates to your Makefile. Its 'make lint' does not reach:$_unchained"
+  if make -n -C "$TARGET" registry-drift >/dev/null 2>&1; then
+    echo "     Add this line at the end of it:"
+  else
+    echo "     Add these two lines at the end of it (registry.mk was installed beside it):"
+    echo "         include registry.mk"
+  fi
+  echo "         lint:$_unchained"
+  echo "     The 'lint' line you have stays as it is: make runs what both lines name. Optional: add"
+  echo "     'registry-test' to the new line to run the kit's own tests with every lint."
+}
+say_adopt() {
+  local _file _reg
+  for _file in CHANGELOG.md docs/DEBUGGING-KNOWLEDGE-BASE.md; do
+    # Only a file that was kept AND is still hand-maintained needs adopting. A
+    # re-run keeps the files an earlier run generated, and those already carry
+    # the generated region.
+    kept "$_file" && ! grep -q 'BEGIN GENERATED:' "$TARGET/$_file" 2>/dev/null || continue
+    _reg=changelog; [ "$_file" = CHANGELOG.md ] || _reg=debugging-kb
+    step "Move the entries of your $_file into files of their own, one per entry:"
+    echo "         ./scripts/python.sh scripts/registry_tool.py adopt --registry $_reg"
+    echo "     No entry is lost and every identifier stays. The drift gate fails until this is done."
+  done
+}
+say_settings() {
+  [ "$TOOL" = claude ] && [ -f "$TARGET/.claude/settings.json" ] \
+    && ! grep -q 'workspace-graph.py' "$TARGET/.claude/settings.json" || return 0
+  step "Register the workspace-graph hook in .claude/settings.json, if the user agrees: the file is"
+  echo "     theirs and was left untouched. The hook tells the agent what cites a file it edits, and"
+  echo "     holds a turn once when a typed link broke. Add these two entries inside \"hooks\""
+  echo "     (the whole file to compare with: $KIT_DIR/settings.json.template):"
   echo '         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit", "timeout": 20}]}],'
   echo '         "Stop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop", "timeout": 30}]}]'
-fi
-for _kept in CHANGELOG.md docs/DEBUGGING-KNOWLEDGE-BASE.md; do
-  # Guard on the count: under `set -u`, bash 3.2 (macOS) treats the expansion
-  # of an EMPTY array as an unbound variable, and a fresh install skips nothing.
-  # Only a file that was kept AND is still hand-maintained needs adopting. A
-  # re-run keeps the files an earlier run generated, and those already carry
-  # the generated region.
-  if [ ${#SKIPPED[@]} -gt 0 ] && printf '%s\n' "${SKIPPED[@]}" | grep -q "^$_kept " \
-     && ! grep -q 'BEGIN GENERATED:' "$TARGET/$_kept" 2>/dev/null; then
-    _reg=changelog; [ "$_kept" = docs/DEBUGGING-KNOWLEDGE-BASE.md ] && _reg=debugging-kb
-    echo "     Your existing $_kept was left untouched. Bring it into the layout with"
-    echo "         ./scripts/python.sh scripts/registry_tool.py adopt --registry $_reg"
-    echo "     — it moves the current entries into fragments losslessly, keeps every"
-    echo "     identifier, and installs the generated region. The drift gate fails until then."
+}
+say_authors() {
+  # An authors list with no entry makes the feedback channel inert, on a first
+  # install and on the re-run that brought the list in. Said while it is empty.
+  [ -f "$TARGET/.agent-feedback-authors" ] \
+    && ! grep -qv '^[[:space:]]*\(#.*\)\{0,1\}$' "$TARGET/.agent-feedback-authors" || return 0
+  echo "     - .agent-feedback-authors names nobody yet, so 'make agent-feedback' reads no one's"
+  echo "       Agent-Feedback lines. List the people whose review you would accept for a rule"
+  echo "       change: a commit email or a comment login per line. Ask for them; never take them"
+  echo "       from the history."
+}
+
+if [ "$RERUN" -eq 1 ]; then
+  # A re-run is read by someone adding the Level-4 layer or moving to a newer
+  # kit. The first-install steps are done, and repeating them hides the one
+  # thing this reader needs to know.
+  echo "  This repository already had the kit, so this run only ADDED what was missing"
+  echo "  (the 'Installed' list above, if any). No file that was already here was changed —"
+  echo "  not your rules, and not the kit's own scripts."
+  step "To move those to this version of the kit, follow 'Upgrading an existing install'"
+  echo "     in $KIT_DIR/README.md. Which kit this repository records, what this one"
+  echo "     has that it lacks, and the changelog entries in between:"
+  echo "         $(printf '%q' "$KIT_DIR/kit-status.sh") --target $(printf '%q' "$TARGET")"
+  if [ "$RECORD_NOTE" = existing-install ]; then
+    echo "     $VERSION_RECORD was NOT written. This repository had the kit before this run, and"
+    echo "     the run replaced none of its files, so a record naming this kit would be false. The"
+    echo "     report above names the release the files match; the last upgrade step,"
+    echo "     'kit-status.sh --record', writes the record once the files bear it out."
   fi
-done
-# An authors list with no entry makes the feedback channel inert, on a first
-# install and on the re-run that brought the list in. Said while it is empty.
-if [ -f "$TARGET/.agent-feedback-authors" ] \
-   && ! grep -qv '^[[:space:]]*\(#.*\)\{0,1\}$' "$TARGET/.agent-feedback-authors"; then
-  echo "     .agent-feedback-authors names nobody yet, so 'make agent-feedback' reads no one's"
-  echo "     Agent-Feedback lines. List the commit emails and comment logins of the people whose"
-  echo "     review you would accept for a rule change, one per line — ask, never infer them from"
-  echo "     the history (the documentation rule, section 'Feedback to an agent')."
-fi
-if [ -f "$TARGET/$SCHEDULE_WORKFLOW" ]; then
-  echo "     $SCHEDULE_WORKFLOW posts a weekly digest of the Agent-Feedback lines to an issue."
-  echo "     GitHub runs it from the default branch only. For the coach's proposals on that issue,"
-  echo "     install the Claude GitHub App and add an ANTHROPIC_API_KEY repository secret — or, to use a"
-  echo "     Claude subscription instead, a CLAUDE_CODE_OAUTH_TOKEN secret from 'claude setup-token'. The"
-  echo "     key wins where both are set. That token is the person's who made it: its usage limit is theirs."
-elif ! declined "$SCHEDULE_WORKFLOW"; then
-  echo "     Optional: a weekly digest of the Agent-Feedback lines on an issue, with the coach's"
-  echo "     proposals when an API key is set — re-run with --with-coach-schedule to add it."
-fi
-if [ -f "$TARGET/$NOTICE_WORKFLOW" ]; then
-  echo "     $NOTICE_WORKFLOW checks once a week whether the kit has a release newer than"
-  echo "     $VERSION_RECORD records, and opens an issue when it does. It lists tag names over"
-  echo "     the network and runs none of the kit's code. GitHub runs it from the default branch only."
-elif ! declined "$NOTICE_WORKFLOW"; then
-  echo "     Optional: a weekly check for a newer kit, as an issue when there is one — re-run with"
-  echo "     --with-upgrade-notice to add it. Offline, at any time: make kit-status KIT=<kit checkout>."
-fi
-if [ "$RERUN" -eq 0 ] && [ -f "$TARGET/$VERSION_RECORD" ] && [ ${#SKIPPED[@]} -gt 0 ]; then
-  # Kit files that were here before the install stay the project's, and the
-  # record does not make them the kit's: kit-status lists them as changed here.
-  _kept_kit=""
-  for _s in "${SKIPPED[@]}"; do
-    case "$_s" in
-      *"already exists"*)
-        _p="${_s%% (*}"
-        case "$_p" in
-          scripts/*.py|scripts/check-*.sh|scripts/python.sh|scripts/tests/*|registry.mk|docs/agent-templates/*|docs/rule-reference/*|.claude/hooks/workspace-graph.py|"$SKILLS_DIR"/*|.claude/agents/agent-coach.md|.claude/commands/ai-engineering-workspace-audit.md|"$RULES_DIR"/*.md)
-            [ "$_p" = "$RULES_DIR/project-annotations.md" ] || _kept_kit="$_kept_kit $_p" ;;
-        esac ;;
-    esac
-  done
-  if [ -n "$_kept_kit" ]; then
-    echo "     $VERSION_RECORD names kit $KIT_RELEASE, but these kit files that were already here are"
-    echo "     yours, not the kit's — 'kit-status.sh' lists them as changed here:"
-    for _p in $_kept_kit; do echo "         $_p"; done
-    echo "     Merge the kit's version into each by hand if you want it."
+  if [ ${#INSTALLED[@]} -gt 0 ]; then
+    step "Is a path under 'Installed' one you had deleted on purpose? This run could not know."
+    echo "     Delete it again and add the path to $DECLINE_LIST at the repository root —"
+    echo "     one per line, '# reason' after it; a directory covers everything beneath it. The"
+    echo "     installer then leaves it out, on every later run."
   fi
+  say_makefile; say_adopt; say_settings
+  _authors="$(say_authors)"
+  if [ -n "$_authors" ]; then step "Fill in what only this project can supply:"; echo "$_authors"; fi
+  step "Run 'make lint'."
+else
+  if [ -f "$_kit_repo/INSTALLING.md" ]; then
+    echo "  Installed by an agent? Go on after step 5, 'Run the installer', of"
+    echo "  $_kit_repo/INSTALLING.md:"
+    echo "  what to ask the user, what to fill in, the checks and the report."
+  fi
+  say_makefile; say_adopt
+  step "Fill in what only this project can supply:"
+  if kept "$CONSTITUTION"; then
+    # Off Claude Code a rule is read because the constitution links it. One the
+    # project already had does not link the kit's, so nothing would read them.
+    _unlinked=""
+    if [ "$TOOL" != claude ]; then
+      for _r in "$TARGET/$RULES_DIR"/*.md; do
+        [ -f "$_r" ] || continue
+        grep -qF "agent-rules/$(basename "$_r")" "$TARGET/$CONSTITUTION" || _unlinked="$_unlinked $(basename "$_r")"
+      done
+    fi
+    echo "     - $CONSTITUTION was already here and was left untouched. Compare it with the kit's"
+    echo "       $KIT_DIR/constitution.md.template"
+    echo "       and propose to the user what it lacks for an agent. Change it only if they agree."
+    if [ -n "$_unlinked" ]; then
+      echo "       It links none of these rules, so no session reads them. Link each from it:"
+      for _n in $_unlinked; do echo "           $RULES_DIR/$_n"; done
+    fi
+  elif [ -f "$TARGET/$CONSTITUTION" ]; then
+    echo "     - $CONSTITUTION: replace every <placeholder> with what this project has, and delete the"
+    echo "       rows, commands and links that do not apply. Run a command before you write it down."
+  fi
+  if [ -f "$TARGET/$RULES_DIR/project-annotations.md" ]; then
+    echo "     - $RULES_DIR/project-annotations.md: every '<fill in: …>' in it. The comments rule it"
+    echo "       belongs to is used as shipped. How: 'Adopting the comments-and-annotations rule' in"
+    echo "       $KIT_DIR/README.md."
+  fi
+  say_authors
+  say_settings
+  step "Check it. Both commands must end without an error:"
+  echo "         make constitution"
+  echo "         make lint"
+  echo "     The first names every template <placeholder> that is still open, and every link to a file"
+  echo "     that does not exist. The second runs the kit's gates and looks at neither."
+  step "Commit on a branch. Once its pull request is open, look at the CI run:"
+  echo "         gh run list --workflow lint.yml --limit 5"
+  echo "     It must show a completed run that succeeded. No run, or one that ends within seconds,"
+  echo "     checked nothing: a workflow file is not a run. The workflow starts on a pull request and"
+  echo "     on a push to main, not on a push of another branch. Then make 'lint' a required status check"
+  echo "     on the default branch: only that keeps out a pull request CI did not check."
 fi
+say_later() {
+  local _kept_kit _s _p
+  if [ "$RERUN" -eq 0 ]; then
+    echo "  - More skills: $KIT_DIR/skills/common-catalog.md"
+    echo "    lists generic ones. It is in the kit, not in this repository."
+    echo "  - A skill in $SKILLS_DIR/ that your team also has from elsewhere, for example from a plugin:"
+    echo "    delete the kit's copy and list its path in $DECLINE_LIST, with '# reason' after it."
+    echo "    Otherwise a later run of this installer puts it back."
+    echo "  - A rule, check script, skill or reviewer of your own: the templates are in"
+    echo "    docs/agent-templates/. The table in the documentation rule says when each is due and what"
+    echo "    it must carry."
+  fi
+  if [ -f "$TARGET/$SCHEDULE_WORKFLOW" ]; then
+    echo "  - $SCHEDULE_WORKFLOW posts a weekly digest of the Agent-Feedback lines to an issue."
+    echo "    GitHub runs it from the default branch only. For the coach's proposals on that issue,"
+    echo "    install the Claude GitHub App and add an ANTHROPIC_API_KEY repository secret — or, to use a"
+    echo "    Claude subscription instead, a CLAUDE_CODE_OAUTH_TOKEN secret from 'claude setup-token'. The"
+    echo "    key wins where both are set. That token is the person's who made it: its usage limit is theirs."
+  elif ! declined "$SCHEDULE_WORKFLOW"; then
+    echo "  - A weekly digest of the Agent-Feedback lines on an issue, with the coach's proposals when an"
+    echo "    API key is set: run this again with --with-coach-schedule."
+  fi
+  if [ -f "$TARGET/$NOTICE_WORKFLOW" ]; then
+    echo "  - $NOTICE_WORKFLOW checks once a week whether the kit has a release newer than"
+    echo "    $VERSION_RECORD records, and opens an issue when it does. It lists tag names over"
+    echo "    the network and runs none of the kit's code. GitHub runs it from the default branch only."
+  elif ! declined "$NOTICE_WORKFLOW"; then
+    echo "  - A weekly check for a newer kit, as an issue when there is one: run this again with"
+    echo "    --with-upgrade-notice. Offline, at any time: make kit-status KIT=<kit checkout>."
+  fi
+  if [ "$WITH_META" -eq 0 ]; then
+    echo "  - The Level-4 layer (agent-coach, workspace-audit, workspace-graph, workspace changelog): run"
+    echo "    this again with --with-meta, once the workspace has grown (guide § 4.1 / § 5.2 / § 5.3)."
+  fi
+  if [ "$RERUN" -eq 0 ] && [ -f "$TARGET/$VERSION_RECORD" ]; then
+    # Kit files that were here before the install stay the project's, and the
+    # record does not make them the kit's: kit-status lists them as changed here.
+    _kept_kit=""
+    for _s in ${SKIPPED[@]+"${SKIPPED[@]}"}; do
+      case "$_s" in
+        *"already exists"*)
+          _p="${_s%% (*}"
+          case "$_p" in
+            scripts/*.py|scripts/check-*.sh|scripts/python.sh|scripts/tests/*|registry.mk|docs/agent-templates/*|docs/rule-reference/*|.claude/hooks/workspace-graph.py|"$SKILLS_DIR"/*|.claude/agents/agent-coach.md|.claude/commands/ai-engineering-workspace-audit.md|"$RULES_DIR"/*.md)
+              [ "$_p" = "$RULES_DIR/project-annotations.md" ] || _kept_kit="$_kept_kit $_p" ;;
+          esac ;;
+      esac
+    done
+    if [ -n "$_kept_kit" ]; then
+      echo "  - These kit files that were already here are yours and were left untouched. $VERSION_RECORD"
+      echo "    names kit $KIT_RELEASE, and 'kit-status.sh' lists them as changed here:"
+      for _p in $_kept_kit; do echo "        $_p"; done
+      echo "    Merge the kit's version into each by hand if you want it."
+    fi
+  fi
+}
+
+_later="$(say_later)"
+if [ -n "$_later" ]; then echo "  When you need it:"; echo "$_later"; fi
 if [ "$RECORD_NOTE" = unknown-kit ]; then
-  echo "     $VERSION_RECORD was not written: this starter-kit/ is a copy without the kit's"
-  echo "     CHANGELOG.md, so it cannot say which release it is. Install from a checkout of the kit"
-  echo "     to get a record, or write one later with the kit's kit-status.sh --record."
+  echo "  Note: $VERSION_RECORD was not written: this starter-kit/ is a copy without the kit's"
+  echo "  CHANGELOG.md, so it cannot say which release it is. Install from a checkout of the kit"
+  echo "  to get a record, or write one later with the kit's kit-status.sh --record."
 fi
 if [ "$KIT_DIRTY" -eq 1 ] && [ -z "$RECORD_NOTE" ] && [ "$RERUN" -eq 0 ]; then
-  echo "     Note: the kit checkout has uncommitted changes under starter-kit/. $VERSION_RECORD names"
-  echo "     its commit; 'make kit-status' will list the files that differ from that commit."
-fi
-if [ "$RERUN" -eq 0 ]; then
-  echo "  4. Grow by signal: the templates for a new rule, check script, skill and"
-  echo "     reviewer are in docs/agent-templates/ — copy one when the signal appears"
-  echo "     (the documentation rule's table says which, and what each must carry)."
-  echo "  5. See CI run. A workflow file is not a run, and no local check can tell. The installed"
-  echo "     workflow starts on a pull request and on a push to main — not on a push of this"
-  echo "     branch — so once the pull request is open, in THIS repository:"
-  echo "         gh run list --workflow lint.yml --limit 5"
-  echo "     must show a completed run that succeeded. None, or one that ends within seconds"
-  echo "     before any step, checked nothing. Until a run was seen to succeed, the handoff says"
-  echo "     that CI is not confirmed, and why."
-  echo "     Then make 'lint' a required status check on the default branch, so that a pull"
-  echo "     request CI did not check cannot be merged."
+  echo "  Note: the kit checkout has uncommitted changes under starter-kit/. $VERSION_RECORD names"
+  echo "  its commit; 'make kit-status' will list the files that differ from that commit."
 fi
 if [ "$TOOL" = claude ] && [ -n "$BOUND" ]; then
   echo "  Load classes: a rule with a 'paths:' header loads when a matching file is read or"
@@ -990,7 +1019,7 @@ if [ "$TOOL" != claude ] && [ -n "$SOURCE_PATHS" ]; then
 fi
 case "$TOOL" in
   cursor)
-    echo "  Note (cursor): rules were installed to docs/agent-rules/ and linked from AGENTS.md."
+    echo "  Note (cursor): the rules are in docs/agent-rules/. Cursor reads the ones AGENTS.md links."
     echo "  Cursor also supports scoped project rules in .cursor/rules/*.mdc — migrate there"
     echo "  if you want per-path triggers (frontmatter required; see Cursor's docs)."
     ;;
@@ -1003,9 +1032,4 @@ if [ "$TOOL" != claude ]; then
     echo "  Of the Level-4 layer the agent-coach subagent and the audit command are left out for the"
     echo "  same reason; run the ai-engineering-workspace-audit skill by name instead."
   fi
-fi
-if [ "$WITH_META" -eq 0 ]; then
-  echo "  Level-4 meta artifacts (agent-coach, workspace-audit, workspace-graph, workspace changelog) ship"
-  echo "  in the kit but are NOT day-1 defaults — install them later with --with-meta"
-  echo "  once the workspace has real mass (guide § 4.1 / § 5.2 / § 5.3)."
 fi

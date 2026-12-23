@@ -36,6 +36,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   knowledge-base entry instead of a number to type.
 - The changelog template links Keep a Changelog 2.0.0. The six categories and the
   file format are the same as in 1.1.0. Your own `CHANGELOG.md` stays as it is.
+- The steps the installer prints at the end are numbered as they apply to this project, and each works when you reach it. In a project with a Makefile, `make constitution` stood above the lines that define it, and `make lint` above the `adopt` command it needs. What can wait stands apart, under "When you need it".
+- A project that keeps its own `CLAUDE.md` or `AGENTS.md` is no longer told to fill in the placeholders of a template it did not get. It is told to compare the two, and to change its own file only if the user agrees.
+- The lines to add to an existing Makefile are only the ones it lacks. Your own `lint:` line stays as it is, because make runs what both lines name.
 - The rules that a session always loads are a third shorter. A default install
   on Claude Code loads 537 lines before the first question where it loaded 770
   (with `--source-paths`: 355 where it was 421). `comments-and-annotations`,
