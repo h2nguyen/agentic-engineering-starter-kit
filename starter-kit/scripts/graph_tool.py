@@ -93,6 +93,9 @@ PATH_TOKEN = re.compile(r"^([A-Z][A-Z0-9_]*):([A-Za-z0-9._/-]+)$")
 _LABEL_ALT = "|".join(re.escape(label) for label in LABELS)
 MARKDOWN_LINK = re.compile(r"^\*\*(%s):\*\*[ \t]*(.*)$" % _LABEL_ALT)
 COMMENT_LINK = re.compile(r"^\s*(?:#|//)\s*(%s):[ \t]+(.*)$" % _LABEL_ALT)
+# An ordinary link in the text, and what is left of a token without its link.
+INLINE_LINK = re.compile(r"\[[^\]]*\]\([^)]*\)")
+TOKEN_LIKE = re.compile(r"[A-Z][A-Z0-9_]*(?::|-\d)")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # " — why", " -- why", or a dash that ends the line because the sentence
 # continues on the next comment line.
@@ -170,7 +173,7 @@ def _is_scaffolding(rel: str) -> bool:
     neither a node nor a source of links.
     """
     parts = rel.split("/")
-    if any(part.startswith("_") for part in parts):
+    if any(part.startswith("_") or part == "node_modules" for part in parts):
         return True
     name = parts[-1]
     return name.startswith(".") or name.endswith((".template", ".pyc", ".bak", ".sedtmp"))
@@ -393,6 +396,12 @@ class Graph:
     def _read_link(self, source: Node, line_no: int, label: str, value: str) -> None:
         raw = value
         value = value.strip()
+        if label == "Related" and source.kind == "DOC":
+            # Many documents end in a "Related:" list of ordinary links. It is
+            # the project's own, and no token on it says otherwise.
+            rest, links = INLINE_LINK.subn("", value)
+            if links and not TOKEN_LIKE.search(rest):
+                return
         if label != "Related":
             # "Enforces" points into a rule and "Hands off to" carries a
             # condition, so both may say where and why. "Related" stays the
@@ -457,6 +466,11 @@ class Graph:
                 for node in self.nodes:
                     if not node.is_entry and node.path in raw:
                         lines.append(f"This line mentions {node.path} — that is {node.token}.")
+            if label == "Related" and source.kind in self.globs:
+                lines.append(
+                    f"Not one of the kit's lines? Word it another way, or name the files to read "
+                    f'under "graph": {{"nodes": {{"{source.kind}": ["<glob>"]}}}} in registries.json.'
+                )
             return reject(*lines)
 
         if label == "Hands off to" and (kind in NOT_A_HANDOFF_TARGET or targets[0].is_entry):

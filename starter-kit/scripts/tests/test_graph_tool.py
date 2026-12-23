@@ -168,6 +168,31 @@ class ResolutionTest(GraphTestCase):
         self.save_config()
         self.assertEqual(self.run_tool("check")[0], 0)
 
+    def test_a_documents_own_list_of_ordinary_links_is_left_alone(self):
+        # How many documentation sets end a page. The first `make lint` after
+        # an install was red on every such page, and asked to rewrite it.
+        self.write("docs/install.md", "# Install\n\n**Related:** [Configure](configure.md), [Upgrade, in short](upgrade.md)\n")
+        self.write("docs/adr-list.md", "# List\n\n**Related:** see [ADR-0012](adr/0012.md).\n")
+        self.assertEqual(self.run_tool("check")[0], 0)
+
+    def test_an_ordinary_link_beside_a_token_or_in_a_rule_is_still_rejected(self):
+        for path, value in (("docs/install.md", "RULE:nowhere, [Configure](configure.md)"),
+                            (".claude/rules/testing.md", "[Configure](configure.md)")):
+            with self.subTest(path):
+                self.write(path, f"# T\n\n**Related:** {value}\n")
+                self.assertEqual(self.run_tool("check")[0], 1)
+                os.remove(os.path.join(self.root, path))
+
+    def test_installed_packages_are_not_the_projects_documents(self):
+        self.write("docs/node_modules/dep/README.md", "# Dep\n\n**Related:** RULE:theirs\n")
+        self.assertEqual(self.run_tool("check")[0], 0)
+
+    def test_the_message_says_where_a_kind_is_narrowed(self):
+        self.write("scripts/deploy.sh", "#!/bin/sh\n# Related: docs/deploy.md\n")
+        code, _, err = self.run_tool("check")
+        self.assertEqual(code, 1)
+        self.assertIn('"SCRIPT": ["<glob>"]', err)
+
     def test_an_unknown_kind_is_not_a_link(self):
         self.write(".claude/rules/testing.md", "# Testing Rules\n\n**Related:** TICKET:1234\n")
         code, _, err = self.run_tool("check")
