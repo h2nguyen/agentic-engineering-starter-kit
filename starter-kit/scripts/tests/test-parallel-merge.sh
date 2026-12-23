@@ -730,6 +730,93 @@ contract_gate_catches_duplicates() {
   fi
 }
 
+# A hosting platform decides by itself whether a pull request can be merged, and
+# GitHub does so without merge=union. info/attributes outranks .gitattributes, in
+# every git there is, so this is what such a platform sees.
+platform_result() { # $1 = repo, $2 = branch to merge into the one checked out
+  local result
+  echo '* merge=text' > "$1/.git/info/attributes"
+  result="$(merge_result "$1" "$2")"
+  rm -f "$1/.git/info/attributes"
+  echo "$result"
+}
+
+pull_request() { # $1 = repo, $2 = branch, $3 = what its changelog entry says
+  git -C "$1" checkout -q main
+  git -C "$1" checkout -q -b "$2"
+  mkdir -p "$1/changelog.d"   # git keeps no empty directory
+  printf '# %s\n\n## Added\n\n- %s.\n' "$3" "$3" > "$1/changelog.d/2026-08-29-$2.md"
+  ( cd "$1" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  commit_all "$1" "changelog: $3"
+}
+
+contract_platform_without_union() {
+  local repo="$WORK/platform" result
+  scaffold_fragment_repo "$repo" slug
+  pull_request "$repo" branch-a "First branch adds an endpoint"
+  pull_request "$repo" branch-b "Second branch adds a setting"
+  git -C "$repo" checkout -q main
+  [ "$(platform_result "$repo" branch-a)" = clean ] || bad "[platform] the first pull request does not merge"
+  if [ "$(platform_result "$repo" branch-b)" = conflict ]; then
+    ok "control: without merge=union the second pull request conflicts in the assembled file"
+  else
+    bad "control: the second pull request merges without merge=union — the test no longer measures anything"
+  fi
+
+  # What the triage skill tells the branch to do.
+  git -C "$repo" checkout -q branch-b
+  result="$(merge_result "$repo" main)"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  git -C "$repo" add -A; git -C "$repo" commit -q --allow-empty -m "merge main"
+  git -C "$repo" checkout -q main
+  if [ "$result" = clean ] && [ "$(platform_result "$repo" branch-b)" = clean ]; then
+    ok "[platform] merging the default branch into the branch first resolves it"
+  else
+    bad "[platform] the documented remedy does not resolve the conflict"
+  fi
+  [ "$(grep -c '^- .* branch adds' "$repo/CHANGELOG.md")" = 2 ] \
+    && ( cd "$repo" && "$PY" scripts/registry_tool.py generate --check >/dev/null 2>&1 ) \
+    && ok "[platform] both entries arrive, and nothing has drifted" \
+    || bad "[platform] an entry is missing after the remedy, or the file has drifted"
+}
+
+contract_changelog_assembled_at_release() {
+  local repo="$WORK/at-release" out
+  scaffold_fragment_repo "$repo" slug
+  git -C "$repo" checkout -q main
+  sed_i 's/"output": "CHANGELOG.md",/"output": "CHANGELOG.md", "assemble": "at-release",/' "$repo/registries.json"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  commit_all "$repo" "the changelog is assembled at the release"
+
+  pull_request "$repo" branch-a "First branch adds an endpoint"
+  pull_request "$repo" branch-b "Second branch adds a setting"
+  if [ -z "$(git -C "$repo" diff --name-only main branch-b -- CHANGELOG.md)" ]; then
+    ok "[at release] a pull request carries its fragment and leaves CHANGELOG.md alone"
+  else
+    bad "[at release] a pull request still changes CHANGELOG.md"
+  fi
+  git -C "$repo" checkout -q main
+  if [ "$(platform_result "$repo" branch-a)" = clean ] && [ "$(platform_result "$repo" branch-b)" = clean ]; then
+    ok "[at release] two pull requests merge without merge=union"
+  else
+    bad "[at release] two pull requests conflict without merge=union"
+  fi
+  if out="$( cd "$repo" && "$PY" scripts/registry_tool.py generate --check 2>&1 )"; then
+    ok "[at release] entries that wait for the release are not drift"
+  else
+    bad "[at release] entries that wait for the release fail the drift check"; printf '%s\n' "$out" | head -20
+  fi
+
+  ( cd "$repo" && "$PY" scripts/registry_tool.py release --registry changelog --version 1.0.0 >/dev/null 2>&1 )
+  if [ "$(sed -n '/^## \[1.0.0\]/,$p' "$repo/CHANGELOG.md" | grep -c '^- .* branch adds')" = 2 ] \
+     && [ -z "$(find "$repo/changelog.d" -name '*.md' ! -name 'README*')" ] \
+     && ( cd "$repo" && "$PY" scripts/registry_tool.py generate --check >/dev/null 2>&1 ); then
+    ok "[at release] the release assembles both entries and consumes the fragments"
+  else
+    bad "[at release] the release did not assemble both entries"; sed -n 1,40p "$repo/CHANGELOG.md"
+  fi
+}
+
 echo "=== control: the shape this pattern replaces (these MUST reproduce the defect) ==="
 control_kb
 control_kb_union
@@ -753,6 +840,8 @@ else
   contract_adr_numbers slug
   contract_adr_numbers numeric
   contract_gate_catches_duplicates
+  contract_platform_without_union
+  contract_changelog_assembled_at_release
 fi
 
 echo ""

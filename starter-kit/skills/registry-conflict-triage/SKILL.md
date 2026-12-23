@@ -4,9 +4,10 @@ description: >
   Resolve a merge conflict or a duplicate-identifier failure in a shared
   append-only registry — changelog, debugging knowledge base, decision records,
   translation bundles, message-code catalogues. Use when a merge or rebase
-  conflicts in one of those files, when CI reports a duplicate identifier or a
-  registry drift failure, or when asked to "fix the changelog conflict" or "sort
-  out the KB merge". Escalation only: prefer registry-entry for authoring.
+  conflicts in one of those files, when GitHub says that a pull request conflicts
+  there, when CI reports a duplicate identifier or a registry drift failure, or
+  when asked to "fix the changelog conflict" or "sort out the KB merge".
+  Escalation only: prefer registry-entry for authoring.
 ---
 
 # Registry Conflict Triage
@@ -43,6 +44,7 @@ git status --short                       # which files, and how they conflicted
 | What you see | What it means | Where to go |
 |---|---|---|
 | Conflict in a **generated artifact** (`CHANGELOG.md`, the assembled KB) | noise inside the generated region, which is derived; the released sections of a changelog lie outside it and are not | Phase 2 |
+| The **hosting platform** reports a conflict in one of these files, and git here reports none | it decides without `merge=union`, as GitHub does | Phase 2, its last part |
 | A clean merge, and the drift check names a line in a **released section** | union merge put a parallel branch's bullet into the section a release had just closed | Delete the lines it names, then `make registry-generate` |
 | The drift check says `BEFORE YOU REGENERATE` and names lines **in no file under …** | somebody typed an entry into the generated region, or a fragment changed | Move what was typed into a fragment (`registry_tool.py new`), then `make registry-generate`, which deletes those lines |
 | Conflict in a **fragment file** | two branches edited the same entry | Phase 3 |
@@ -83,6 +85,19 @@ make lint
 
 If a fragment is missing after the merge, recover it from its branch. Never
 retype a lost entry from memory of the diff.
+
+**A conflict only the hosting platform sees.** Merge the default branch into the
+branch of the pull request here, where union resolves it:
+
+```bash
+git fetch origin && git merge origin/main   # your default branch
+make registry-generate                      # commit what it changes
+make lint && git push
+```
+
+It comes back with the next pull request that is merged before this one. When
+it does, tell the user about `"assemble": "at-release"`, the setting that ends
+it for a changelog (`docs/rule-reference/shared-registries.md`).
 
 ## Phase 3 — Conflicts where content is genuinely at stake
 

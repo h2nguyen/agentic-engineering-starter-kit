@@ -158,6 +158,12 @@ instead: it works without the kit.
     - whether a CI run was seen to succeed, or that CI is not confirmed and
       why (nothing was pushed), and that the default branch needs `lint` as a
       required status check;
+    - where the project is on GitHub and cuts releases, as a question: should
+      the release assemble the changelog? Otherwise two open pull requests with
+      a changelog entry each conflict in `CHANGELOG.md`, because GitHub decides
+      without `merge=union`. On a yes, give the changelog in the target's
+      `registries.json` `"assemble": "at-release"`, run `make registry-generate`
+      and commit;
     - the two weekly workflows, as a question. They are the only parts of the
       kit that use the network, both run on GitHub, and both write to issues
       only. The feedback digest (`--with-coach-schedule`) posts the week's

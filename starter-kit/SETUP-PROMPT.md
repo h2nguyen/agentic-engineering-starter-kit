@@ -343,9 +343,9 @@ Appendix A.7 — the sequence:
   and CI reaches it by invoking the aggregate target — confirmed by a run that
   completed with success, or recorded in the handoff as not confirmed, with
   the reason.
-- Two branches can each add a registry entry and both merge with zero conflicts
-  and zero duplicate identifiers. This is the acceptance test for the registry
-  layer; run it rather than assuming it.
+- Two branches can each add a registry entry, and git merges both with zero
+  conflicts and zero duplicate identifiers. This is the acceptance test for the
+  registry layer; run it rather than assuming it.
 - The knowledge-base protocol (search before debugging, write after any
   non-obvious bug) is documented in the constitution, and KB entries are
   machine-parseable as graph nodes (stable IDs + typed `Related:` links), and
@@ -583,6 +583,10 @@ never there.
   release safe while other branches are open: a branch that appended in
   parallel still holds its own file, so its entry reappears in the new
   unreleased section instead of merging into a section that has moved.
+- **Pull requests.** GitHub decides without `merge=union` whether one can be
+  merged, so two with an entry each conflict in the assembled file. Where the
+  project cuts releases, assemble the changelog only there and let a pull
+  request carry its fragment alone (with the kit: `"assemble": "at-release"`).
 - **Never rename an identifier already on the default branch.** When the gate
   reports a collision, rename the fragment that has not landed. If both have
   landed, allowlist the pair.
@@ -607,7 +611,7 @@ And a **custom** merge driver named in
 falls back silently. `union` is built in and needs nothing, which is why it is
 the only driver worth putting in a file you expect other people to clone.
 
-**Acceptance test:** two branches each add a registry entry; both merge with
+**Acceptance test:** two branches each add a registry entry; git merges both with
 zero conflicts and zero duplicate identifiers. Write it before the mechanism,
 and keep a control case that reproduces the defect on the shape you replaced —
 a test that cannot fail proves nothing.

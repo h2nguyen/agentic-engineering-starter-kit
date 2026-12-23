@@ -42,6 +42,12 @@ so every pull request adding an `### Added` bullet inserts at the same line.
 Two such pull requests do not *sometimes* conflict — they always do. Separate
 files are separate paths, and git merges those without being asked.
 
+The `CHANGELOG.md` assembled from them is one file again. On a machine, git keeps
+both sides of it (`merge=union`). GitHub decides without that setting whether a
+pull request can be merged, so there the second of two needs the default branch
+merged into it first. `docs/rule-reference/shared-registries.md` has the
+commands, and the setting that lets the release assemble the file instead.
+
 `merge=union` on `CHANGELOG.md` looks like a cheaper fix and is not: it removes
 the conflict and keeps a worse failure. A bullet landing while a release is
 being cut merges cleanly **into the released section** — a section that is

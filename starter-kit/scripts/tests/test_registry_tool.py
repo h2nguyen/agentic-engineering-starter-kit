@@ -989,6 +989,99 @@ class TestLinesNoFragmentHolds(RegistryTestCase):
         self.assertLess(said.index("adopt --registry changelog"), said.index("BEGIN GENERATED"))
 
 
+class TestAssembledAtTheRelease(RegistryTestCase):
+    """`"assemble": "at-release"`: a pull request carries its fragment and
+    leaves the changelog alone, so no two of them change the same file."""
+
+    LINE = "Changes since the last release are in `changelog.d/`, one file each."
+
+    def setUp(self):
+        super().setUp()
+        self.write("changelog.d/2026-08-29-export.md", "# Export\n\n## Fixed\n\n- Export keeps the last row.\n")
+        self.say("generate")
+        self.assertIn("- Export keeps the last row.", self.read("CHANGELOG.md"))
+        self.declare("changelog", "at-release")
+
+    def declare(self, name, value):
+        config = json.loads(self.read("registries.json"))
+        next(r for r in config["registries"] if r["name"] == name)["assemble"] = value
+        self.write("registries.json", json.dumps(config))
+
+    def say(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = self.run_tool(*argv)
+        return code, out.getvalue()
+
+    def test_switching_it_on_empties_the_region_and_loses_nothing(self):
+        code, said = self.say("generate", "--check")
+        self.assertEqual(code, 1)
+        self.assertNotIn("BEFORE YOU REGENERATE", said)
+        code, said = self.say("generate")
+        self.assertEqual((code, said), (0, "regenerated CHANGELOG.md\n"))
+        self.assertIn(self.LINE, self.read("CHANGELOG.md"))
+        self.assertNotIn("Export keeps", self.read("CHANGELOG.md"))
+        self.assertIn("Export keeps", self.read("changelog.d/2026-08-29-export.md"))
+        self.assertEqual(self.say("generate", "--check")[0], 0)
+
+    def test_an_entry_more_changes_nothing_in_the_changelog(self):
+        self.say("generate")
+        before = self.read("CHANGELOG.md")
+        self.write("changelog.d/2026-08-30-import.md", "# Import\n\n## Added\n\n- Import from CSV.\n")
+        self.assertEqual(self.say("generate", "--check")[0], 0)
+        self.assertEqual(self.say("generate"), (0, ""))
+        self.assertEqual(self.read("CHANGELOG.md"), before)
+
+    def test_the_release_assembles_the_entries(self):
+        self.say("generate")
+        self.write("changelog.d/2026-08-30-import.md", "# Import\n\n## Added\n\n- Import from CSV.\n")
+        code, said = self.say("release", "--registry", "changelog", "--version", "1.0.0", "--date", "2026-09-01")
+        self.assertEqual(code, 0, said)
+        region, released = self.read("CHANGELOG.md").split("## [1.0.0]")
+        self.assertIn(self.LINE, region)
+        self.assertNotIn("Export keeps", region)
+        self.assertNotIn("Import from CSV", region)
+        self.assertIn("### Added\n\n- Import from CSV.", released)
+        self.assertIn("### Fixed\n\n- Export keeps the last row.", released)
+        self.assertNotIn(self.LINE, released)
+        self.assertEqual([n for n in os.listdir("changelog.d") if n.endswith(".md")], [])
+        self.assertEqual(self.say("generate", "--check")[0], 0)
+
+    def test_control_a_line_somebody_typed_there_is_still_named(self):
+        self.say("generate")
+        self.write("CHANGELOG.md", self.read("CHANGELOG.md").replace(self.LINE, f"{self.LINE}\n\n### Fixed\n\n- Typed by hand."))
+        code, said = self.say("generate", "--check")
+        self.assertEqual(code, 1)
+        self.assertIn("- Typed by hand.", said.split("BEFORE YOU REGENERATE")[1])
+        code, said = self.say("release", "--registry", "changelog", "--version", "1.0.0")
+        self.assertEqual(code, 1)
+        self.assertIn("refusing to release", said)
+
+    def test_adopting_a_changelog_leaves_its_entries_in_the_fragment(self):
+        self.write("CHANGELOG.md", "# Changelog\n\n## [Unreleased]\n\n### Fixed\n\n- An old one.\n\n## [0.9.0]\n\n- First.\n")
+        code, said = self.say("adopt", "--registry", "changelog")
+        self.assertEqual(code, 0, said)
+        self.assertNotIn("An old one", self.read("CHANGELOG.md"))
+        self.assertIn(self.LINE, self.read("CHANGELOG.md"))
+        self.assertIn("## [0.9.0]\n\n- First.", self.read("CHANGELOG.md"))
+        self.assertEqual(self.say("generate", "--check")[0], 0)
+
+    def test_the_list_says_so(self):
+        self.assertIn("CHANGELOG.md  (assembled at the release)", self.say("list")[1])
+
+    def test_an_unknown_value_names_the_two_there_are(self):
+        self.declare("changelog", "sometimes")
+        code, said = self.say("generate")
+        self.assertEqual(code, 1)
+        self.assertIn('"always" or "at-release"', said)
+
+    def test_only_a_changelog_has_a_release(self):
+        self.declare("kb", "at-release")
+        code, said = self.say("generate")
+        self.assertEqual(code, 1)
+        self.assertIn("is for a changelog", said)
+
+
 class TestAdopt(RegistryTestCase):
     """Brownfield: an existing artifact becomes fragments, losslessly."""
 

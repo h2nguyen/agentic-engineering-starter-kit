@@ -133,6 +133,17 @@ class Registry:
         if not self.fragments:
             raise RegistryError(f"{self.name}: \"fragments\" directory is required")
         self.output = raw.get("output")
+        self.assemble = raw.get("assemble", "always")
+        if self.assemble not in ("always", "at-release"):
+            raise RegistryError(
+                f"{self.name}: unknown value {self.assemble!r} for \"assemble\" "
+                f"(expected \"always\" or \"at-release\")"
+            )
+        if self.assemble == "at-release" and self.kind != "changelog":
+            raise RegistryError(
+                f"{self.name}: \"assemble\": \"at-release\" is for a changelog; "
+                f"nothing else has a release that would assemble it"
+            )
         self.categories = raw.get("categories", DEFAULT_CATEGORIES)
         self.required_fields = raw.get("required_fields", [])
         self.required_headings = raw.get("required_headings", [])
@@ -545,6 +556,8 @@ def markers(reg: Registry) -> tuple[str, str]:
 def render(reg: Registry) -> str:
     """Assemble the fragments into the body of the managed region."""
     paths = sorted(fragment_paths(reg), key=lambda p: sort_key(reg, p))
+    if reg.assemble == "at-release":
+        return waiting_line(reg)
     if reg.kind == "changelog":
         return _render_changelog(reg, paths)
     blocks = []
@@ -564,6 +577,14 @@ def render(reg: Registry) -> str:
         block += f"\n\n<!-- end: {entry_id} -->"
         blocks.append(block)
     return "\n\n".join(blocks)
+
+
+def waiting_line(reg: Registry) -> str:
+    """What stands under [Unreleased] while the entries wait for the release.
+
+    The same words in every branch, so no two pull requests change this file.
+    """
+    return f"Changes since the last release are in `{reg.fragments}/`, one file each."
 
 
 def _render_changelog(reg: Registry, paths: list[str]) -> str:
@@ -805,6 +826,9 @@ def lines_no_fragment_holds(reg: Registry, current: str, updated: str) -> list[s
     sections = [i for i in range(end, len(after)) if after[i].startswith("## ")]
     kept = {bare(line) for line in after[:sections[1] if len(sections) > 1 else len(after)]}
     kept |= {f"### {category}" for category in reg.categories}
+    if reg.assemble == "at-release":  # the region holds this line, the files hold the entries
+        entries = _render_changelog(reg, fragment_paths(reg))
+        kept |= {bare(line) for line in f"{waiting_line(reg)}\n{entries}".splitlines()}
 
     held_by_none, inside = [], False
     for number, line in enumerate(current.splitlines(), start=1):
@@ -1715,6 +1739,8 @@ def cmd_list(args) -> int:
     for reg in registries:
         count = len(fragment_paths(reg))
         target = reg.output or "(one file per entry — not assembled)"
+        if reg.assemble == "at-release":
+            target += "  (assembled at the release)"
         print(f"  {reg.name}")
         print(f"    kind       {reg.kind}")
         if reg.kind == "changelog":

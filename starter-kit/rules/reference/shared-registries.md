@@ -43,9 +43,33 @@ merge attribute prevents this. Three things contain it:
 - the drift check catches the rest — loudly, never silently — and one
   regenerate restores the artifact.
 
-So the guarantee is precise: a concurrent merge is never a *conflict* and never
-*silent*. In the common case it is also green with nothing to do; in the rare
-case above it costs one `make registry-generate` commit.
+So the guarantee is precise, wherever git merges on a machine: a concurrent merge
+is never a *conflict* and never *silent*. In the common case it is also green with
+nothing to do; in the rare case above it costs one `make registry-generate` commit.
+
+### The hosting platform decides without `merge=union`
+
+A hosting platform decides by itself whether a pull request can be merged, and
+GitHub does so without `merge=union`. Two open pull requests that each add an entry
+under the same heading then conflict there as soon as the first one is merged. The
+entries are not at stake, they are files of their own; the conflict lies in the file
+assembled from them, and nothing in it has to be decided. On the branch:
+
+```bash
+git fetch origin && git merge origin/main   # your default branch; union keeps both sides
+make registry-generate                      # commit what it changes
+make lint && git push
+```
+
+This comes back with every pull request that is merged before yours. Where that
+happens often and the project cuts releases, let the release assemble the changelog:
+give it `"assemble": "at-release"` in `registries.json`, and run
+`make registry-generate` once. A pull request then carries its fragment and leaves
+`CHANGELOG.md` alone, so no two of them change it. `[Unreleased]` says where the
+entries wait, and `registry_tool.py release` writes them into the new version's
+section. Leave it out in a project that never cuts a release: nothing would ever
+assemble the entries. A knowledge base has no release, so there the merge above is
+the answer.
 
 ### A release moves the anchor other branches are appending to
 
@@ -230,6 +254,7 @@ One object per registry, under `registries`:
 | `filename_prefix` | what every file name begins with and no identifier shows, such as `adr-` | no prefix |
 | `required_fields`, `required_headings` | the `**Field:**` labels, or the `## ` headings, each entry must have | nothing is required |
 | `categories` | the headings a changelog accepts | the six of Keep a Changelog |
+| `assemble` | for a changelog, `at-release`: its entries wait in their files until [the release assembles them](#the-hosting-platform-decides-without-mergeunion) | `always` |
 | `comment` | how the marker lines of the generated region are written: `html`, `hash` or `slash` | `html` |
 
 At the top of the file, `regen_command` and `rule_pointer` are what the gates'

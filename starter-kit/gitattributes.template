@@ -36,6 +36,10 @@
 # closer per entry, stable per-category anchors) and the drift check makes it
 # loud; it cannot make it impossible.
 #
+# It works where git merges on a machine. A hosting platform decides by itself
+# whether a pull request can be merged, and GitHub does so without this setting:
+# docs/rule-reference/shared-registries.md says what to do there.
+#
 # If you remove the drift check from CI, remove these entries too.
 #
 # The two marker lines below are what bootstrap.sh looks for on a re-run: when

@@ -91,6 +91,10 @@ have landed and both are cited, record the pair, with the reason, in
 
 - **Union merge without a downstream gate is worse than no configuration.** The
   drift check is what makes it safe, and the two ship or go together.
+- **A hosting platform may merge without `merge=union`; GitHub does.** The second of two
+  open pull requests with an entry then conflicts in the assembled file. Merge the
+  default branch into it, run `make registry-generate`, push. The reference has the
+  setting that ends this for a changelog.
 - **Where union merge stops being safe.** Two concurrent entries sharing two or more
   consecutive identical lines are interleaved; the drift check says so and one
   `make registry-generate` restores them.

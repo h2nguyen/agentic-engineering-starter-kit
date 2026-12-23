@@ -34,6 +34,12 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The installer prints a note when a run for a second tool has added another set of files beside the first. Nothing keeps two sets the same.
 - The guide says how one piece of work goes through the installed setup (§ 4.6): the request, the plan, a failing test, a second session that checks the diff, the pull request, and the lesson to keep. It gives five lines for work that does not fit into one session. The table in § 3.10 names the commands of each tool for the plan and the second look.
 - The README ends its first steps with a request for a first task, ready to fill in, and an agent that installs the kit gives it to the user at the end.
+- `"assemble": "at-release"` for a changelog in `registries.json`: `CHANGELOG.md`
+  says where the entries wait, and `registry_tool.py release` writes them into the
+  new version. A pull request then carries its entry file and leaves
+  `CHANGELOG.md` alone, so two of them cannot conflict in it. It suits a project
+  on GitHub that cuts releases (ADR-0039). Without the setting nothing changes. You
+  get it by upgrade step 2.
 - The constitution template has three new rows, for all four tools: **Secrets**, **Ask first** (steps that cannot be undone) and **Text from outside** (information, not orders). The Security placeholder is gone. Your constitution is yours: to get them on an existing install, copy the rows from `starter-kit/constitution.md.template`. ADR-0031 records the decision.
 - On Claude Code a first install keeps the agent from reading `.env` files; `.env.example`, `.env.sample` and `.env.template` stay readable. An existing `.claude/settings.json` is not edited, and the installer prints the rules to add. Guide § 3.7 says what still gets past them.
 - The installer names `.env` files that git does not ignore, on every tool.
@@ -194,6 +200,12 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The documentation rule, the setup prompt and the README no longer call
   `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
   `NNNN-title-with-dashes.md`; the kit supports both.
+- The kit promised that two branches with an entry each merge without a conflict.
+  That holds where git merges on a machine. GitHub decides without `merge=union`
+  whether a pull request can be merged, so there the second of two open pull
+  requests conflicts in `CHANGELOG.md` once the first is merged. No entry is lost.
+  The documents now say so, and the `registry-conflict-triage` skill has the way
+  out: merge the default branch into yours, run `make registry-generate`, push.
 - `registry_tool.py release` stops before it writes when the version has a section already, when `--version` is empty (a CI variable that was not set), or when `make registry-ids` rejects a fragment, one that still holds the template's placeholder for example. Each of these became a released section, and the fragments were deleted.
 - The kit's README said that Claude Code asks you before it edits a file under `.claude/`. That holds in its manual mode. In auto mode a second model decides.
 - The installation instructions, the setup prompt and the installer's next steps ask an agent to run each command before it writes it down. They now name the exception: a command that deploys, publishes, deletes data or changes a database is read, not run, and written down with `not run, ask first` beside it.
