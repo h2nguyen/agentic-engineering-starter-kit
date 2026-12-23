@@ -72,6 +72,23 @@ else
   bad "the enumerated success path still claims the checks run in CI (exit $rc): $(printf '%s' "$out" | tail -2 | tr '\n' ' ')"
 fi
 
+# Two ordinary ways to write the line. The gate asked for CI steps named `##`,
+# `Run`, `all` and `linters`, and for one named `\`, with every check covered.
+BOTH="${HEADER}      - run: make alpha\n      - run: make beta\n"
+scenario "help text after the prerequisites is no sub-target" 0 \
+  'lint: alpha beta ## Run all linters\nalpha:\n\t@true\nbeta:\n\t@true\n' "$BOTH"
+scenario "prerequisites that go on after a backslash are all read" 0 \
+  'lint: alpha \\\n      beta\nalpha:\n\t@true\nbeta:\n\t@true\n' "$BOTH"
+dir="$(mktemp -d "$WORK/case.XXXXXX")"; mkdir -p "$dir/.github/workflows"; git -C "$dir" init -q -b main
+printf '%b' 'lint: alpha \\\n      beta ## Both\nalpha:\n\t@true\nbeta:\n\t@true\n' > "$dir/Makefile"
+printf '%b' "${HEADER}      - run: make alpha\n" > "$dir/.github/workflows/lint.yml"
+out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
+if [ "$rc" -ne 0 ] && [[ "$out" == *beta* ]] && [[ "$out" != *"##"* ]]; then
+  ok "control — one on the second line that no workflow runs is still named"
+else
+  bad "control: an uncovered sub-target on a continued line is not named (exit $rc): $(printf '%s' "$out" | head -3 | tr '\n' ' ')"
+fi
+
 scenario "a sub-target missing from every workflow fails" 1 \
   "$MAKEFILE" "${HEADER}      - run: make alpha\n"
 

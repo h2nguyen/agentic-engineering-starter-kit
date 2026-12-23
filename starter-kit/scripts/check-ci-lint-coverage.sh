@@ -82,7 +82,9 @@ if [ -f registries.json ] && [ -f scripts/check-registry-drift.sh ]; then
 fi
 
 # Prerequisites of the umbrella target, e.g. "lint: a b c" -> a b c
-prereqs="$(sed -n "s/^${TARGET}:[[:space:]]*//p" "$MAKEFILE" | head -1 | tr ' ' '\n' | sed '/^$/d' || true)"
+# A line ending in a backslash goes on, and what follows a # is help text.
+prereqs="$(awk '{ while (sub(/\\$/, " ") && (getline more) > 0) $0 = $0 more; print }' "$MAKEFILE" \
+  | sed -n "s/^${TARGET}:[[:space:]]*//p" | head -1 | sed 's/#.*//' | tr -s '[:space:]' '\n' | sed '/^$/d' || true)"
 if [ -z "$prereqs" ]; then
   [ "$fail" -eq 0 ] && echo "OK: '$TARGET' has no sub-targets to cover."
   exit "$fail"

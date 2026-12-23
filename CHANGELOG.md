@@ -127,6 +127,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The installation instructions, the setup prompt and the installer's next steps ask an agent to run each command before it writes it down. They now name the exception: a command that deploys, publishes, deletes data or changes a database is read, not run, and written down with `not run, ask first` beside it.
 - The description of the `workspace-graph` skill fits the 1,024 characters the Agent Skills format allows. GitHub Copilot drops a skill with a longer one without a message.
 - The template no longer links `testing.md` and `security.md`, two files that no install has.
+- `check-ci-lint-coverage.sh` no longer takes help text for sub-targets (`lint: fmt vet ## Run all linters`), and reads prerequisites that go on after a backslash. It asked for CI steps named `##` and `\`, and did not see a sub-target on the second line.
 - Both opt-in weekly workflows use the network, not only the check for a newer
   kit. The installer's question, `INSTALLING.md`, the setup prompt and the README
   now say so, and that with a secret set the feedback digest lets a Claude model
