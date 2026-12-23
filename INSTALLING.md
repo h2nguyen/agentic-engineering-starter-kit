@@ -48,8 +48,9 @@ instead: it works without the kit.
 4. **Branch in the target, with nothing unfinished in it.** The first command
    must print nothing. If it prints something, the user has work there that is
    not committed, and the commit of the install would take it in: ask them to
-   commit or stash it, and do not do that for them. Never work on the default
-   branch.
+   commit or stash it, and do not do that for them. A `.env` file with real
+   values belongs in `.gitignore`, never in a commit: say so. Never work on the
+   default branch.
    ```bash
    git -C /path/to/project status --short
    git -C /path/to/project checkout -b chore/agentic-workspace
