@@ -1161,7 +1161,7 @@ say_later() {
   local _kept_kit _s _p
   if [ "$RERUN" -eq 0 ]; then
     echo "  - More skills: $KIT_DIR/skills/common-catalog.md"
-    echo "    lists generic ones. It is in the kit, not in this repository."
+    echo "    names ones worth writing or porting, each with its time. It is in the kit, not in this repository."
     echo "  - A skill in $SKILLS_DIR/ that your team also has from elsewhere, for example from a plugin:"
     echo "    delete the kit's copy and list its path in $DECLINE_LIST, with '# reason' after it."
     echo "    Otherwise a later run of this installer puts it back."

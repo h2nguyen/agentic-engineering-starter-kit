@@ -188,9 +188,10 @@ line is what holds before the rule arrives.
    Appendix A.5.
    Verify by running the target — a check that is present but unreachable from
    CI is indistinguishable from a check that does not exist.
-3. **Common generic skills** — the prompt-enhancer and semver skills ship in
-   the kit itself; if `skills/common-catalog.md` is available, enable what else
-   fits (architecture review, architecture docs). On a tool that loads no
+3. **Common generic skills** — the kit's own are prompt-enhancer, semver,
+   registry-entry and registry-conflict-triage, and bootstrap installs them.
+   Write no others now; `skills/common-catalog.md` lists candidates, each with
+   the signal it waits for. On a tool that loads no
    skills, install them as playbook docs linked from the constitution. Where
    the team already has a skill from elsewhere (an organisation plugin, a
    user-level skill), the kit's copy is a duplicate: delete it and list its

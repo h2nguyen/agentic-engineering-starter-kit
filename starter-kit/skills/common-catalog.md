@@ -1,9 +1,9 @@
 # Common Skills Catalog
 
-Generic skills worth enabling at **initial setup** — the sanctioned exception to
-"don't write speculative skills" (guide § 3.4): these workflows recur in every
-software project, so they have already earned their place before your repo
-generates its first signal.
+Skills for work that comes up in every software project. The ones the kit ships
+are there from **initial setup** — the sanctioned exception to "don't write
+speculative skills" (guide § 3.4). The others are a list of candidates: each
+waits for the time its row names.
 
 ## How to adopt
 
@@ -20,11 +20,9 @@ The **prompt-enhancer, semver, registry-entry and registry-conflict-triage
 skills ship in this kit** and `bootstrap.sh` installs them for every tool; on
 Claude Code it also installs **rule-load-check**.
 
-Entries marked *(ships in this kit)* are included here and installed by
-bootstrap. If you are bootstrapping from the repository this kit ships in, most
-other entries exist there under `.claude/skills/` and are project-agnostic
-enough to copy verbatim. Otherwise, treat this catalog as the shopping list of
-skills worth building or porting first.
+Rows without *(ships in this kit)* are ideas, not files: the kit does not
+contain them. When the time in the row has come, write the skill from
+`docs/agent-templates/_skill-template.md`, or bring one your team already has.
 
 ## The catalog
 
@@ -39,7 +37,7 @@ skills worth building or porting first.
 | **architecture-review (clean architecture)** | Layer-dependency, SOLID, and module-boundary checking as a repeatable review workflow, optionally backed by an analyzer MCP server. | Level 2–3 — once the codebase has layers worth guarding |
 | **plan-first ticket execution (QRSPI)** | Questions → Research → Design → Structure → Plan → Implement phases for medium, large, or ambiguous tickets: blocking-vs-parked question triage, evidence-grounded research, design alternatives, plans published on the ticket. Working principle 5 is its distillation; the full skill automates it end-to-end. | Level 3 — when ticket-driven agent execution becomes routine |
 | **release workflow** | The bump → changelog → tag → build → deploy checklist as a guarded procedure. The *shape* is generic; the content must be adapted to your pipeline before first use. | Level 2–3 — at your first repeatable release |
-| **workspace audit** | The guide § 5.2 quick/full audit cadences packaged as an invocable skill, with knowledge-ledger preservation and human approval gates. | Level 4 — once the workspace has real mass |
+| **workspace audit** *(ships in this kit, with `--with-meta`)* | The guide § 5.2 quick/full audit cadences packaged as an invocable skill, with knowledge-ledger preservation and human approval gates. | Level 4 — once the workspace has real mass |
 
 Skills are opt-in context: an unused catalog entry costs nothing at runtime, but
 every skill you enable should still be one you expect to invoke.

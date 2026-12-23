@@ -97,8 +97,7 @@ Copilot load themselves. Then: fill in the constitution's `<placeholders>` and
 `project-annotations.md`, the project's half of the comments-and-annotations rule
 ([how](#adopting-the-comments-and-annotations-rule)), run `make constitution`
 until it stops naming placeholders and links to files that do not exist, run
-`make lint` to confirm the gates pass, enable further common skills from
-`skills/common-catalog.md`, and commit.
+`make lint` to confirm the gates pass, and commit.
 
 ## Contents → target locations (manual path)
 
@@ -144,7 +143,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `skills/registry-conflict-triage/SKILL.md` | `.claude/skills/registry-conflict-triage/SKILL.md` | Escalation only — resolving a registry conflict (installed by bootstrap) |
 | `skills/rule-load-check/SKILL.md` | `.claude/skills/rule-load-check/SKILL.md` | Claude Code only: which rules it really loaded, and when each arrives. Run it in a new session after installing, upgrading or editing a rule or its header |
 | `rules/_rule-template.md` | `docs/agent-templates/_rule-template.md` | Template — copy per new domain rule file (installed by bootstrap; never loaded) |
-| `skills/common-catalog.md` | — (reference doc) | Enable the listed generic skills at setup |
+| `skills/common-catalog.md` | — (reference doc) | Which generic skills the kit installs, and which to write or port later |
 | `skills/prompt-enhancer/SKILL.md` | `.claude/skills/prompt-enhancer/SKILL.md` | Ready-to-use helper skill (installed by bootstrap) |
 | `skills/semver/` | `.claude/skills/semver/` | Ready-to-use SemVer decision skill incl. validator + tests (installed by bootstrap; upstream: h2nguyen/semver-skill) |
 | `skills/_template/SKILL.md` | `docs/agent-templates/_skill-template.md` | Template — copy to `.claude/skills/<name>/SKILL.md` per new skill, or to `.agents/skills/<name>/SKILL.md` on the other tools |
@@ -178,10 +177,7 @@ until it stops naming placeholders and links to files that do not exist, run
 4. Run `make lint`. All five gates should pass on a fresh install with no
    `git config` and no other setup — that is the check that the registry layer
    actually landed rather than merely being present.
-5. Enable the generic skills worth having from day one — see
-   [`skills/common-catalog.md`](skills/common-catalog.md) (semver decisions,
-   architecture review, architecture docs).
-6. Commit. When the branch is pushed and its pull request is open, look at
+5. Commit. When the branch is pushed and its pull request is open, look at
    the run (`gh run list --workflow lint.yml --limit 5`): it has to complete
    with success. A workflow file is not a run — none at all, or one that ends
    within seconds before any step, checked nothing, and every local gate
