@@ -18,6 +18,10 @@
 # absent. This hook runs once per session and persists env vars via
 # $CLAUDE_ENV_FILE so every subsequent tool call sees them.
 #
+# In the cloud: Claude Code runs this hook there too, with CLAUDE_CODE_REMOTE
+# set to "true", but not in a session that holds several repositories. What the
+# machine itself needs goes into the setup script of the cloud environment.
+#
 # Design rules:
 #   - Idempotent: each step no-ops when already satisfied.
 #   - Degrading: a blocked download warns and continues; the session still

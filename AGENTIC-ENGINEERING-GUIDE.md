@@ -550,6 +550,15 @@ Use a `SessionStart` hook when agent sessions need environment setup (toolchains
 
 Add it when sessions keep fighting their environment, not before. The kit ships the skeleton as a template (`docs/agent-templates/session-start.sh.template`) and registers nothing: a hook that sets up nothing is one more thing every session waits for, and whatever a `SessionStart` hook prints is added to the session's context, where the agent reads it as fact. Print a state only after the step that checked it (ADR-0015).
 
+**Agents in the cloud** start from a fresh clone, on a machine that has never seen your project. What the kit installs works there as it is: its gates need git, make, Bash and Python 3.9, but no network and no setup. What can fail there is your own build, and with it your tests. This helps on every tool:
+
+- Keep one script in the repository that installs what your project needs, for example `scripts/setup.sh`. Write it so that running it twice does no harm, and end it with a command that shows the build works.
+- Name it in the command list of the constitution. Then people, CI and agents use the same one.
+- Call it from the place where your tool prepares its machine; the table in §3.10 names it. Fetch everything in that step, because some tools switch the network off before the agent starts.
+- Store keys as secrets of the tool, never in the script.
+
+Claude Code runs a `SessionStart` hook in the cloud too, with `CLAUDE_CODE_REMOTE` set to `true`, but not in a session that holds several repositories. What the machine itself needs goes into the setup script of the cloud environment.
+
 A hook that cannot run is a guard that silently stops guarding: Claude Code treats its failure as a non-blocking error, and nothing turns red. Since Claude Code 2.1.295 a hook's entry can say `"onFailure": "block"`: a hook that fails then blocks the action. Set it for a guard, never for a hook that only adds context. Five ways a hook fails, each seen in a real adoption:
 
 - **An unquoted path.** Hook commands run through `sh -c`; `$CLAUDE_PROJECT_DIR/.claude/hooks/x.sh` splits at a space in the project path and exits 127 — every hook at once. Write `"\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/x.sh"`.
@@ -618,25 +627,6 @@ So a secret that no agent may see does not belong in the working copy. Claude Co
 Two lines a project may want to add. For secrets under another name, a rule of their own: `Read(/secrets/**)`; without the first slash it would also block a source folder such as `src/secrets/`. For a committed file with public values only, an exception after the other rules: `Read(!.env.development)`.
 
 Codex, Cursor and GitHub Copilot do not read this list. There the constitution's **Secrets** row is all that the kit has (ADR-0031).
-
-**Minimal hook** (starter kit: `hooks/session-start.sh.template`)
-
-```bash
-#!/bin/bash
-# SessionStart hook — make sure every agent session has a working toolchain.
-# Idempotent: each step no-ops when already satisfied.
-# Degrading: failures warn and continue; the session still starts.
-set -uo pipefail
-
-# 1. Verify/install the pinned toolchain versions your build needs
-# 2. Install dependencies if the lockfile changed (no-op otherwise)
-# 3. Start local daemons your tests need (DB, docker, …)
-# 4. Persist env vars for subsequent tool calls (once — SessionStart re-fires on resume):
-if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
-  line="export PATH=\"$PATH\""
-  grep -qxF "$line" "$CLAUDE_ENV_FILE" 2>/dev/null || echo "$line" >> "$CLAUDE_ENV_FILE"
-fi
-```
 
 ### 3.8 Enforcement scripts
 
@@ -733,6 +723,7 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 | Enforcement scripts | `scripts/check-*` + lint target | same — plain CI, tool-independent | same | same |
 | Typed links + link gate | `Related:` / `Enforces:` / `Hands off to:` lines, `scripts/graph_tool.py` | same — plain text and plain CI; a token names a file, not a path, so it resolves in every layout | same | same |
 | Feedback to an agent | `Agent-Feedback:` lines, `scripts/feedback_tool.py`, `.agent-feedback-authors` | same — a line in a commit message or comment, read offline | same | same |
+| Preparing a fresh machine (§3.7) | a `SessionStart` hook; in the cloud also the setup script of the environment | Codex: the setup script in the settings of the cloud environment | `install` in `.cursor/environment.json` | `.github/workflows/copilot-setup-steps.yml` on the default branch |
 | Plan before code (§4.6) | `/plan` | `/plan` in Codex | Plan Mode | `/plan` in the CLI |
 | A second look at a diff (§4.6) | `/code-review` | `/review` in Codex | `/agent-review` (not on every plan) | `/review` in the CLI |
 
