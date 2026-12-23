@@ -31,9 +31,9 @@ preserve before optimizing.
 
 ## Mode selection
 
-Requested mode: `$ARGUMENTS`. If empty or unrecognized, run `quick` — it is
-read-only and cheap, so it is always a safe default. Choose `full` only when
-the user explicitly asked for it or clearly wants a complete
+Take the mode the user named. If they named none, or neither of these two, run
+`quick` — it is read-only and cheap, so it is always a safe default. Choose
+`full` only when the user explicitly asked for it or clearly wants a complete
 audit/consolidation.
 
 | Mode    | Phases                   | Writes                    | Typical cadence                                |
@@ -43,12 +43,21 @@ audit/consolidation.
 
 ## Phase 0 — Inventory
 
-1. Detect every agentic configuration artifact in this repo, adapting to the
-   actual layout and tooling: constitution and always-loaded memory (e.g.
-   `CLAUDE.md`, `CLAUDE.local.md`, auto-memory files), rules (`.claude/rules/*`),
-   skills (`.claude/skills/*`, `.agents/skills/*`), subagents (`.claude/agents/*`), commands
-   (`.claude/commands/*`), hooks and settings (`.claude/settings*.json`),
-   progress/memory docs.
+1. Detect every agentic configuration artifact in this repo. Each tool has its
+   own places, and a repo can hold the files of several tools, so look in all
+   of them:
+   - constitution and always-loaded memory: `CLAUDE.md`, `CLAUDE.local.md`,
+     `AGENTS.md`, `.github/copilot-instructions.md`, auto-memory files
+   - rules: `.claude/rules/`, `docs/agent-rules/`, `.cursor/rules/`,
+     `.github/instructions/`
+   - skills: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`,
+     `.github/skills/`
+   - subagents: `.claude/agents/`, `.codex/agents/`, `.cursor/agents/`,
+     `.github/agents/`
+   - commands: `.claude/commands/`
+   - hooks and settings: `.claude/settings*.json`, `.codex/hooks.json`,
+     `.cursor/hooks.json`, `.github/hooks/`
+   - progress and memory docs
 2. Record for each file: purpose, load class (defined in Phase 1), approximate
    size (lines / estimated tokens), and its apparent rationale.
 3. Build the knowledge ledger: every project-specific learning, decision,

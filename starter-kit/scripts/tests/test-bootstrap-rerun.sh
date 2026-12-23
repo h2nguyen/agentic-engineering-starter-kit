@@ -649,6 +649,18 @@ for tool in claude agents cursor copilot; do
   [[ "$found" == *"$skills_dir/registry-entry/SKILL.md"* ]] \
     && ok "$tool: and the graph tool finds them there" \
     || bad "$tool: 'graph_tool.py impact SKILL:registry-entry' does not find the installed skill"
+  # A skill or an agent in the wrong directory loads nowhere, without a message.
+  # The rule sends its reader to the templates, so the templates name the place.
+  case "$tool" in
+    claude)  agent_home='.claude/agents/<agent-name>.md' ;;
+    cursor)  agent_home='.cursor/agents/<agent-name>.md' ;;
+    copilot) agent_home='.github/agents/<agent-name>.agent.md' ;;
+    *)       agent_home='.codex/agents/' ;;
+  esac
+  grep -qF "$skills_dir/<skill-name>/SKILL.md" "$R/docs/agent-templates/_skill-template.md" \
+    && grep -qF "$agent_home" "$R/docs/agent-templates/_agent-template.md" \
+    && ok "$tool: the skill template and the agent template name the place this tool loads the result from" \
+    || bad "$tool: a template does not name $skills_dir/ or $agent_home"
   if [ "$tool" != claude ]; then
     [ ! -e "$R/.claude" ] && grep -q 'rule-load-check' "$WORK/boot-$tool.out" \
       && ok "$tool: rule-load-check stays out — it is about Claude Code's loading — and the run says so" \
@@ -1452,6 +1464,19 @@ A="$WORK/meta-agents"; fresh_repo "$A"
   && ( cd "$A" && ./scripts/check-graph-links.sh >/dev/null 2>&1 ) \
   && ok "the audit skill and the workspace-graph skill are in .agents/skills/ there, and their links resolve" \
   || bad "agents --with-meta: a Level-4 skill is missing from .agents/skills/, or cites something not installed"
+# The audit starts from an inventory. It listed Claude Code's directories only,
+# and took its mode from a placeholder that no other tool fills in: there the
+# text said "unrecognized, run quick" to someone who had asked for the full one.
+audit="$A/.agents/skills/ai-engineering-workspace-audit/SKILL.md"; unnamed=""
+for place in AGENTS.md .github/copilot-instructions.md docs/agent-rules/ .cursor/rules/ .github/instructions/ \
+             .codex/agents/ .cursor/agents/ .github/agents/ .codex/hooks.json .cursor/hooks.json .github/hooks/; do
+  grep -qF "\`$place\`" "$audit" || unnamed="$unnamed $place"
+done
+[ -z "$unnamed" ] && ok "the audit's inventory names the places of all four tools" \
+  || bad "the audit's inventory does not name:$unnamed"
+! grep -qF '$ARGUMENTS' "$audit" \
+  && ok "and its mode is what the user named, not a placeholder that only one tool fills in" \
+  || bad "the audit skill takes its mode from \$ARGUMENTS, which stays as it is on this tool"
 [ ! -e "$A/.claude" ] && grep -q 'agent-coach' "$WORK/meta-agents.log" \
   && ok "the agent-coach stays out, and the run says so" \
   || bad "agents --with-meta wrote .claude/, or does not say that the agent-coach was left out"

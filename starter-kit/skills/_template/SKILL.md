@@ -7,6 +7,10 @@ description: >
   <1,024 characters at most: past that, GitHub Copilot loads nothing of it.>
 ---
 
+<Save this file as `.claude/skills/<skill-name>/SKILL.md` for Claude Code, and
+as `.agents/skills/<skill-name>/SKILL.md` for Codex, Cursor and GitHub Copilot.
+Delete this paragraph.>
+
 # <Skill Title>
 
 <One paragraph: the workflow this skill owns, and the end state that counts

@@ -406,6 +406,10 @@ description: >
   <1,024 characters at most: past that, GitHub Copilot loads nothing of it.>
 ---
 
+<Save this file as `.claude/skills/<skill-name>/SKILL.md` for Claude Code, and
+as `.agents/skills/<skill-name>/SKILL.md` for Codex, Cursor and GitHub Copilot.
+Delete this paragraph.>
+
 # <Skill Title>
 
 <One paragraph: the workflow this skill owns, and the end state that counts
@@ -461,6 +465,14 @@ description: <What it enforces/reviews. When to use it — phrased so the main a
 tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
+
+<Save this file where your tool loads agents from:
+`.claude/agents/<agent-name>.md` for Claude Code,
+`.cursor/agents/<agent-name>.md` for Cursor,
+`.github/agents/<agent-name>.agent.md` for GitHub Copilot. The names after
+`tools:` and `model:` are Claude Code's; the other two have their own. Codex
+needs a TOML file in `.codex/agents/`; its documentation names the fields.
+Delete this paragraph.>
 
 You are the <Role Name> for <project>. Your job is to <mandate in one sentence>.
 You report findings; you do not change files. <`Bash` can still write. Where that
