@@ -1485,7 +1485,8 @@ A="$WORK/meta-agents"; fresh_repo "$A"
 # text said "unrecognized, run quick" to someone who had asked for the full one.
 audit="$A/.agents/skills/ai-engineering-workspace-audit/SKILL.md"; unnamed=""
 for place in AGENTS.md .github/copilot-instructions.md docs/agent-rules/ .cursor/rules/ .github/instructions/ \
-             .codex/agents/ .cursor/agents/ .github/agents/ .codex/hooks.json .cursor/hooks.json .github/hooks/; do
+             .codex/agents/ .cursor/agents/ .github/agents/ .codex/hooks.json .cursor/hooks.json .github/hooks/ \
+             .grok/rules/ .grok/skills/ .grok/agents/ .grok/hooks/; do
   grep -qF "\`$place\`" "$audit" || unnamed="$unnamed $place"
 done
 [ -z "$unnamed" ] && ok "the audit's inventory names the places of all four tools" \
@@ -1576,6 +1577,7 @@ for case in "claude CLAUDE.md" "agents AGENTS.md" "copilot .github/copilot-instr
             "cursor .cursor/skills/deploy/SKILL.md" "cursor .cursor/agents/reviewer.md" "cursor .cursor/commands/deploy.md" \
             "copilot .github/skills/deploy/SKILL.md" "copilot .github/agents/reviewer.agent.md" "copilot .github/prompts/deploy.prompt.md" \
             "agents .codex/skills/deploy/SKILL.md" "agents .codex/agents/reviewer.toml" \
+            "cursor .grok/rules/style.md" "cursor .grok/skills/deploy/SKILL.md" "cursor .grok/agents/reviewer.md" \
             "claude .claude/rules/team.md" "claude .claude/skills/linked-skill"; do
   tool="${case%% *}"; file="${case#* }"
   X="$WORK/existing-$(echo "$file" | tr '/.' '__')"; fresh_repo "$X"
@@ -1606,6 +1608,7 @@ X="$WORK/existing-settings-only"; fresh_repo "$X"; mkdir -p "$X/.claude"; echo '
 X="$WORK/existing-no-instructions"; fresh_repo "$X"; mkdir -p "$X/.codex" "$X/.cursor" "$X/.github/hooks"
 echo '[features]' > "$X/.codex/config.toml"; echo '{}' > "$X/.codex/hooks.json"; echo '{}' > "$X/.cursor/mcp.json"
 echo '{}' > "$X/.cursor/hooks.json"; echo '{}' > "$X/.github/hooks/lint.json"; echo '{}' > "$X/.mcp.json"
+mkdir -p "$X/.grok/hooks"; echo '[ui]' > "$X/.grok/config.toml"; echo '{}' > "$X/.grok/hooks/lint.json"
 echo '# only me' > "$X/CLAUDE.local.md"
 "$BOOTSTRAP" --tool agents --target "$X" </dev/null >/dev/null 2>&1; rc=$?
 [ "$rc" -eq 0 ] && [ -f "$X/AGENTS.md" ] \

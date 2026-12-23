@@ -49,14 +49,14 @@ audit/consolidation.
    - constitution and always-loaded memory: `CLAUDE.md`, `CLAUDE.local.md`,
      `AGENTS.md`, `.github/copilot-instructions.md`, auto-memory files
    - rules: `.claude/rules/`, `docs/agent-rules/`, `.cursor/rules/`,
-     `.github/instructions/`
+     `.grok/rules/`, `.github/instructions/`
    - skills: `.claude/skills/`, `.agents/skills/`, `.cursor/skills/`,
-     `.github/skills/`
+     `.grok/skills/`, `.github/skills/`
    - subagents: `.claude/agents/`, `.codex/agents/`, `.cursor/agents/`,
-     `.github/agents/`
+     `.grok/agents/`, `.github/agents/`
    - commands: `.claude/commands/`
    - hooks and settings: `.claude/settings*.json`, `.codex/hooks.json`,
-     `.cursor/hooks.json`, `.github/hooks/`
+     `.cursor/hooks.json`, `.grok/hooks/`, `.github/hooks/`
    - progress and memory docs
 2. Record for each file: purpose, load class (defined in Phase 1), approximate
    size (lines / estimated tokens), and its apparent rationale.

@@ -181,7 +181,7 @@ fi
 tool_names() {
   echo "    claude   Claude Code"
   echo "    agents   OpenAI Codex, and other tools that read AGENTS.md"
-  echo "    cursor   Cursor"
+  echo "    cursor   Cursor, called Grok Build since November 2026"
   echo "    copilot  GitHub Copilot"
 }
 
@@ -282,7 +282,8 @@ existing_workspace() {
   for d in .claude/rules .claude/skills .claude/agents .claude/commands \
            .cursor/rules .cursor/skills .cursor/agents .cursor/commands \
            .github/instructions .github/skills .github/agents .github/prompts \
-           .codex/skills .codex/agents .agents/skills docs/agent-rules; do
+           .codex/skills .codex/agents .grok/rules .grok/skills .grok/agents \
+           .agents/skills docs/agent-rules; do
     if [ -d "$TARGET/$d" ] || [ -L "$TARGET/$d" ]; then
       ( cd "$TARGET" && find "$d" \( -type f -o -type l \) | sort | sed -n '1,5p' )
     fi
@@ -563,9 +564,9 @@ if [ "$HAD_COMMENTS_RULE" -eq 1 ] && [ ! -e "$TARGET/$RULES_DIR/project-annotati
 else
   install_file rules/project-annotations.md.template "$RULES_DIR/project-annotations.md" || true
 fi
-# A rule file is loaded into every session, so the two long ones keep only
-# their imperative there and point at these for the worked examples and the
-# gotcha write-ups. One location for every tool, outside the rules directory:
+# A rule file is loaded into every session, so four of them keep only their
+# imperative there and point at these for the worked examples and the gotcha
+# write-ups. One location for every tool, outside the rules directory:
 # read when the pointer is followed, never loaded by default.
 install_tree rules/reference docs/rule-reference || true
 # Before registries.json is written: where .agents/skills/ exists, init declares
@@ -1332,6 +1333,8 @@ case "$TOOL" in
     echo "  Note (cursor): the kit's rules are in docs/agent-rules/, linked from AGENTS.md. Leave them"
     echo "  there: the installer and the upgrade tools look for them only there. For a rule of your"
     echo "  own that Cursor loads by path, use .cursor/rules/<name>.mdc (see Cursor's docs)."
+    echo "  Grok Build's Terminal UI looks for a project's skills in .grok/skills/. To link them"
+    echo "  there: mkdir -p .grok && ln -s ../.agents/skills .grok/skills"
     ;;
 esac
 if [ "$TOOL" != claude ]; then
