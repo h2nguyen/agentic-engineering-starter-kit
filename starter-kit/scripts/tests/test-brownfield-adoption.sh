@@ -214,6 +214,12 @@ grep -q 'ADR-0002' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" && ok "the KB's citatio
   || { bad "the link gate rejected citations that existed before adoption:"; ( cd "$R" && ./scripts/check-graph-links.sh 2>&1 | grep -E '^FAIL' | head -5 | sed 's/^/         /' ); }
 grep -q 'Search here before debugging.' "$R/docs/DEBUGGING-KNOWLEDGE-BASE.md" && ok "KB header prose preserved above the generated region" || bad "KB header lost"
 
+# A repository with a Makefile and no other workflow gets one that runs
+# 'make lint' and nothing else, so its tests are in CI only if lint has them.
+grep -q "put your own test target on the new line too" "$WORK/bootstrap.log" \
+  && ok "the lines to add say that the project's test target belongs on them" \
+  || bad "the lines to add do not say that CI runs the project's tests only through 'make lint'"
+
 # 4. A green lint that checks nothing is detected; the documented edit fixes it.
 if ( cd "$R" && ./scripts/check-ci-lint-coverage.sh >/dev/null 2>&1 ); then
   bad "coverage gate passed while 'make lint' never runs the registry gates"

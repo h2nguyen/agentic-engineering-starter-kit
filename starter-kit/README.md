@@ -117,7 +117,7 @@ until it stops naming placeholders and links to files that do not exist, run
 | `changelog.d/` | `changelog.d/` | One fragment per change; categories are `## ` headings inside it |
 | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | `docs/DEBUGGING-KNOWLEDGE-BASE.d/` | One file per entry — the authored source of the KB |
 | `Makefile.template` | `Makefile` | Greenfield only — includes `registry.mk`. An existing Makefile is never touched; bootstrap prints the two lines to add, and says whether `make lint` reaches the gates yet (run it again after the edit to confirm) |
-| `ci/lint.yml.template` | `.github/workflows/lint.yml` | Adapt the runner; keep the step that invokes the aggregate target |
+| `ci/lint.yml.template` | `.github/workflows/lint.yml` | Adapt the runner; add the step that installs your project's dependencies; keep the step that invokes the aggregate target |
 | `ci/agent-feedback.yml.template` | `.github/workflows/agent-feedback.yml` | **Opt-in** — only with `bootstrap.sh --with-coach-schedule`, or a yes to the installer's question. Every Monday it posts the week's `Agent-Feedback:` lines as a digest on an issue labelled `agent-feedback`. With an `ANTHROPIC_API_KEY` secret, or else a `CLAUDE_CODE_OAUTH_TOKEN` one from `claude setup-token` (a Claude subscription), and the Claude GitHub App, the coach's proposals follow on the same issue. The key wins where both are set; the token is its maker's, with their usage limit. For the proposals a Claude model reads the repository's files; without a secret nothing leaves GitHub. It reads code and writes to issues only: no push, no branch, no pull request |
 | `ci/kit-upgrade-notice.yml.template` | `.github/workflows/kit-upgrade-notice.yml` | **Opt-in** — only with `bootstrap.sh --with-upgrade-notice`, or a yes to the installer's question. Every Monday it lists the kit's release tags and opens an issue labelled `kit-upgrade` when one is newer than `.starter-kit-version` records. It downloads no code and writes to issues only |
 | `registry-id-duplicate-allowlist.template` | `.registry-id-duplicate-allowlist` | Starts empty; entries name a filename **pair** |
@@ -162,7 +162,9 @@ until it stops naming placeholders and links to files that do not exist, run
    auth, and messaging/integration rows), commands, and the 3–5 rules you already
    know are non-negotiable. Then `project-annotations.md`, the project's half
    of the comments-and-annotations rule —
-   [how](#adopting-the-comments-and-annotations-rule).
+   [how](#adopting-the-comments-and-annotations-rule). Then the command that
+   runs your project's tests, in the installed `Makefile` under `test:` — until
+   it is there, `make test` fails and `make lint` runs none of them.
 3. Run `make constitution`. It lists, by line, every template placeholder
    still in the constitution or in `project-annotations.md`, and every link
    in the constitution to a file that does not exist —
@@ -329,11 +331,14 @@ with the kit's, whichever version you started from.
    ```bash
    diff -u changelog.d/README.md "$KIT"/starter-kit/changelog.d/README.md
    diff -u docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md "$KIT"/starter-kit/docs/DEBUGGING-KNOWLEDGE-BASE.d/README.md
+   diff -u Makefile "$KIT"/starter-kit/Makefile.template
    diff -u .claude/hooks/session-start.sh "$KIT"/starter-kit/hooks/session-start.sh.template
    diff -u .claude/settings.json "$KIT"/starter-kit/settings.json.template
    diff -u .claude/workspace-changelog/README.md "$KIT"/starter-kit/workspace-changelog/README.md
    ```
-   (The workspace-changelog README only with the Level-4 layer, and under
+   (The Makefile only if the kit installed it: up to 5.0.0 its `make test` ran
+   the kit's own suites and passed, whatever your project's tests said.
+   The workspace-changelog README only with the Level-4 layer, and under
    `docs/` on the other tools. The two before it on Claude Code only, and the
    hook only if your install has one: kits up to 3.0.1 installed and registered that skeleton, and it is
    yours to keep, fill in or remove together with its `SessionStart` entry.

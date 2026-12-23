@@ -814,8 +814,9 @@ say_makefile() {
     echo "         include registry.mk"
   fi
   echo "         lint:$_unchained"
-  echo "     The 'lint' line you have stays as it is: make runs what both lines name. Optional: add"
-  echo "     'registry-test' to the new line to run the kit's own tests with every lint."
+  echo "     The 'lint' line you have stays as it is: make runs what both lines name. If it does not"
+  echo "     run your tests, put your own test target on the new line too: the installed workflow runs"
+  echo "     'make lint' and nothing else. Optional: 'registry-test' there runs the kit's own tests."
 }
 say_adopt() {
   local _file _reg
@@ -907,6 +908,15 @@ else
     echo "     - $CONSTITUTION: replace every <placeholder> with what this project has, and delete the"
     echo "       rows, commands and links that do not apply. Run a command before you write it down."
   fi
+  if [ "$MAKEFILE_KEPT" -eq 0 ]; then
+    echo "     - Makefile, under 'test:': the command that runs this project's own tests. Until it is"
+    echo "       there, 'make test' fails and CI runs none of them."
+  fi
+  case " ${INSTALLED[*]:-} " in
+    *" .github/workflows/lint.yml "*)
+      echo "     - .github/workflows/lint.yml, above 'make lint': the step that installs what your project"
+      echo "       needs for its tests ('npm ci', for instance). A CI run starts from a clean clone." ;;
+  esac
   if [ -f "$TARGET/$RULES_DIR/project-annotations.md" ]; then
     echo "     - $RULES_DIR/project-annotations.md: every '<fill in: …>' in it. The comments rule it"
     echo "       belongs to is used as shipped. How: 'Adopting the comments-and-annotations rule' in"

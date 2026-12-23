@@ -268,7 +268,8 @@ Appendix A.7 — the sequence:
    angle-bracket tokens inside the examples are illustrative and stay; never
    rewrite either file to make the search come back empty.
 2. Every command documented in the constitution has been executed successfully
-   in this session.
+   in this session, and the test command ran the project's own tests: with one
+   assertion broken, it and the umbrella lint target fail.
 3. Every internal link in the new files resolves — `make constitution`
    checks the constitution's, and reports a template example rule that this
    project never wrote — and every typed link (Appendix A.10): `make

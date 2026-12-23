@@ -139,6 +139,22 @@ grep -q 'gh run list --workflow lint.yml' "$WORK/run1.log" && grep -q 'required 
   || bad "a first install does not name the workflow's run on the pull request, or the required status check"
 ! grep -q 'gh run list' "$WORK/run2.log" \
   && ok "and a re-run does not repeat it" || bad "a re-run repeats the first-install CI step"
+grep -q "under 'test:'" "$WORK/run1.log" \
+  && ok "the next steps say where the command that runs the project's tests goes" \
+  || bad "the next steps never say that the installed Makefile runs none of the project's tests"
+# Green on the machine that installed it, red on the pull request: a CI run has
+# the repository and not what the project's tests need to start.
+grep -q 'installs what your project needs' "$WORK/run1.log" \
+  && grep -B 6 'run: make lint' "$R/.github/workflows/lint.yml" | grep -q '#   - run: npm ci' \
+  && ok "the next steps and the workflow say where the project's dependencies are installed in CI" \
+  || bad "neither the next steps nor the workflow say that CI starts without the project's dependencies"
+mkdir -p "$WORK/own-ci/.github/workflows"; fresh_repo "$WORK/own-ci"; printf 'name: lint\non: [pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make lint\n' > "$WORK/own-ci/.github/workflows/lint.yml"
+"$BOOTSTRAP" --tool claude --target "$WORK/own-ci" > "$WORK/own-ci.log" 2>&1
+! grep -q 'installs what your project needs' "$WORK/own-ci.log" \
+  && ok "control: a repository that keeps its own lint.yml is not told so" \
+  || bad "a repository that keeps its own lint.yml is told to change the kit's"
+! grep -q "under 'test:'" "$WORK/run2.log" \
+  && ok "and a re-run does not repeat it" || bad "a re-run repeats the first-install step about the tests"
 # An agent filling in the constitution keeps whatever the template shows. The
 # next steps have to say that an example with no counterpart is deleted.
 grep -qi 'delete' "$WORK/run1.log" \
@@ -521,6 +537,13 @@ for tool in claude agents cursor copilot; do
       && ok "$tool: the run no longer says that nothing on this tool loads a skill" \
       || bad "$tool: the closing message still denies that $tool loads skills"
   fi
+  # The constitution template documents 'make test', and an installer run is
+  # followed by "run a command before you keep it". The target used to run the
+  # kit's own suites and pass, in a project whose own tests failed.
+  out="$( cd "$R" && make test 2>&1 )"; rc=$?
+  [ "$rc" -ne 0 ] && case "$out" in *"none of this project's own tests ran"*"under 'test:'"*) true ;; *) false ;; esac \
+    && ok "$tool: 'make test' fails until it has the project's tests to run, and says where they go" \
+    || bad "$tool: 'make test' on a fresh install: exit $rc, and it ran none of the project's tests"
   # A file the installer has put in place is at its destination. A header that
   # still says to copy it there is an instruction with nothing left to do —
   # read, in the installed Makefile and workflow, by every later session. The
@@ -806,6 +829,34 @@ if ( cd "$R" && unset PYTHON && PATH="$SHADOW:$PATH" make lint > "$WORK/other-li
 else
   bad "'make lint' fails where python3 is not Python:"; grep -E "FAIL|Error|not found" "$WORK/other-lint.log" | head -6 | sed 's/^/         /'
 fi
+# Green, and not silent: this lint is what CI runs, and it ran none of the
+# project's own tests. The last line is the one a reader sees.
+case "$(tail -n 1 "$WORK/other-lint.log")" in
+  "NOTE: none of this project's own tests ran."*) ok "and its last line says that none of the project's own tests ran" ;;
+  *) bad "a fresh 'make lint' ends without saying that none of the project's own tests ran: $(tail -n 1 "$WORK/other-lint.log")" ;;
+esac
+# Filled in, both targets are the project's tests: green with them, red with
+# them. -o leaves out the kit's own suites, which the run above has covered.
+"$PY" - "$R/Makefile" <<'EOF'
+import re, sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+filled = re.sub(r"(?m)^test:.*\n(\t.*\n)*", "test:\n\tsh ./own-tests.sh\n", text)
+open(path, "w", encoding="utf-8").write(filled)
+EOF
+cp "$R/Makefile" "$WORK/filled.mk"
+printf 'exit 0\n' > "$R/own-tests.sh"
+( cd "$R" && make test && make -o registry-test lint ) > "$WORK/own.log" 2>&1 && ! grep -q "none of this project" "$WORK/own.log" \
+  && ok "with the project's command under 'test:', 'make test' and 'make lint' pass and the note is gone" \
+  || { bad "a filled-in 'test:' does not pass:"; tail -n 3 "$WORK/own.log" | sed 's/^/         /'; }
+printf 'exit 1\n' > "$R/own-tests.sh"
+( cd "$R" && make test ) >/dev/null 2>&1; rc_test=$?; ( cd "$R" && make -o registry-test lint ) >/dev/null 2>&1; rc_lint=$?
+[ "$rc_test" -ne 0 ] && [ "$rc_lint" -ne 0 ] \
+  && ok "control: a failing test of the project fails both" \
+  || bad "a failing test of the project passed 'make test' ($rc_test) or 'make lint' ($rc_lint)"
+"$BOOTSTRAP" --tool claude --target "$R" > "$WORK/filled-rerun.log" 2>&1
+cmp -s "$R/Makefile" "$WORK/filled.mk" && ok "and a second run of the installer leaves that Makefile as it is" \
+  || bad "a second run of the installer changed the filled-in Makefile"
 # The probe asks python3 one question (-c, a version check) and moves on. Any
 # other call is something that named the interpreter itself.
 named="$(grep -v 'sys.version_info' "$WORK/reached.log" 2>/dev/null | wc -l | tr -d ' ')"

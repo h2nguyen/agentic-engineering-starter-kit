@@ -29,6 +29,9 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- category: Changed -->
 ### Changed
 
+- `make test` in a fresh install is the project's own tests. It used to run the suites of the kit's own tools and pass, also in a project whose tests failed. You put the command under `test:` in the Makefile. Until then `make test` fails and says so, and `make lint`, which CI runs, stays green and ends with a note that none of the project's tests ran. The kit's suites are the target `registry-test`, which `make lint` still runs.
+- For a repository with a Makefile of its own, the installer says that the project's test target belongs on the `lint:` line, because the installed workflow runs `make lint` and nothing else.
+- An existing Makefile is not changed. If the kit installed yours, upgrade step 4 shows the difference.
 - The first install stops at skills of your own in `.agents/skills/`, as it does for the other places a workspace can be.
 - The guide opens with a reading path for newcomers, less than a quarter of its
   text, and links its sections. Its steps for a new and an existing project
@@ -68,6 +71,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - On a changelog without an `[Unreleased]` section, `adopt` now says what to do: add that heading above the newest version and run it again.
 - The installer ends with an error at the first file it cannot write, and names the files it had created up to then. It used to go on, list the failed file as installed and end with exit status 0, which an agent reads as a complete install. A file it wrote only halfway is taken away again: a second run would have kept the half as yours.
 - A symbolic link whose target is missing counts as a file that is there. It is kept and reported, and nothing is written through it.
+- The installed `lint.yml`, the installer and the install instructions say that a CI run starts without your project's dependencies, and where to add the step that installs them. Without it `make lint` passed on your machine and failed on the first pull request, because it runs your tests.
 - The `registry-conflict-triage` skill no longer drops a released section of the
   changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
   starting point. The generator rebuilds its own region only, so a rebase over a

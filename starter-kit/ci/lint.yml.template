@@ -44,5 +44,10 @@ jobs:
         with:
           python-version: '3.x'
 
+      # 'make lint' runs this project's own tests, and a CI run starts without
+      # what they need. Install it here, with your project's own command:
+      #   - run: npm ci
+      #   - run: pip install -r requirements.txt
+
       - name: Run every check
         run: make lint
