@@ -594,6 +594,9 @@ class TestChangelog(RegistryTestCase):
                 self.refuses_to_release("1.0.0", f"'{heading}' is released already")
         self.write("CHANGELOG.md", whole)
         self.refuses_to_release(" ", "--version is empty")
+        # Control: the heading that says which version comes next.
+        self.damage("## [Unreleased]", "## Unreleased - 1.1.0")
+        self.assertEqual(self.run_tool("release", "--registry", "changelog", "--version", "1.1.0"), 0)
 
     def test_release_accepts_what_only_looks_like_a_released_version(self):
         # A pre-release's final version, a longer number, and a patch of an
@@ -1828,6 +1831,16 @@ class TestAdoptTolerance(RegistryTestCase):
     def test_a_category_with_the_marks_of_a_version_is_named(self):
         # It ended [Unreleased], so nothing was moved and adopt reported success.
         self.refused("# C\n\n## [Unreleased]\n\n## Added\n\n- One.\n\n## [1.0.0]\n\n- Initial.\n", 5, "'### Added'")
+
+    def test_a_section_that_may_be_no_version_is_named(self):
+        # "## Features" ended an empty [Unreleased]: adopt reported success, and
+        # its entries stood in no fragment and would reach no release.
+        for heading, named in (("## Features", True), ("## [1.1.0]", False)):
+            with self.subTest(heading):
+                self.write("CHANGELOG.md", f"# C\n\n## [Unreleased]\n\n{heading}\n\n* New.\n\n## [1.0.0]\n\n- Old.\n")
+                status, out = self.adopt()
+                self.assertEqual(status, 0)
+                self.assertEqual("ends above '## Features' in line 5" in out, named, out)
 
     def test_a_comment_line_in_a_code_block_does_not_end_the_section(self):
         released = "## [1.0.0]\n\n- Initial.\n"

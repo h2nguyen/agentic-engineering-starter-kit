@@ -1353,8 +1353,8 @@ def cmd_release(args) -> int:
     version = args.version.strip()
     if not version:
         raise RegistryError("--version is empty")
-    released = re.compile(rf"(?:##?\s+(?:[\w@/.-]+\s+)?|###\s+)[\W_]*[vV]?{re.escape(version.lstrip('vV'))}"
-                          r"(?!_*[^\W_]|[.+-])")
+    released = re.compile(rf"(?!\S+\s+[Uu]nreleased)(?:##?\s+(?:[\w@/.-]+\s+)?|###\s+)[\W_]*[vV]?"
+                          rf"{re.escape(version.lstrip('vV'))}(?!_*[^\W_]|[.+-])")
     hidden = hidden_lines(split_lines(current))
     for number, line in enumerate(split_lines(current), 1):
         if number - 1 not in hidden and released.match(line):
@@ -1715,6 +1715,11 @@ def cmd_adopt(args) -> int:
                 f"would end there.\n"
                 f"  Write '### {lines[stop].strip('# ')}', and the other categories like it, then run adopt "
                 f"again. Nothing was changed."
+            )
+        if stop < len(lines) and not re.search(r"\d", lines[stop]):
+            said.append(
+                f"note: [Unreleased] ends above '{lines[stop].strip()}' in line {stop + 1}, and what is below "
+                f"that line was left as it is; put entries that are not released yet into a file under {reg.fragments}/"
             )
         moved: list[str] = []
         kept: list[str] = []   # stays in the changelog, below the region
