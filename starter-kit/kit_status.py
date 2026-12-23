@@ -204,14 +204,23 @@ def yours(rel, tool):
     return any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns)
 
 
-def has_meta_layer(target, tool):
-    """Whether what --with-meta installs for this tool is here. Another tool's
-    layout beside it does not count: the reference install has only this one's."""
+COACH = ".claude/agents/agent-coach.md"
+
+
+def optional_flags(target, tool):
+    """Which options an install of this tool's layout needs to bring what is
+    here. Another tool's layout beside it does not count: the reference install
+    has only this one's. The coach's file alone is not the Level-4 layer:
+    --with-coach-schedule brings it too."""
     skills = ".claude/skills/" if tool == "claude" else ".agents/skills/"
-    paths = [skills + "ai-engineering-workspace-audit", skills + "workspace-graph"]
+    layer = [skills + "ai-engineering-workspace-audit", skills + "workspace-graph"]
     if tool == "claude":
-        paths += [".claude/agents/agent-coach.md", ".claude/commands/ai-engineering-workspace-audit.md"]
-    return any(os.path.exists(os.path.join(target, rel)) for rel in paths)
+        layer.append(".claude/commands/ai-engineering-workspace-audit.md")
+    if any(os.path.exists(os.path.join(target, rel)) for rel in layer):
+        return ["--with-meta"]
+    if tool == "claude" and os.path.exists(os.path.join(target, COACH)):
+        return ["--with-coach-schedule"]
+    return []
 
 
 # --- what a kit would install ---------------------------------------------------
@@ -219,8 +228,8 @@ def has_meta_layer(target, tool):
 class Workbench:
     """Scratch directory for reference installs, one per kit commit."""
 
-    def __init__(self, tool, with_meta):
-        self.tool, self.with_meta = tool, with_meta
+    def __init__(self, tool, flags):
+        self.tool, self.flags = tool, flags
         self.root = tempfile.mkdtemp(prefix="kit-status-")
         self.built = {}
 
@@ -229,8 +238,7 @@ class Workbench:
 
     def _install(self, kit_dir, name):
         dest = os.path.join(self.root, "ref-" + name)
-        flag_sets = [["--with-meta"], []] if self.with_meta else [[]]
-        for flags in flag_sets:
+        for flags in ([self.flags, []] if self.flags else [[]]):
             shutil.rmtree(dest, ignore_errors=True)
             os.makedirs(dest)
             subprocess.run(("git", "init", "-q", dest), stdout=subprocess.DEVNULL,
@@ -515,7 +523,7 @@ def main():
     dirty = bool(checkout and git("status", "--porcelain", "--", "starter-kit")[1])
     available_version = last_release(changelog)
     listed = declined_paths(target)
-    bench = Workbench(tool, has_meta_layer(target, tool))
+    bench = Workbench(tool, optional_flags(target, tool))
     try:
         available = bench.working_tree()
         if available is None:

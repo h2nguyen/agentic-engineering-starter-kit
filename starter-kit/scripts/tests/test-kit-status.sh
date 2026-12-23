@@ -306,6 +306,21 @@ out="$("$STATUS" --target "$R8" 2>&1)"
   && ok "control — a docs/agent-rules/ that is a link to the same files is not a second copy" \
   || bad "control: a linked rules directory is called a second copy"
 
+echo "=== the coach's file without the Level-4 layer ==="
+# --with-coach-schedule brings it on Claude Code, and nothing else of that
+# layer. Read as a sign of the layer, it made the report call two skills missing.
+R9="$WORK/coach-only"; fresh_repo "$R9"
+"$K/starter-kit/bootstrap.sh" --tool claude --with-coach-schedule --target "$R9" >/dev/null 2>&1 < /dev/null
+out="$("$STATUS" --target "$R9" 2>&1)"
+[ -f "$R9/.claude/agents/agent-coach.md" ] && [ -z "$(class "$out" missing)" ] && printf '%s\n' "$out" | q '^Verdict: up to date' \
+  && ok "an install with the weekly digest is complete without the Level-4 skills" \
+  || bad "with the weekly digest alone, the report calls missing: $(class "$out" missing | tr '\n' ' ')"
+printf 'changed\n' >> "$R9/.claude/agents/agent-coach.md"
+out="$("$STATUS" --target "$R9" 2>&1)"
+[ "$(class "$out" "changed here")" = "    .claude/agents/agent-coach.md" ] \
+  && ok "and the coach's file is compared like every file of the kit" \
+  || bad "a changed coach file is reported as: $(class "$out" "changed here" | tr '\n' ' ')"
+
 echo "=== every file the installer ships is classified ==="
 for tool in claude agents; do
   R4="$WORK/all-$tool"; fresh_repo "$R4"
