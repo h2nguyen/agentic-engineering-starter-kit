@@ -137,9 +137,10 @@ CORRECT — the gate resolves RULE:database; the rule's impact lists this script
 ```
 
 Fenced examples and files whose name starts with an underscore are not read,
-so templates and illustrations can show the syntax freely. A citation inside a
-sentence (`see ISSUE-019`) is still welcome and still unchecked — put the one
-that must not rot on a link line.
+so templates and illustrations can show the syntax freely. Nor is a `Related`
+line in a document or a decision record that holds only ordinary links, issue
+numbers or addresses. A citation inside a sentence (`see ISSUE-019`) is still
+welcome and still unchecked — put the one that must not rot on a link line.
 
 **Before renaming, deleting or rewriting** a rule, skill, agent, command or
 script, ask what cites it, and change every citer in the same pull request:

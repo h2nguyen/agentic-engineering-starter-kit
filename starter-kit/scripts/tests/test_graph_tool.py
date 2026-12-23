@@ -180,10 +180,20 @@ class ResolutionTest(GraphTestCase):
         # an install was red on every such page, and asked to rewrite it.
         self.write("docs/install.md", "# Install\n\n**Related:** [Configure](configure.md), [Upgrade, in short](upgrade.md)\n")
         self.write("docs/adr-list.md", "# List\n\n**Related:** see [ADR-0012](adr/0012.md).\n")
+        self.write("docs/issues.md", "# Issues\n\n**Related:** #123, https://example.invalid/browse/OPS-7\n")
         self.assertEqual(self.run_tool("check")[0], 0)
+
+    def test_so_is_that_of_a_decision_record(self):
+        # Records are often older than the kit, and cite each other by link.
+        name = "docs/adr/adr-0002-retry-policy.md"
+        self.write(name, "# Retry\n\n**Related:** [record 1](adr-0001-first.md), #12\n")
+        self.assertEqual(self.run_tool("check")[0], 0)
+        self.write(name, "# Retry\n\n**Related:** [record 1](adr-0001-first.md), RULE:nowhere\n")
+        self.assertEqual(self.run_tool("check")[0], 1)
 
     def test_an_ordinary_link_beside_a_token_or_in_a_rule_is_still_rejected(self):
         for path, value in (("docs/install.md", "RULE:nowhere, [Configure](configure.md)"),
+                            ("docs/install.md", "rule:testing"),
                             (".claude/rules/testing.md", "[Configure](configure.md)")):
             with self.subTest(path):
                 self.write(path, f"# T\n\n**Related:** {value}\n")

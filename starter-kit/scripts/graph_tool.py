@@ -98,8 +98,9 @@ PATH_TOKEN = re.compile(r"^([A-Z][A-Z0-9_]*):([A-Za-z0-9._/-]+)$")
 _LABEL_ALT = "|".join(re.escape(label) for label in LABELS)
 MARKDOWN_LINK = re.compile(r"^\*\*(%s):\*\*[ \t]*(.*)$" % _LABEL_ALT)
 COMMENT_LINK = re.compile(r"^\s*(?:#|//)\s*(%s):[ \t]+(.*)$" % _LABEL_ALT)
-# An ordinary link in the text, and what is left of a token without its link.
-INLINE_LINK = re.compile(r"\[[^\]]*\]\([^)]*\)")
+# An ordinary link, issue number or address in the text, and what a token
+# still looks like once those are gone.
+INLINE_LINK = re.compile(r"\[[^\]]*\]\([^)]*\)|(?<!\w)#\d+\b|https?://\S+")
 TOKEN_LIKE = re.compile(r"[A-Z][A-Z0-9_]*(?::|-\d)")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # " — why", " -- why", or a dash that ends the line because the sentence
@@ -408,9 +409,9 @@ class Graph:
     def _read_link(self, source: Node, line_no: int, label: str, value: str) -> None:
         raw = value
         value = value.strip()
-        if label == "Related" and source.kind == "DOC":
-            # Many documents end in a "Related:" list of ordinary links. It is
-            # the project's own, and no token on it says otherwise.
+        if label == "Related" and (source.kind == "DOC" or source.is_entry):
+            # Many documents and decision records carry a "Related:" list of
+            # ordinary links. It is the project's own, unless a token is on it.
             rest, links = INLINE_LINK.subn("", value)
             if links and not TOKEN_LIKE.search(rest):
                 return
