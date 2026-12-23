@@ -327,6 +327,16 @@ grep -q 'with-coach-schedule' "$WORK/run1.log" \
   && [ ! -e "$WORK/greenfield/.github/workflows/agent-feedback.yml" ] \
   && ok "without the flag, no digest workflow is installed, and the next steps say how to add one" \
   || bad "the digest workflow was installed unasked, or the next steps never mention --with-coach-schedule"
+# It proposes; it never changes the repository. The job's rights say so, and the
+# coach's step must not get round them: without `github_token` its action signs
+# in as the Claude GitHub App, which can push, and a tool that --allowedTools
+# names without a path may be used on every file of the machine.
+beyond_issues() { # $1 = a workflow → what in it could do more than read this checkout and write to issues
+  grep -oE '(contents|pull-requests|actions|id-token): write' "$1"
+  grep -q '^ *github_token: \${{ github\.token }}$' "$1" || echo "no github_token"
+  grep -q '^ *--permission-mode dontAsk$' "$1" || echo "no --permission-mode dontAsk"
+  grep -- '--allowedTools' "$1" | grep -v '^ *--allowedTools "Edit(/coach-proposals\.md)"$'
+}
 for tool in claude copilot; do
   R="$WORK/schedule-$tool"; fresh_repo "$R"
   "$BOOTSTRAP" --tool "$tool" --target "$R" --with-coach-schedule > "$WORK/schedule-$tool.log" 2>&1 \
@@ -337,10 +347,22 @@ for tool in claude copilot; do
     grep -q 'schedule:' "$W" && grep -q 'workflow_dispatch:' "$W" && grep -q 'make -s agent-feedback' "$W" \
       && ok "$tool: it runs on a schedule and by hand, through make agent-feedback" \
       || bad "$tool: the workflow lacks its schedule, its manual trigger or the make target"
-    # It proposes; it never changes the repository. No write access to code or pull requests.
-    ! grep -qE 'contents: write|pull-requests: write' "$W" \
-      && ok "$tool: the workflow cannot push or open a pull request — it only comments on an issue" \
-      || bad "$tool: the workflow asks for write access to contents or pull requests"
+    [ -z "$(beyond_issues "$W")" ] \
+      && ok "$tool: neither the job nor the coach in it can push or open a pull request — they only comment on an issue" \
+      || bad "$tool: the workflow can do more than comment on an issue: $(beyond_issues "$W" | tr '\n' ';')"
+    # The workflow skips the coach where its file is not in the repository. Installed
+    # alone, the flag promised proposals that no secret could bring.
+    if [ "$tool" = claude ]; then
+      [ -f "$R/.claude/agents/agent-coach.md" ] && ( cd "$R" && ./scripts/check-graph-links.sh ) >/dev/null 2>&1 \
+        && grep -q 'ANTHROPIC_API_KEY repository secret' "$WORK/schedule-$tool.log" \
+        && ok "$tool: the coach's file comes with it, and the run names the secret it needs" \
+        || bad "$tool: the coach's file is missing or its links do not resolve, or no secret is named"
+    else
+      [ ! -e "$R/.claude/agents" ] && grep -q 'It posts the digest and nothing else' "$WORK/schedule-$tool.log" \
+        && ! grep -q 'repository secret' "$WORK/schedule-$tool.log" \
+        && ok "$tool: the run says that this is the digest alone, and asks for no secret" \
+        || bad "$tool: the run promises the coach's proposals where there is no coach"
+    fi
     ( cd "$R" && ./scripts/check-ci-lint-coverage.sh > "$WORK/schedule-$tool-cov.log" 2>&1 ) \
       && ok "$tool: the CI-coverage gate still passes beside the scheduled workflow" \
       || { bad "$tool: the CI-coverage gate fails with the digest workflow installed:"; tail -3 "$WORK/schedule-$tool-cov.log" | sed 's/^/         /'; }
@@ -348,6 +370,14 @@ for tool in claude copilot; do
     bad "$tool: --with-coach-schedule did not install the digest workflow"
   fi
 done
+
+W="$WORK/schedule-claude/.github/workflows/agent-feedback.yml"; missed=""
+for change in '/github_token:/d' 's/issues: write/contents: write/' 's/--permission-mode dontAsk//' 's/"Edit(.*)"/"Read,Glob,Grep,Write"/'; do
+  sed "$change" "$W" > "$WORK/changed.yml"
+  { ! cmp -s "$W" "$WORK/changed.yml" && [ -n "$(beyond_issues "$WORK/changed.yml")" ]; } || missed="$missed [$change]"
+done
+[ -z "$missed" ] && ok "control — the App's token, a right to push, no mode or a tool without a path: each one is noticed" \
+  || bad "control: a workflow that can do more passes: $missed"
 
 echo "=== the coach runs on an API key, or else on a Claude subscription (ADR-0026) ==="
 # The decision step of the installed workflow, run as the runner would run it

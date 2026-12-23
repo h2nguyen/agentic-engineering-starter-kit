@@ -57,9 +57,10 @@ instead: it works without the kit.
    only parts of the kit that use the network, both run on GitHub, and both
    write to issues only:
    - the feedback digest (`--with-coach-schedule`) posts the week's
-     `Agent-Feedback:` lines to an issue. Once the repository has an API key or
-     a Claude subscription token as a secret, a Claude model also reads the
-     repository's files there and comments the coach's proposals;
+     `Agent-Feedback:` lines to an issue. On an install for Claude Code, once
+     the repository has an API key or a Claude subscription token as a secret, a
+     Claude model also reads the repository's files there and comments the
+     coach's proposals;
    - the check for a newer kit (`--with-upgrade-notice`) lists the kit's release
      tags and opens an issue when one is newer than the install records.
 

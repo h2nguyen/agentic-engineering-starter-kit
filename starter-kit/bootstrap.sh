@@ -45,9 +45,10 @@
 #             skill + workspace-graph skill + workspace-changelog directory;
 #             on claude also the agent-coach subagent
 #   --with-coach-schedule (opt-in, any tool): .github/workflows/agent-feedback.yml,
-#             a weekly digest of the Agent-Feedback lines on an issue, plus the
-#             coach's proposals there when an ANTHROPIC_API_KEY secret, or else a
-#             CLAUDE_CODE_OAUTH_TOKEN one (a Claude subscription), is set.
+#             a weekly digest of the Agent-Feedback lines on an issue. On claude
+#             also the agent-coach subagent, whose proposals follow there when an
+#             ANTHROPIC_API_KEY secret, or else a CLAUDE_CODE_OAUTH_TOKEN one (a
+#             Claude subscription), is set.
 #             Asked at a terminal on a first install; never installed unasked.
 #   --with-upgrade-notice (opt-in, any tool): .github/workflows/kit-upgrade-notice.yml,
 #             which once a week lists the kit's release tags over the network and
@@ -337,7 +338,11 @@ fi
 SCHEDULE_WORKFLOW=.github/workflows/agent-feedback.yml
 if [ "$WITH_SCHEDULE" -eq 0 ] && [ -t 0 ] && [ ! -e "$TARGET/$SCHEDULE_WORKFLOW" ] \
    && [ ! -f "$TARGET/scripts/registry_tool.py" ] && ! declined "$SCHEDULE_WORKFLOW"; then
-  printf "Install a weekly agent-feedback digest (%s)? It posts the week's\nAgent-Feedback lines to an issue; with an ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN\nsecret a Claude model reads the repository there and adds the coach's proposals.\nIt never changes the repository. [y/N]: " "$SCHEDULE_WORKFLOW"
+  _proposals=""
+  if [ "$TOOL" = claude ]; then
+    _proposals=$'; with an ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN\nsecret a Claude model reads the repository there and adds the coach\'s proposals'
+  fi
+  printf "Install a weekly agent-feedback digest (%s)? It posts the week's\nAgent-Feedback lines to an issue%s.\nIt never changes the repository. [y/N]: " "$SCHEDULE_WORKFLOW" "$_proposals"
   read -r _answer || _answer=""
   case "$_answer" in y|Y|yes|YES|Yes|j|J|ja|Ja) WITH_SCHEDULE=1 ;; esac
 fi
@@ -551,6 +556,10 @@ install_file registry.mk registry.mk || true
 install_file ci/lint.yml.template .github/workflows/lint.yml || true
 if [ "$WITH_SCHEDULE" -eq 1 ]; then
   install_file ci/agent-feedback.yml.template "$SCHEDULE_WORKFLOW" || true
+  # The workflow skips the coach where the coach's file is not in the repository.
+  if [ "$TOOL" = claude ] && [ "$WITH_META" -eq 0 ]; then
+    install_file agents/agent-coach.md .claude/agents/agent-coach.md || true
+  fi
 fi
 if [ "$WITH_NOTICE" -eq 1 ]; then
   install_file ci/kit-upgrade-notice.yml.template "$NOTICE_WORKFLOW" || true
@@ -1099,13 +1108,19 @@ say_later() {
   fi
   if [ -f "$TARGET/$SCHEDULE_WORKFLOW" ]; then
     echo "  - $SCHEDULE_WORKFLOW posts a weekly digest of the Agent-Feedback lines to an issue."
-    echo "    GitHub runs it from the default branch only. For the coach's proposals on that issue,"
-    echo "    install the Claude GitHub App and add an ANTHROPIC_API_KEY repository secret — or, to use a"
-    echo "    Claude subscription instead, a CLAUDE_CODE_OAUTH_TOKEN secret from 'claude setup-token'. The"
-    echo "    key wins where both are set. That token is the person's who made it: its usage limit is theirs."
+    echo "    GitHub runs it from the default branch only."
+    if [ -f "$TARGET/.claude/agents/agent-coach.md" ]; then
+      echo "    For the coach's proposals on that issue, add an ANTHROPIC_API_KEY repository secret — or, to"
+      echo "    use a Claude subscription instead, a CLAUDE_CODE_OAUTH_TOKEN secret from 'claude setup-token'."
+      echo "    The key wins where both are set. That token is the person's who made it: its usage limit is"
+      echo "    theirs."
+    else
+      echo "    It posts the digest and nothing else: the coach is a Claude Code subagent, and its file is"
+      echo "    not in this repository."
+    fi
   elif ! declined "$SCHEDULE_WORKFLOW"; then
-    echo "  - A weekly digest of the Agent-Feedback lines on an issue, with the coach's proposals when an"
-    echo "    API key is set: run this again with --with-coach-schedule."
+    echo "  - A weekly digest of the Agent-Feedback lines on an issue: run this again with"
+    echo "    --with-coach-schedule."
   fi
   if [ -f "$TARGET/$NOTICE_WORKFLOW" ]; then
     echo "  - $NOTICE_WORKFLOW checks once a week whether the kit has a release newer than"

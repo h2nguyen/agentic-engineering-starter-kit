@@ -145,8 +145,9 @@ line is what holds before the rule arrives.
    feedback counts, and never infer it from the history.
    Ask too about the two weekly workflows, and install each only on a yes.
    Both use the network. The feedback digest (`bootstrap.sh
-   --with-coach-schedule`) posts to an issue and, once a secret is set, lets a
-   Claude model read the repository's files there. The check for a newer kit
+   --with-coach-schedule`) posts to an issue and, on Claude Code and once a
+   secret is set, lets a Claude model read the repository's files there. The
+   check for a newer kit
    (`--with-upgrade-notice`) lists the kit's release tags and opens an issue
    when one is newer than `.starter-kit-version` records.
 3. **The debugging knowledge base** — per Appendix A.4 (graph-ready conventions
