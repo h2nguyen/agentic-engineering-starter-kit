@@ -100,6 +100,10 @@ instead: it works without the kit.
    - The project had a `.claude/settings.json`: show the user the two hook
      entries it printed, and add them only with their approval. That file is
      theirs.
+   - It added a `CLAUDE.md` beside an `AGENTS.md` of the project's own: keep the
+     last line of the new file, `@AGENTS.md`. Claude Code reads `AGENTS.md` by
+     itself only while there is no `CLAUDE.md`. Leave out of `CLAUDE.md` what
+     `AGENTS.md` already says.
    - A skill it installed is one the user already has from elsewhere, such as
      an organisation plugin or a user-level skill: say so, and with their
      approval delete the kit's copy and list its path in the target's

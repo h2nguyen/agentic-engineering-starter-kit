@@ -18,6 +18,8 @@
 # Code: every rule under docs/agent-rules/ is linked from the constitution.
 # On those tools a rule is read because the constitution links it, and a
 # constitution the project already had links none of the kit's rules.
+# One more thing is said and is not a failure: where CLAUDE.md stands beside an
+# AGENTS.md it does not import, Claude Code reads the first and not the second.
 #
 # What counts as a placeholder is deliberately narrow, because a constitution
 # is full of angle brackets that are meant to stay. Only `<…>` that opens with
@@ -159,6 +161,20 @@ if active in ("AGENTS.md", ".github/copilot-instructions.md") and os.path.isdir(
         if name.endswith(".md") and not name.startswith("_") and os.path.normpath(rule) not in linked:
             problems.append("%s — %s does not link this rule" % (rule, active))
 
+
+def agents_file_unread():
+    """CLAUDE.md beside an AGENTS.md that it neither imports nor is a link to."""
+    if sys.argv[1:] or not (os.path.isfile("CLAUDE.md") and os.path.isfile("AGENTS.md")):
+        return False
+    if os.path.samefile("CLAUDE.md", "AGENTS.md"):
+        return False
+    with open("CLAUDE.md", encoding="utf-8", errors="replace") as fh:
+        return not re.search(r"(?:^|\s)@(?:\./)?AGENTS\.md\b", prose(fh.read()))
+
+
+if agents_file_unread():
+    print("NOTE: Claude Code does not read AGENTS.md here: beside a CLAUDE.md it reads only that one.")
+    print("  If CLAUDE.md should bring it in, put this line into it, on its own:  @AGENTS.md")
 if problems:
     for problem in problems:
         print("FAIL: " + problem)

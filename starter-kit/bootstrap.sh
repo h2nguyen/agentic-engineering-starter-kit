@@ -261,9 +261,15 @@ if [ ! -e "$TARGET/scripts/registry_tool.py" ] && [ "$ALONGSIDE" -eq 0 ]; then
     {
       echo "STOP: $TARGET already has an agent workspace of its own:"
       printf '%s\n' "$EXISTING" | sed 's/^/    /'
-      echo "Nothing was written. Installed beside it unreviewed, these files would be kept and"
-      echo "nothing reconciled: the kit's constitution would not be installed, and its rules would"
-      echo "stand next to instructions that may contradict them."
+      echo "Nothing was written. The installer never changes these files, so nothing would"
+      echo "reconcile them with the kit's: its constitution stays out where you have one, and its"
+      echo "rules stand next to instructions that may contradict them."
+      if [ "$TOOL" = claude ] && [ -f "$TARGET/AGENTS.md" ] \
+         && [ ! -e "$TARGET/CLAUDE.md" ] && [ ! -e "$TARGET/.claude/CLAUDE.md" ]; then
+        echo "There is no CLAUDE.md here yet, so a new one would be installed. Claude Code reads"
+        echo "AGENTS.md by itself only while there is none, so the new file would bring AGENTS.md in"
+        echo "with the line '@AGENTS.md'."
+      fi
       echo "Follow the Harmonize track first — $KIT_DIR/SETUP-PROMPT.md, section"
       echo "\"Harmonize track\": it inventories what is there, keeps what works, and needs the"
       echo "user's approval for every change to these files. Once the user has approved"
@@ -436,8 +442,22 @@ if [ -e "$TARGET/scripts/registry_tool.py" ]; then HAD_KIT=1; fi
 
 # The constitution links its rules as .claude/rules/…; every other layout keeps
 # them under docs/agent-rules/, so the links are rewritten on those tools.
-if install_file constitution.md.template "$CONSTITUTION" && [ "$TOOL" != claude ]; then
-  retarget_rule_links "$CONSTITUTION"
+NEW_CLAUDE_MD=0
+IMPORTED_AGENTS=0
+if install_file constitution.md.template "$CONSTITUTION"; then
+  if [ "$TOOL" != claude ]; then
+    retarget_rule_links "$CONSTITUTION"
+  else
+    NEW_CLAUDE_MD=1
+    # Claude Code reads AGENTS.md by itself only while there is no CLAUDE.md:
+    # without this line, adding one switches the project's own file off.
+    if [ -f "$TARGET/AGENTS.md" ]; then
+      printf '\n%s\n\n%s\n\n%s\n' '## AGENTS.md' \
+        'What AGENTS.md says holds here too. Claude Code reads that file only through the next line:' \
+        '@AGENTS.md' >> "$TARGET/$CONSTITUTION"
+      IMPORTED_AGENTS=1
+    fi
+  fi
 fi
 # Was the comments rule here before this run? That, not the kit having been
 # installed, is what decides about its project half below: the rule can be
@@ -841,6 +861,22 @@ say_settings() {
   echo '         "PostToolUse": [{"matcher": "Edit|Write|MultiEdit", "hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py post-edit", "timeout": 20}]}],'
   echo '         "Stop": [{"hooks": [{"type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/python.sh \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/workspace-graph.py stop", "timeout": 30}]}]'
 }
+say_agents_md() {
+  local _nested
+  [ "$NEW_CLAUDE_MD" -eq 1 ] || return 0
+  if [ "$IMPORTED_AGENTS" -eq 1 ]; then
+    echo "     - AGENTS.md: Claude Code reads it by itself only while there is no CLAUDE.md, so the new"
+    echo "       CLAUDE.md brings it in: its last line is '@AGENTS.md'. Keep that line, and leave out of"
+    echo "       CLAUDE.md what AGENTS.md already says."
+  fi
+  _nested="$(git -C "$TARGET" ls-files '*/AGENTS.md' 2>/dev/null | sed -n '1,5p' || true)"
+  if [ -n "$_nested" ]; then
+    echo "     - The AGENTS.md of a subdirectory: with a CLAUDE.md above it, Claude Code does not read it"
+    echo "       by itself either. If the user agrees, put a CLAUDE.md with the one line '@AGENTS.md'"
+    echo "       beside each of these (at most five are listed):"
+    printf '%s\n' "$_nested" | sed 's/^/           /'
+  fi
+}
 say_authors() {
   # An authors list with no entry makes the feedback channel inert, on a first
   # install and on the re-run that brought the list in. Said while it is empty.
@@ -876,8 +912,8 @@ if [ "$RERUN" -eq 1 ]; then
     echo "     installer then leaves it out, on every later run."
   fi
   say_makefile; say_adopt; say_settings
-  _authors="$(say_authors)"
-  if [ -n "$_authors" ]; then step "Fill in what only this project can supply:"; echo "$_authors"; fi
+  _open="$(say_agents_md; say_authors)"
+  if [ -n "$_open" ]; then step "Fill in what only this project can supply:"; echo "$_open"; fi
   step "Run 'make lint'."
 else
   if [ -f "$_kit_repo/INSTALLING.md" ]; then
@@ -908,6 +944,7 @@ else
     echo "     - $CONSTITUTION: replace every <placeholder> with what this project has, and delete each"
     echo "       row it has nothing for. Run a command before you write it down."
   fi
+  say_agents_md
   if [ "$MAKEFILE_KEPT" -eq 0 ]; then
     echo "     - Makefile, under 'test:': the command that runs this project's own tests. Until it is"
     echo "       there, 'make test' fails and CI runs none of them."

@@ -1216,6 +1216,43 @@ X="$WORK/existing-rerun"; fresh_repo "$X"
 [ "$rc" -eq 0 ] && ok "control — a re-run on the kit's own install is not stopped by the constitution it wrote" \
   || bad "control: a re-run on a kit install was stopped (exit $rc)"
 
+echo "=== an AGENTS.md of the project's own, installed beside for Claude Code ==="
+# Claude Code reads AGENTS.md by itself only while there is no CLAUDE.md. The
+# install added a CLAUDE.md, so the project's own instructions stopped
+# reaching the tool they were installed for, and every check stayed green.
+X="$WORK/existing-agents-md"; fresh_repo "$X"; mkdir -p "$X/web"
+printf '# ours\n' > "$X/AGENTS.md"; printf '# web\n' > "$X/web/AGENTS.md"
+git -C "$X" add -A >/dev/null; git -C "$X" commit -q -m ours
+out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [[ "$out" == *"a new one would be installed"* ]] && [[ "$out" == *"'@AGENTS.md'"* ]] \
+  && ok "the stop says that a new CLAUDE.md would come, and that it would bring AGENTS.md in" \
+  || bad "the stop beside an AGENTS.md (claude, exit $rc) says: $(printf '%s\n' "$out" | sed -n '3,8p' | tr '\n' ' ')"
+out="$("$BOOTSTRAP" --tool agents --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -ne 0 ] && [[ "$out" == *"stays out where you have one"* ]] && [[ "$out" != *"@AGENTS.md"* ]] \
+  && ok "control — for a tool that reads AGENTS.md itself, the stop speaks of no import" \
+  || bad "control: the stop for agents (exit $rc) says: $(printf '%s\n' "$out" | sed -n '3,8p' | tr '\n' ' ')"
+out="$("$BOOTSTRAP" --tool claude --alongside-existing --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [ "$(grep -cx '@AGENTS.md' "$X/CLAUDE.md")" -eq 1 ] && [ "$(cat "$X/AGENTS.md")" = "# ours" ] \
+  && ok "installed beside it, the new CLAUDE.md imports AGENTS.md, and AGENTS.md is as it was" \
+  || bad "claude beside AGENTS.md: exit $rc, $(grep -cx '@AGENTS.md' "$X/CLAUDE.md") import line(s) in CLAUDE.md"
+[[ "$out" == *"last line is '@AGENTS.md'"* ]] && [[ "$out" == *"web/AGENTS.md"* ]] \
+  && ok "and the run says so, and names the AGENTS.md of a subdirectory that needs the same" \
+  || bad "the run does not mention the import, or web/AGENTS.md"
+git -C "$X" add -A >/dev/null; git -C "$X" commit -q -m kit
+out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"
+[ -z "$(git -C "$X" status --short)" ] && [[ "$out" != *"web/AGENTS.md"* ]] \
+  && ok "a second run changes nothing and repeats none of it: one import line, not two" \
+  || bad "a second run changed: $(git -C "$X" status --short | tr '\n' ' '), or named web/AGENTS.md again"
+X="$WORK/nested-agents-md-only"; fresh_repo "$X"; mkdir -p "$X/api"; printf '# api\n' > "$X/api/AGENTS.md"
+git -C "$X" add -A >/dev/null; git -C "$X" commit -q -m ours
+out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+[ "$rc" -eq 0 ] && [[ "$out" == *"      api/AGENTS.md"* ]] && ! grep -q '^@AGENTS' "$X/CLAUDE.md" \
+  && ok "with AGENTS.md files in subdirectories only, the run names them and imports nothing at the root" \
+  || bad "nested AGENTS.md only: exit $rc, or api/AGENTS.md is not named, or CLAUDE.md imports a file that is not there"
+! grep -q '^@AGENTS' "$WORK/claude/CLAUDE.md" && ! grep -q '@AGENTS.md' "$WORK/boot-claude.out" \
+  && ok "control — with no AGENTS.md anywhere, nothing is imported and nothing is said" \
+  || bad "control: a fresh claude install imports or mentions an AGENTS.md it does not have"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1

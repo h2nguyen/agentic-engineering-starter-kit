@@ -62,7 +62,9 @@ conventions beat the blueprint's defaults (guide § 4.4).
 even when their contents live elsewhere. The message names what it found and
 points at the Harmonize track. Once the user has approved installing beside
 those files, re-run with `--alongside-existing`; they are still never
-overwritten. On every tool but Claude Code a rule is read because the
+overwritten. Claude Code reads `AGENTS.md` by itself only while there is no
+`CLAUDE.md`, so a new `CLAUDE.md` beside your `AGENTS.md` ends with the line
+`@AGENTS.md`, which brings it in. On every tool but Claude Code a rule is read because the
 constitution links it, so beside a constitution of your own the installer
 lists the rules it does not link, and `make constitution` fails until it
 does. A re-run on an install of the kit is never stopped. The installer also
@@ -561,6 +563,9 @@ on these things:
 | A relative Markdown link to a file or directory that does not exist | A rule that was renamed without its index line; the example lines for `testing.md` and `security.md` that the template of kit 5.0.0 and older had |
 | A template placeholder nobody filled in: `<…>` that opens with a letter and contains a space, outside code | `<Project Name>`, `<test command>`, `<one line for each rule file you add …>`, and every `<fill in: …>` of `project-annotations.md` |
 | A missing entry point for the recorded tool, or a rule under `docs/agent-rules/` missing from the active rule index on `agents`, `cursor` or `copilot` | On an `agents` install, a rule linked only from `CLAUDE.md` is missing from `AGENTS.md` |
+
+It also prints a `NOTE`, and passes, where `CLAUDE.md` stands beside an
+`AGENTS.md` it does not import: Claude Code then reads only the first.
 
 `make lint` checks neither. The typed-link gate resolves `Related:`,
 `Enforces:` and `Hands off to:` lines, not ordinary links, so a constitution

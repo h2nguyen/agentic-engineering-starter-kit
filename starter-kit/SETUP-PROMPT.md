@@ -236,7 +236,10 @@ Appendix A.7 — the sequence:
    ledger items each change touches) and wait for explicit approval before
    editing any pre-existing file. The installer stops at an existing workspace
    until it is told otherwise: run it with `--alongside-existing` once the
-   approved plan includes installing the kit's files beside the existing ones. Apply as small, one-concern commits. Remediate
+   approved plan includes installing the kit's files beside the existing ones.
+   On Claude Code, a `CLAUDE.md` added beside an existing `AGENTS.md` needs the
+   line `@AGENTS.md`, or Claude Code stops reading that file; the installer
+   writes it. Apply as small, one-concern commits. Remediate
    losslessly (relocate → split → compress) before ever deleting; deletions
    need written justification per Appendix A.7.
 7. **Record.** Where the repository already keeps a workspace changelog of
@@ -347,6 +350,9 @@ Appendix A.7 — the sequence:
 | Skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` (Codex loads them; elsewhere a playbook doc linked from the constitution) | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` — identical for every tool | | | |
 | Enforcement | `scripts/check-*` + lint target — identical for every tool | | | |
+
+Claude Code reads `AGENTS.md` by itself only where there is no `CLAUDE.md`. With
+both, put the line `@AGENTS.md` into `CLAUDE.md`.
 
 Conventions move fast — if the tool's current documentation disagrees with this
 table, the documentation wins.
