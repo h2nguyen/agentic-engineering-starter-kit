@@ -474,6 +474,35 @@ class TestChangelog(RegistryTestCase):
         self.damage("- Shipped in 1.0.0", "- Shipped in 1.0.0\n- From a parallel branch")
         self.assert_outside_damage_fails()
 
+    def layout_problems(self):
+        args = rt.build_parser().parse_args(["generate", "--registry", "changelog"])
+        reg = rt.load_registries(args)[0][0]
+        return rt.changelog_layout_problems(reg, self.read("CHANGELOG.md"))
+
+    def test_the_advice_names_every_line_of_a_wrapped_bullet(self):
+        # "Delete this line" left the rest of the bullet in the released
+        # section, where no gate sees it.
+        self.released()
+        self.write("changelog.d/2026-08-29-parallel.md",
+                   "# P\n\n## Fixed\n\n- From a parallel branch,\n  wrapped,\n  - with a nested point\n")
+        self.damage("- Shipped in 1.0.0",
+                    "- From a parallel branch,\n  wrapped,\n  - with a nested point\n- Shipped in 1.0.0")
+        first = self.read("CHANGELOG.md").splitlines().index("- From a parallel branch,") + 1
+        problem, = self.layout_problems()
+        self.assertIn(f"delete lines {first}–{first + 2} ", problem)
+
+    def test_a_bullet_that_recurs_is_not_told_to_leave_the_release(self):
+        # "Dependencies updated." ships in one release and is written again for
+        # the next: deleting the released line would falsify the release.
+        self.fragment("2026-08-20-released.md", [("Fixed", ["Dependencies updated."])])
+        self.run_tool("generate", "--registry", "changelog")
+        self.run_tool("release", "--registry", "changelog", "--version", "1.0.0", "--date", "2026-08-28")
+        self.fragment("2026-08-29-again.md", [("Fixed", ["Dependencies updated."])])
+        problem, = self.layout_problems()
+        self.assertIn("reword the bullet in changelog.d/2026-08-29-again.md", problem)
+        self.fragment("2026-08-29-again.md", [("Fixed", ["Dependencies updated again."])])
+        self.assertEqual(self.layout_problems(), [])
+
     def test_a_released_bullet_whose_fragment_is_gone_is_fine(self):
         self.released()
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)

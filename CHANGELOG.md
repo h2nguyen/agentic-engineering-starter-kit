@@ -205,6 +205,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - Ruff, Black, isort, Flake8, mypy and pyright leave the kit's Python files alone. With their default settings they used to fail in a project that had passed before the install.
 - The `rule-load-check` skill finds a test file for a pattern without a slash, such as `*.md`, for one with a leading slash, and for one with braces. It used to find none and reported the rule as impossible to test. You get this by upgrade step 2.
 - The skill no longer says that nothing else reports which rules are loaded. Claude Code does, through the hook event `InstructionsLoaded` and in `/context all`.
+- Where a bullet stands in the newest release and in a fragment as well, `make registry-drift` names the fragment and every line to delete. "Delete this line" left the rest of a wrapped bullet in the released section.
+- The same message now says what to do when the release did ship a change in the same words, "Dependencies updated." for example: leave the section and reword the new bullet. The old advice removed a true line from the release.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
   registry although its entries carry no number. The checklist in

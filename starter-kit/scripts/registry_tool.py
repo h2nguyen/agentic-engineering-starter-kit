@@ -685,7 +685,7 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
     # The newest release must not hold a bullet whose fragment is unreleased.
     if release is not None:
         live = {
-            bullet.splitlines()[0].strip()
+            bullet.split("\n")[0].strip(): reg.rel(path)
             for path in fragment_paths(reg)
             for bullets in parse_changelog_fragment(reg, path).values()
             for bullet in bullets
@@ -709,16 +709,25 @@ def changelog_layout_problems(reg: Registry, text: str) -> list[str]:
                 empty_heading()
                 heading_at, heading_bullets = i, 0
             elif lines[i].startswith("- "):
-                if lines[i][2:].strip() in live:
+                heading_bullets += 1
+                fragment = live.get(lines[i][2:].strip())
+                if fragment:
+                    last = i
+                    for j in range(i + 1, stop):
+                        if lines[j][:1].isspace() and lines[j].strip():
+                            last = j
+                        elif lines[j].strip():
+                            break
+                    which = f"lines {i + 1}–{last + 1}" if last > i else "this line"
                     problems.append(
                         f"{rel}:{i + 1} — '{lines[i][2:].strip()[:60]}' sits in the "
-                        f"released section '{lines[release].strip()}', but its fragment "
-                        f"is still unreleased: a merge with a parallel release put it "
-                        f"there. Delete this line (and its '### ' heading if nothing else "
-                        f"is left under it) — the bullet stays under [Unreleased]."
+                        f"released section '{lines[release].strip()}', and {fragment} "
+                        f"holds it as unreleased. If a merge with a parallel release put it "
+                        f"there, delete {which} (and the '### ' heading if nothing else "
+                        f"is left under it) — the bullet stays under [Unreleased]. If that "
+                        f"release did ship a change in the same words, leave the section as "
+                        f"it is and reword the bullet in {fragment}."
                     )
-                else:
-                    heading_bullets += 1
         empty_heading()
     return problems
 
