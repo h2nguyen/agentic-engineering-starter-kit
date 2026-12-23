@@ -184,7 +184,8 @@ instead: it works without the kit.
       `rule-load-check` skill: this session cannot see the rules it installed;
     - how to go on: the request for a first task, from step 6 of
       [After installing](README.md#after-installing). Give its text, because the
-      user may have no copy of the kit.
+      user may have no copy of the kit, and the web address of
+      [the steps that follow it](https://github.com/h2nguyen/agentic-engineering-starter-kit/blob/main/AGENTIC-ENGINEERING-GUIDE.md#46-one-task-from-request-to-merge).
 
 Stop and ask the user, instead of deciding yourself, when: the tool is
 unknown, or the target has more than one; the target already has an agent workspace; a command you were going

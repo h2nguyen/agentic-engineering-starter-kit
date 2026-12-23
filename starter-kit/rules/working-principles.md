@@ -69,6 +69,9 @@ but the principles below shape every prompt-to-PR loop.
 - **Never weaken a check to make it pass.** Do not edit, skip, delete or loosen a
   failing test, lint rule or type check to get green. If the task itself changes what a
   test expects, change the test and say so. If you think the check is wrong, ask first.
+- **Get a second look.** A test written from a wrong reading of the request passes. Before
+  a person reviews a change that is not small, give the request and the diff, and nothing
+  else, to a session or subagent that did not write it. Ask for errors and missing parts.
 - **State the plan with checkpoints.** For any task with more than ~3 steps, write
   the plan in chat first, then execute, ticking off each step.
 - **Declarative > imperative.** "The endpoint returns 201 with the uuid in the body"
@@ -117,6 +120,8 @@ bigger.
 - [ ] Did I run what proves the change, quote each command and its result, and name what
       I did not run?
 - [ ] If I changed a test or a check: did the task ask for it, and did I say so?
+- [ ] If the change is not small: did somebody who saw only the request and the diff look
+      for errors and missing parts?
 - [ ] For non-trivial tasks: did I publish the plan (open questions, chosen design and
       its alternative, task list) where the work is tracked — or in chat, where there is
       no tracker or nobody's leave to write to it?

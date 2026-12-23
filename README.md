@@ -49,8 +49,11 @@ package.
 **Going back.** The installer never overwrites a file. The only file of yours it
 changes is an existing `.gitattributes`, to which it adds a few lines. All of it
 is one commit on a branch: do not merge the branch, or revert the commit later.
-To go without a single file, delete it and list its path in
-`.starter-kit-declined`; a later run of the installer then leaves it out.
+Once entries have been written, the revert stops at `CHANGELOG.md` and asks what
+to do with it. To go without a single file, delete it and list its path in
+`.starter-kit-declined`; a later run of the installer then leaves it out. Other
+files name a rule or a check: `make lint` and `make constitution` then show the
+[lines to change](starter-kit/README.md#declining-what-the-kit-installs).
 
 ## Requirements
 

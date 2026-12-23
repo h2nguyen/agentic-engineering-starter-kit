@@ -841,17 +841,16 @@ bootstrap; `make constitution` names the ones still open.
    build step, a test runner, a template engine or a CI script matches on:
 
    ```bash
-   # once, from the repo root: which comment tokens does my tooling read?
-   grep -rnoE 'noqa|eslint-disable|prettier-ignore|pragma|@ts-(ignore|expect-error)|<!-- *[a-zA-Z-]+ *-->' \
-     --include='Makefile*' --include='*.mk' --include='*.toml' --include='*.cfg' --include='*.yml' \
-     --include='*.yaml' --include='*.config.*' --include='.*rc*' --exclude-dir=.git . | sort -u
+   # once, from the repo root: which comment tokens does my tooling read, and how often?
+   git grep -hoE 'noqa|type: *ignore|pragma:? +[a-z]+|nolint|eslint-disable[a-z-]*|prettier-ignore|@ts-[a-z-]+|<!-- *[a-zA-Z-]+ *-->' \
+     -- . ':!.claude' ':!.agents' ':!docs/agent-rules' ':!docs/rule-reference' ':!scripts/tests' | sort | uniq -c
    ```
 
-   Adapt the pattern and the file names to the tools you actually run; the
-   point is the list, not the command. Every shape that turns up is
-   configuration, not commentary, and gets a row with the gate that reads it
-   in the last column. The kit's own markers will be among the hits; they are
-   in the rule already. **Nothing of your own turns up:** that is a valid
+   Adapt the pattern to the tools you actually run; the point is the list, not
+   the command. Every shape that turns up is configuration, not commentary, and
+   gets a row with the gate that reads it in the last column. Once the install
+   is committed, the kit's scripts add a few `noqa`, `pragma: no` and
+   `type: ignore` of their own. **Nothing of your own turns up:** that is a valid
    answer for a project with no linter directives yet. Write the sentence the
    template offers — none yet, a row is added when a tool starts reading a
    comment — instead of inventing a marker.

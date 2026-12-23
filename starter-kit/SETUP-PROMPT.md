@@ -407,7 +407,9 @@ project's own.
 4. **Goal-driven execution** — every task becomes a verifiable goal; failing
    test first; regression test before any bug fix; before saying it works, run
    the check and show the command and its result; never weaken a check to make
-   it pass.
+   it pass; before a person reviews a change that is not small, a session or
+   subagent that saw only the request and the diff looks for errors and missing
+   parts.
 5. **Plan-first for non-trivial work** — Questions → Research → Structure →
    Plan → Implement; split questions into blocking (batch and ask) vs parked
    (resolve via research); design with alternatives; publish the plan where the

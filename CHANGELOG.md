@@ -56,6 +56,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The guide names the commands with which Claude Code and GitHub Copilot say whether they can read a skill (§ 3.4), and the one mistake that only Copilot shows: a colon in a one-line description. The workspace audit runs these commands first. You get the audit's new step by upgrade step 2.
 - The guide says what a custom subagent loads at its start on Claude Code, and how a reviewer leaves it out (§ 3.5).
 - Principle 4 of the working principles says what "done" takes: run the check that proves it, quote the command and the end of its output, and name what was not run. It also says never to weaken a test, a lint rule or a type check to make it pass. Two questions at the end of the rule ask for both, and the constitution template has them in one line.
+- The same principle asks for a second look at a change that is not small, by a session or subagent that has seen only the request and the diff. The guide says so from the first pull request on, and an installed project has no guide.
 - A first install names the files that had changes nobody committed before it ran. `git add -A` afterwards took them into the commit of the install. `INSTALLING.md` now looks for such work before it makes the branch.
 
 <!-- category: Changed -->
@@ -212,6 +213,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The documentation rule, the setup prompt and the README no longer call
   `adr-NNNN-short-title.md` the MADR convention. MADR's own names are
   `NNNN-title-with-dashes.md`; the kit supports both.
+- The search for those markers in `starter-kit/README.md` reads the project's source files. It read configuration files only, found nothing in a project full of `eslint-disable` comments, and the text called that a valid answer.
 - The kit promised that two branches with an entry each merge without a conflict.
   That holds where git merges on a machine. GitHub decides without `merge=union`
   whether a pull request can be merged, so there the second of two open pull
