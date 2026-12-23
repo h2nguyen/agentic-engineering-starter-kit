@@ -981,17 +981,17 @@ if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = fal
     echo "      git -C $(q "$TARGET") add --chmod=+x$_scripts"
   fi
 fi
-open_env() { # the .env files that git neither holds nor ignores, one per line
-  git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*' 2>/dev/null \
-    | grep -vE '\.env\.(example|sample|template)$' || true
+open_env() { # the .env files that no commit holds and git does not ignore, staged ones too, one per line
+  { git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*'
+    git -C "$TARGET" diff --cached --relative --name-only --diff-filter=A -- '.env' '.env.*' '*/.env' '*/.env.*'
+  } 2>/dev/null | grep -vE '\.env\.(example|sample|template)$' || true
 }
 _env="$(open_env | sed 's/^/?? /')"
 if [ -n "$_env" ]; then UNFINISHED="$(printf '%s\n' "$UNFINISHED" | grep -vxF "$_env" || true)"; fi
 if [ "$RERUN" -eq 0 ] && [ -n "$UNFINISHED" ]; then
   echo ""
   echo "WARNING: these files had changes before this run that are not committed. Commit or stash them"
-  if [ -n "$_env" ] || printf '%s\n' "$UNFINISHED" | grep -vE '\.env\.(example|sample|template)"?$' \
-       | grep -E '[ /"]\.env(\.[^/]*)?"?$' >/dev/null; then  # staged ones are in no list of untracked files
+  if [ -n "$_env" ]; then
     echo "  first, and only them, or the commit of this install takes them in. Leave every .env file out"
     echo "  of that commit, also one inside a folder named here:"
   else
@@ -1052,7 +1052,7 @@ say_makefile() {
 a_workflow_runs_lint() {
   cat "$TARGET"/.github/workflows/*.y*ml 2>/dev/null \
     | grep -E '(^|[^[:alnum:]_.-])g?make([[:space:]]+[^[:space:];&|]+)*[[:space:]]+lint([^[:alnum:]_.-]|$)' \
-    | grep -vE '[[:space:]](-C|-f|--directory|--file|--makefile)' >/dev/null
+    | grep -vE '[[:space:]](-[[:alnum:]]*[Cfn]|--(directory|file|makefile))' >/dev/null
 }
 # GitHub names a check after the job's `name:`, or else its key; a matrix and a
 # called workflow add to that name. Prints each other workflow with a check `lint`.
@@ -1127,7 +1127,7 @@ say_open_env() {
   _env="$(open_env)"
   [ -n "$_env" ] || return 0
   step "Before you commit, add these files to .gitignore if they hold real values. git does not"
-  echo "     ignore them, so 'git add -A' would commit them:"
+  echo "     ignore them, so 'git add -A' would commit them. A staged one needs 'git rm --cached' too:"
   printf '%s\n' "$_env" | sed 's/^/         /'
 }
 say_agents_md() {

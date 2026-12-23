@@ -900,6 +900,16 @@ flat "$WORK/staged-env.out" | grep 'Leave every \.env file out of that commit.*A
   && ! grep -q 'Leave every' "$WORK/staged-control.out" \
   && ok "also where it is staged already; a staged .env.example is no reason for that sentence" \
   || bad "the warning asks for a commit of a .env that is staged, or warns of a .env.example"
+grep -qE '^ +cfg/\.env$' "$WORK/staged-env.out" && grep -q 'git rm --cached' "$WORK/staged-env.out" \
+  && ! grep -q 'git rm --cached' "$WORK/staged-control.out" \
+  && ok "and the step for .gitignore names it, with the command that takes it out again" \
+  || bad "the step for .gitignore leaves out a .env that is staged"
+X="$WORK/unstaged-env"; fresh_repo "$X"; mkdir "$X/cfg"; echo K=1 > "$X/cfg/.env"; git -C "$X" add -A; git -C "$X" commit -qm env
+git -C "$X" rm -q --cached cfg/.env; echo .env > "$X/.gitignore"
+"$BOOTSTRAP" --tool agents --target "$X" > "$WORK/unstaged-env.out" 2>&1
+grep -qE '^ +D  cfg/\.env$' "$WORK/unstaged-env.out" && ! grep -q 'Leave every' "$WORK/unstaged-env.out" \
+  && ok "control — a commit that takes a .env out of git is not told to leave it out" \
+  || bad "the run speaks against the commit that takes a .env out of git"
 X="$WORK/open-env"
 printf '.env\n.env.local\n' > "$X/.gitignore"
 "$BOOTSTRAP" --tool agents --target "$X" > "$WORK/open-env2.out" 2>&1
@@ -1955,12 +1965,13 @@ out="$(flat "$WORK/own-lint-yml.log")"
   && ok "a lint.yml of the project's own: the run says that it has to run 'make lint'" \
   || bad "a lint.yml of the project's own: nothing says that no CI runs the kit's gates"
 left=""
-for run in "make -s lint" "make -j4 lint" "make eslint lint" "make CI=1 lint" "make lint-js" "make -C web lint" "npm run make-lint"; do
+for run in "make -s lint" "make -j4 lint" "make eslint lint" "make --no-print-directory CI=1 lint" \
+           "make lint-js" "make -C web lint" "make -kC web lint" "make --directory=web lint" "make -n lint" "npm run make-lint"; do
   X="$WORK/runs-lint"; rm -rf "$X"; fresh_repo "$X"; mkdir -p "$X/.github/workflows"
   printf 'name: lint\non: [pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: %s\n' "$run" > "$X/.github/workflows/lint.yml"
   "$BOOTSTRAP" --tool agents --target "$X" </dev/null > "$WORK/runs-lint.log" 2>&1
   said=no; grep -q 'lint.yml was already here' "$WORK/runs-lint.log" && said=yes
-  case "$run" in *-js|*-C*|npm*) want=yes ;; *) want=no ;; esac
+  case "$run" in *-js|*web*|*-n\ *|npm*) want=yes ;; *) want=no ;; esac
   [ "$said" = "$want" ] || left="$left [$run: $said]"
 done
 [ -z "$left" ] && ok "one that runs lint with options or beside another target is not told so, one that runs another lint is" \
