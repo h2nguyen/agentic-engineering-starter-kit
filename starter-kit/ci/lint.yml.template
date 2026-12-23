@@ -30,6 +30,10 @@ on:
   push:
     branches: [main]
 
+# This job runs the code of the pull request, so its token may only read.
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-latest

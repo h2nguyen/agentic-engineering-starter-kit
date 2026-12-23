@@ -176,6 +176,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 ### Security
 
 - The `ai-engineering-workspace-audit` skill no longer has the line `allowed-tools: … Bash, Edit, Write`. On Claude Code that line lets every shell command run without a question until the turn ends, `rm -rf` and `git push --force` included, and the audit had it in its read-only `quick` mode too. Without the line your own permission settings decide. You get this with upgrade step 2. If you made commands from the kit's old command template, delete the line there as well.
+- The lint workflow limits its token to reading the repository. The job runs the code of the pull request, and without that limit its token has the rights your repository or organization sets as the default, which can include write access. The installer does not change a `.github/workflows/lint.yml` you already have: add `permissions:` with `contents: read` below its `on:` block, as in `starter-kit/ci/lint.yml.template`. If you added steps that write, a comment on the pull request for instance, give them the one right they need.
 
 <!-- END GENERATED: changelog -->
 

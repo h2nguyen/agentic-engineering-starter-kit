@@ -155,6 +155,21 @@ mkdir -p "$WORK/own-ci/.github/workflows"; fresh_repo "$WORK/own-ci"; printf 'na
   || bad "a repository that keeps its own lint.yml is told to change the kit's"
 ! grep -q "under 'test:'" "$WORK/run2.log" \
   && ok "and a re-run does not repeat it" || bad "a re-run repeats the first-install step about the tests"
+# The job runs the code of the pull request. Without a permissions block its
+# token has the rights the repository or the organization sets as the default,
+# and that can be write access.
+reads_only() { # $1 = workflow file → 0 when reading the contents is its token's only right
+  awk '/^permissions:/ { blocks++; inside = 1; next }
+       inside && /^  [a-z-]+:/ { rights = rights $0; next }
+       { inside = 0 }
+       END { exit !(blocks == 1 && rights == "  contents: read") }' "$1"
+}
+W="$WORK/greenfield/.github/workflows/lint.yml"
+reads_only "$W" && ok "the lint workflow's token may read the contents and nothing else" \
+  || bad "the lint workflow does not limit its token: $(grep -A2 '^permissions:' "$W" || echo 'no permissions block')"
+sed 's/^  contents: read$/  contents: write/' "$W" > "$WORK/lint-writes.yml"
+! reads_only "$WORK/lint-writes.yml" \
+  && ok "control — write access is noticed" || bad "control: the check accepts a token that may write"
 # An agent filling in the constitution keeps whatever the template shows. The
 # next steps have to say that an example with no counterpart is deleted.
 grep -qi 'delete' "$WORK/run1.log" \
