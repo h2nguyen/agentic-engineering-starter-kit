@@ -849,6 +849,9 @@ say_adopt() {
     step "Move the entries of your $_file into files of their own, one per entry:"
     echo "         ./scripts/python.sh scripts/registry_tool.py adopt --registry $_reg"
     echo "     No entry is lost and every identifier stays. The drift gate fails until this is done."
+    echo "     From then on nobody types into $_file. Find what still tells people to, and"
+    echo "     correct it if the user agrees:"
+    echo "         git grep -n '${_file##*/}' -- '*.md'"
   done
 }
 say_settings() {
@@ -936,6 +939,14 @@ else
     echo "     - $CONSTITUTION was already here and was left untouched. Compare it with the kit's"
     echo "       $KIT_DIR/constitution.md.template"
     echo "       and propose to the user what it lacks for an agent. Change it only if they agree."
+    echo "       It may lack the section 'Debugging', which says to search the knowledge base first."
+    if [ "$TOOL" != claude ]; then
+      echo "       It may lack the rows under 'Non-Negotiable Rules'. This tool loads no rule file by itself,"
+      echo "       so a rule's row is all a session has until it opens the file."
+    elif [ -n "$BOUND" ]; then
+      echo "       It may lack the rows, under 'Non-Negotiable Rules', of the rules that load only when a"
+      echo "       matching file is read. Until then the row is all a session has:$BOUND."
+    fi
     if [ -n "$_unlinked" ]; then
       echo "       It links none of these rules, so no session reads them. Link each from it:"
       for _n in $_unlinked; do echo "           $RULES_DIR/$_n"; done

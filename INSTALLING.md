@@ -73,7 +73,9 @@ instead: it works without the kit.
      commands (the one that runs a single test included) and its traps: ask the
      user what misled people before. Leave out what does not exist, and what
      the files show anyway, such as a list of frameworks. Run a command before
-     you write it down;
+     you write it down. A constitution that was already there was left as it
+     was, because it is the user's: propose what it lacks, which the installer
+     names, and add it when they agree;
    - the project's own tests, in the `Makefile` the installer added: replace
      the two lines under `test:` with the command that runs them all. Until
      then `make test` fails, and CI runs none of them. A CI run starts from a
@@ -91,7 +93,9 @@ instead: it works without the kit.
      not run the project's tests yet, put their target on the new `lint:` line
      too (`registry-test` there is optional).
    - The project had a changelog or a knowledge base: run the `adopt` command
-     it printed.
+     it printed. From then on nobody types into that file: run the search it
+     printed as well, and correct, with the user's approval, every line that
+     still tells people to.
    - The project records its decisions somewhere the installer could not see:
      delete the `adr` registry it declared from the target's `registries.json`,
      and say in the constitution where decisions live. The documentation rule

@@ -49,6 +49,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The steps the installer prints at the end are numbered as they apply to this project, and each works when you reach it. In a project with a Makefile, `make constitution` stood above the lines that define it, and `make lint` above the `adopt` command it needs. What can wait stands apart, under "When you need it".
 - A project that keeps its own `CLAUDE.md` or `AGENTS.md` is no longer told to fill in the placeholders of a template it did not get. It is told to compare the two, and to change its own file only if the user agrees.
 - The lines to add to an existing Makefile are only the ones it lacks. Your own `lint:` line stays as it is, because make runs what both lines name.
+- Where the project already had a constitution, the installer says which parts of the kit's template your file may lack: the section `Debugging`, and the row of each rule that no session has loaded when it starts.
+- Where the project already had a changelog or a knowledge base, the installer also prints a search for the lines that tell people to write into that file. After `adopt` each entry is a new file, and an instruction such as "update CHANGELOG.md" sends the next session the wrong way.
 - The rules that a session always loads are a third shorter. A default install
   on Claude Code loads 537 lines before the first question where it loaded 770
   (with `--source-paths`: 355 where it was 421). `comments-and-annotations`,

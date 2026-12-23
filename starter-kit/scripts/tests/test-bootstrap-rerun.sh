@@ -1264,6 +1264,28 @@ out="$("$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
   && ok "control — with no AGENTS.md anywhere, nothing is imported and nothing is said" \
   || bad "control: a fresh claude install imports or mentions an AGENTS.md it does not have"
 
+echo "=== a constitution and a changelog of the project's own: what they still say ==="
+# Kept as they are, they can say the opposite of what was installed: 'add a
+# line to CHANGELOG.md' sends a session into a file that is generated now.
+X="$WORK/existing-contradiction"; fresh_repo "$X"; mkdir -p "$X/src"
+printf '# Ours\n\n- Update CHANGELOG.md under Unreleased.\n' > "$X/CLAUDE.md"
+printf '# Changelog\n\n## [Unreleased]\n\n### Added\n\n- One.\n' > "$X/CHANGELOG.md"
+git -C "$X" add -A >/dev/null; git -C "$X" commit -q -m ours
+"$BOOTSTRAP" --tool claude --alongside-existing --source-paths 'src/**' --target "$X" </dev/null > "$WORK/kept.log" 2>&1
+said="$(awk '/^     - CLAUDE\.md was already here/ {on=1; print; next} on && /^     - |^  [0-9]/ {exit} on' "$WORK/kept.log")"
+[[ "$said" == *"left untouched"* ]] && [[ "$said" == *"'Debugging'"* ]] \
+  && [[ "$said" == *"shared-registries"* ]] && [[ "$said" == *"versioning-and-changelog"* ]] && [[ "$said" != *"<placeholder>"* ]] \
+  && ok "beside a kept CLAUDE.md, the run says what it may lack: the Debugging section and the row of each rule that loads late" \
+  || bad "beside a kept CLAUDE.md the run says: ${said:-nothing}"
+search="$(grep -o "git grep -n .*'\*\.md'" "$WORK/kept.log" | head -1)"
+found="$( cd "$X" && eval "${search:-false}" 2>/dev/null )"
+[ "$found" = "CLAUDE.md:3:- Update CHANGELOG.md under Unreleased." ] \
+  && ok "and the adopt step gives a search that finds the line telling people to edit the generated file" \
+  || bad "the adopt step gives no search, or it finds: ${found:-nothing} (search: ${search:-none})"
+grep -q '^     - CLAUDE\.md: replace every <placeholder>' "$WORK/boot-claude.out" && ! grep -q 'git grep' "$WORK/boot-claude.out" \
+  && ok "control — a fresh install is told to fill in its constitution, and is given no such search" \
+  || bad "control: a fresh install is not told to fill in its constitution, or it is given the search"
+
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repos kept in $WORK"
 [ "$fail" -eq 0 ] || exit 1
