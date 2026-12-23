@@ -62,6 +62,13 @@ but the principles below shape every prompt-to-PR loop.
   can finish.
 - **Write the test first.** Red → Green → Refactor. Bug fixes ship with a regression
   test that was failing before the fix.
+- **Show the evidence.** Before you say that something works, run what proves it: the
+  tests for what you changed, the type check or build, and the program itself where you
+  can start it. Quote each command and the end of its output. Name what you did not
+  run, and why.
+- **Never weaken a check to make it pass.** Do not edit, skip, delete or loosen a
+  failing test, lint rule or type check to get green. If the task itself changes what a
+  test expects, change the test and say so. If you think the check is wrong, ask first.
 - **State the plan with checkpoints.** For any task with more than ~3 steps, write
   the plan in chat first, then execute, ticking off each step.
 - **Declarative > imperative.** "The endpoint returns 201 with the uuid in the body"
@@ -105,6 +112,9 @@ bigger.
 - [ ] Did I write the test before the implementation (or the regression test before
       the bug fix)?
 - [ ] Can I describe success as a goal a test can verify?
+- [ ] Did I run what proves the change, quote each command and its result, and name what
+      I did not run?
+- [ ] If I changed a test or a check: did the task ask for it, and did I say so?
 - [ ] For non-trivial tasks: did I publish the plan (open questions, chosen design and
       its alternative, task list) where the work is tracked — not only in chat?
 - [ ] Did every new inline annotation pass the ladder (rename → extract → restructure →

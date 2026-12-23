@@ -379,7 +379,9 @@ table, the documentation wins.
 3. **Surgical changes** — touch only what the task requires; match existing
    style; mention pre-existing dead code, don't delete it.
 4. **Goal-driven execution** — every task becomes a verifiable goal; failing
-   test first; regression test before any bug fix.
+   test first; regression test before any bug fix; before saying it works, run
+   the check and show the command and its result; never weaken a check to make
+   it pass.
 5. **Plan-first for non-trivial work** — Questions → Research → Structure →
    Plan → Implement; split questions into blocking (batch and ask) vs parked
    (resolve via research); design with alternatives; publish the plan where the
