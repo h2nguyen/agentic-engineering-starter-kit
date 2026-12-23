@@ -35,7 +35,6 @@ RECORD = ".starter-kit-version"
 DECLINE_LIST = ".starter-kit-declined"
 KIT_DIR = os.path.dirname(os.path.realpath(__file__))
 KIT_ROOT = os.path.dirname(KIT_DIR)
-THIS_COMMAND = shlex.quote(os.path.join(KIT_DIR, "kit-status.sh"))   # as a person types it
 TOOLS = ("claude", "agents", "cursor", "copilot")
 MAX_RELEASES = 12
 CATEGORIES = ("Added", "Changed", "Deprecated", "Removed", "Fixed", "Security")
@@ -51,6 +50,11 @@ RECORD_HEADER = """\
 def fail(message, code=2):
     print("ERROR: " + message, file=sys.stderr)
     sys.exit(code)
+
+
+def this_command(target, options):
+    """This program's call as a person can paste it, whatever folder they are in."""
+    return "%s --target %s %s" % (shlex.quote(os.path.join(KIT_DIR, "kit-status.sh")), shlex.quote(target), options)
 
 
 # --- the kit: its releases and its commits ------------------------------------
@@ -470,7 +474,7 @@ def say_other_layout(target, tool, reference):
         if is_rule(rel, tool) and os.path.isfile(second) \
                 and os.path.realpath(second) != os.path.realpath(os.path.join(target, rel)):
             print("Not compared: %s/ holds rules of the kit too, for another tool. The report on those files:" % other)
-            print("    %s --tool %s" % (THIS_COMMAND, flag))
+            print("    " + this_command(target, "--tool " + flag))
             return
 
 
@@ -579,8 +583,8 @@ def report(target, tool, record, bench, available, available_version, head, dirt
             print("\nNo record: an install from a kit that wrote none, or the file was removed. By its files,")
             print("this install is closest to release %s: %d of the %d files that release ships are its text here." % (
                 guessed[0], guessed[2], guessed[3]))
-            print("To record that, from the root of this repository:")
-            print("    %s --record --as %s" % (THIS_COMMAND, guessed[0]))
+            print("To record that:")
+            print("    " + this_command(target, "--record --as " + guessed[0]))
             print("or finish the upgrade steps below and record this kit with --record alone.")
         else:
             print("\nNo record, and this kit has no release tags to compare the files with (not a git")
@@ -591,7 +595,10 @@ def report(target, tool, record, bench, available, available_version, head, dirt
         print("\nThe record cannot be checked here: commit %s is not in this kit checkout%s." % (
             base_commit[:12] or "unknown",
             "" if checkout else " (it is not a git checkout)"))
-        print("Fetch the kit's history (git -C %s fetch --tags), or compare below with this kit alone." % shlex.quote(KIT_ROOT))
+        # Where the clone is whole, git calls --unshallow an error.
+        shallow = git("rev-parse", "--is-shallow-repository")[1] == "true"
+        print("Fetch the kit's history (git -C %s fetch %s--tags), or compare below with this kit alone." % (
+            shlex.quote(KIT_ROOT), "--unshallow " if shallow else ""))
     elif classes["changed"]:
         foreign = another_releases(bench, target, tool, classes["changed"], skip=(base_commit, head))
         if foreign:
@@ -601,7 +608,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
                 base_version, len(foreign)))
             print("another release (%s) — not changed here, only not that kit's. Either the files were" % ", ".join(tags))
             print("reverted or the record was edited. To record what the files are:")
-            print("    %s --record --as %s" % (THIS_COMMAND, most_common(foreign)))
+            print("    " + this_command(target, "--record --as " + most_common(foreign)))
             for rel in sorted(foreign):
                 print("    %s — %s" % (rel, foreign[rel]))
     differing = classes["older"] + classes["changed"] + classes["differs"]
@@ -657,7 +664,7 @@ def report(target, tool, record, bench, available, available_version, head, dirt
 
     if not older_kit and (classes["missing"] or (not same_kit and (differing or holds is False or record is None))):
         print("\nNext: the steps under 'Upgrading an existing install' in %s," % os.path.join(KIT_DIR, "README.md"))
-        print("then  %s --record  — it writes the record once no file is still the older kit's." % (THIS_COMMAND))
+        print("then  %s  — it writes the record once no file is still the older kit's." % this_command(target, "--record"))
     return 0
 
 
@@ -689,7 +696,7 @@ def record_it(args, target, tool, record, bench, available, available_version, h
         problems = True
         print("Not recorded: %d of the kit's files here are the text of another release, not of" % len(foreign))
         print("%s. Bring them over (upgrade steps 2 and 3), or, to record the release" % label)
-        print("most of them are:  %s --record --as %s" % (THIS_COMMAND, most_common(foreign)))
+        print("most of them are:  " + this_command(target, "--record --as " + most_common(foreign)))
         for rel in sorted(foreign):
             print("    %s — %s" % (rel, foreign[rel]))
     if classes["missing"]:

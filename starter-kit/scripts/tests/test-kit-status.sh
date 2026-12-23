@@ -203,6 +203,7 @@ out="$("$STATUS" --target "$R2" 2>&1)"
 printf '%s\n' "$out" | q -i 'does not hold' && printf '%s\n' "$out" | q '9\.0\.0' \
   && ok "a record edited to name 9.1.0 over 9.0.0's files does not hold, and the report names the release they match" \
   || bad "a false record is not reported: $(printf '%s\n' "$out" | grep -i 'record' | head -3 | tr '\n' '|' | cut -c1-200)"
+claimed="$out"
 
 echo "=== an install without a record ==="
 R3="$WORK/unrecorded"; fresh_repo "$R3"
@@ -225,6 +226,12 @@ printf '%s\n' "$out" | q 'A sentence in the working principles' \
   && ok "--record refuses to call it the available kit while its files match an older release" \
   || bad "--record on an unrecorded older install exited $rc, or wrote a record"
 "$STATUS" --target "$R3" --record --as v9.0.0 > "$WORK/unrecorded-as.log" 2>&1; rc=$?
+# Whoever pastes a printed command stands somewhere else, often in the kit: without the
+# project's folder in it, it reports on that place, or records there.
+pasted="$(printf '%s\n' "$claimed" "$out" "$(cat "$WORK/unrecorded-record.log")" | grep 'kit-status\.sh .*--record')"
+[ "$(printf '%s\n' "$pasted" | grep -c .)" -eq 4 ] && ! printf '%s\n' "$pasted" | q -v -- '--target [^ ]*/\(claimed\|unrecorded\) --record' \
+  && ok "every --record command it prints names the project it was asked about" \
+  || bad "a printed command names no project: $(printf '%s\n' "$pasted" | grep -v -- '--target' | head -1)"
 [ "$rc" -eq 0 ] && [ "$(field "$R3" version)" = 9.0.0 ] && [ "$(field "$R3" commit)" = "$V900" ] && [ "$(field "$R3" tool)" = copilot ] \
   && ok "--record --as v9.0.0 writes the record of the release it has, with the tool it found" \
   || { bad "--record --as v9.0.0 exited $rc:"; tail -3 "$WORK/unrecorded-as.log" | sed 's/^/         /'; }
@@ -305,8 +312,8 @@ cmd="$(printf '%s\n' "$hint" | sed -n 's/^ *\([^ ]*kit-status\.sh .*--tool agent
   || bad "after the command --record prints ('$cmd') the record says: $(grep '^tool:' "$R8/.starter-kit-version")"
 git clone -q "$K" "$WORK/Mein Kit" 2>/dev/null
 cmd="$("$WORK/Mein Kit/starter-kit/kit-status.sh" --target "$R8" 2>&1 | sed -n 's/^ *\(.*kit-status\.sh.*--tool agents\)$/\1/p')"
-( cd "$R8" && eval "$cmd" 2>&1 ) | q '^Verdict' \
-  && ok "and runs from a kit whose path has a space in it" || bad "the printed command does not run: $cmd"
+( cd "$WORK" && eval "$cmd" 2>&1 ) | q '^=== kit status: .*/two-layouts (agents)' \
+  && ok "and runs from a kit whose path has a space in it, pasted in another folder" || bad "the printed command does not run: $cmd"
 out="$("$STATUS" --target "$R8" --tool agents 2>&1)"
 [ "$(class "$out" "changed here")" = "    docs/agent-rules/working-principles.md" ] && printf '%s\n' "$out" | q '^Not compared: .claude/rules/' \
   && ok "that command lists the older rule and nothing else, and names the first copy" \
@@ -316,6 +323,24 @@ out="$("$STATUS" --target "$R8" 2>&1)"
 ! printf '%s\n' "$out" | q 'Not compared' \
   && ok "control — a docs/agent-rules/ that is a link to the same files is not a second copy" \
   || bad "control: a linked rules directory is called a second copy"
+
+echo "=== a kit cloned with --depth 1, as INSTALLING.md says ==="
+# Most installs are made between two releases. A shallow clone does not have that commit
+# later on, and `fetch --tags` brings only what the tags reach.
+L="$WORK/later"; git clone -q "$K" "$L" 2>/dev/null; git -C "$L" config user.email t@example.invalid; git -C "$L" config user.name t
+printf '\nAfter 9.1.0.\n' >> "$L/starter-kit/skills/semver/SKILL.md"; commit_all "$L" "between two releases"
+R10="$WORK/from-shallow"; fresh_repo "$R10"; "$L/starter-kit/bootstrap.sh" --tool claude --target "$R10" >/dev/null 2>&1 < /dev/null
+printf '\nLater still.\n' >> "$L/starter-kit/skills/semver/SKILL.md"; commit_all "$L" "and one more"
+git clone -q --depth 1 "file://$L" "$WORK/shallow" 2>/dev/null
+advised() { "$1/starter-kit/kit-status.sh" --target "$R10" 2>&1 | sed -n "s/^Fetch the kit's history (\(git -C .*\)), or compare.*/\1/p"; }
+cmd="$(advised "$WORK/shallow")"; eval "${cmd:-false}" >/dev/null 2>&1
+[ -n "$cmd" ] && ! "$WORK/shallow/starter-kit/kit-status.sh" --target "$R10" 2>&1 | q 'cannot be checked here' \
+  && ok "the command the report names brings the recorded commit" \
+  || bad "after the command the report names ('$cmd') the record still cannot be checked"
+git clone -q "file://$K" "$WORK/whole" 2>/dev/null; cmd="$(advised "$WORK/whole")"
+[ -n "$cmd" ] && [[ "$cmd" != *--unshallow* ]] && eval "$cmd" >/dev/null 2>&1 \
+  && ok "control — in a full clone it is a plain fetch, where git calls --unshallow an error" \
+  || bad "control: in a full clone the report names '$cmd'"
 
 echo "=== the coach's file without the Level-4 layer ==="
 # --with-coach-schedule brings it on Claude Code, and nothing else of that

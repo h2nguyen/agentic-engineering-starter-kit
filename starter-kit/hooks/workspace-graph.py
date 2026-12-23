@@ -166,8 +166,8 @@ def graph_tool(root, *argv):
     )
 
 
-def first_time(session, text):
-    """False when exactly this was already said in this session.
+def first_time(session, text, mark=True):
+    """False when exactly this was already said in this session; else it is marked as said.
 
     A rule edited five times is one note, not five; a broken link holds one
     turn, not every turn. Without a usable session id there is nothing to key
@@ -192,8 +192,9 @@ def first_time(session, text):
             with open(path, encoding="utf-8") as fh:
                 if digest in fh.read().split():
                     return False
-        with open(path, "a", encoding="utf-8") as fh:
-            fh.write(digest + "\n")
+        if mark:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(digest + "\n")
     except OSError as exc:
         debug(f"could not keep marks: {exc}")
     return True
@@ -245,14 +246,15 @@ def post_edit(event):
         note = note_for(event, path)
         if not note:
             continue
+        if not first_time(event.get("session_id"), note, mark=False):
+            debug("already said in this session")
+            continue
         size = len(note.splitlines()) + 1
         if notes and lines + size > LINES_SHOWN:  # not marked as said: the file's next edit says it
             notes.append(f"… and {len(paths) - done} more file(s) of this patch: make graph-impact NODE=<path> says "
-                         f"who cites one")
+                         f"who cites one, make graph-links which link names nothing")
             break
-        if not first_time(event.get("session_id"), note):
-            debug("already said in this session")
-            continue
+        first_time(event.get("session_id"), note)
         notes.append(shortened(note))
         lines += size
     if not notes:

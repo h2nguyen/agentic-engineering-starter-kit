@@ -433,6 +433,13 @@ post_edit s17 "$R/docs/many/n30.md"
   || bad "a note that was never shown counts as said: ${OUT:-nothing}"
 post_edit s17 "$R/docs/many/n1.md"
 [ -z "$OUT" ] && ok "control — one it showed is not" || bad "a note the patch showed is said again: $OUT"
+# A long note that was said before takes no room from the news behind it.
+"$PY" -c 'import sys; open(sys.argv[1], "w").write("# N\n\n**Related:** " + ", ".join(f"RULE:none-{i}" for i in range(60)) + "\n")' "$R/docs/many/n2.md"
+post_edit s18 "$R/docs/many/n2.md"
+tool_event s18 "$R" apply_patch '{"command":"*** Begin Patch\n*** Update File: docs/many/n3.md\n*** Update File: docs/many/n2.md\n*** Update File: docs/many/n4.md\n*** End Patch"}'
+context="$(field "$OUT" hookSpecificOutput.additionalContext)"
+[[ "$context" == *n3.md:3*n4.md:3* && "$context" != *n2.md:3* ]] && ok "a long note that was said before does not push out the one behind it" \
+  || bad "a patch with a long note that was said before: ${context:0:300}"
 rm -rf "$R/docs/many"
 
 echo "=== a hook that cannot do its job is silent, and exits 0 ==="

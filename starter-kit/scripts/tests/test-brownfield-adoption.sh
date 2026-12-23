@@ -349,8 +349,16 @@ new="$( cd "$M" && "$PY" scripts/registry_tool.py new --registry adr --title "Th
 # The control: a number that two records claim still fails.
 rm -f "$M/docs/decisions/0003-third-decision.md"; cp "$M/docs/decisions/0001-use-postgres.md" "$M/docs/decisions/0001-use-MySQL.md"
 out="$( cd "$M" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "two MADR records with one number pass the identifier gate" || {
-  case "$out" in *"duplicate identifier ADR-0001"*) ok "two MADR records with one number are still reported" ;;
+  case "$out" in *"duplicate identifier ADR-0001"*"Rename the fragment"*) ok "two MADR records with one number are still reported, with what to rename" ;;
     *) bad "the identifier gate failed without naming the duplicate: $(printf '%s' "$out" | head -1)" ;; esac; }
+# A template that nobody filled in is the first failure most people meet. The gate ended
+# every failure with the advice for that duplicate, and its author renamed the file.
+rm -f "$M/docs/decisions/0001-use-MySQL.md"
+( cd "$M" && "$PY" scripts/registry_tool.py new --registry changelog --title "Export" ) >/dev/null 2>&1
+out="$( cd "$M" && ./scripts/check-registry-ids.sh 2>&1 )" && bad "a fragment that nobody filled in passes the identifier gate" || {
+  case "$out" in *"Rename the fragment"*) bad "a fragment that nobody filled in is to be renamed: $(printf '%s' "$out" | head -1)" ;;
+    *"template placeholder"*) ok "and a fragment that nobody filled in is to be filled in, not renamed" ;;
+    *) bad "the gate does not name the open template: $(printf '%s' "$out" | head -1)" ;; esac; }
 
 echo ""; echo "=== $pass passed, $fail failed ==="
 [ "$VERBOSE" -eq 1 ] && echo "scratch repo kept in $R"

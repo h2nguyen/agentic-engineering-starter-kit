@@ -44,15 +44,4 @@ fi
 ARGS=(check)
 [ $# -gt 0 ] && ARGS+=(--registry "$1")
 
-if "$PY" "$TOOL" "${ARGS[@]}"; then
-  exit 0
-fi
-
-echo ""
-echo "Rename the fragment that has NOT been merged yet, then regenerate."
-echo "Never renumber an identifier that is already on the default branch:"
-echo "rules, decision records and code comments cite it by name, and renaming"
-echo "it breaks every one of those citations — the link gate catches the typed"
-echo "ones, and nothing catches a mention in a comment or a sentence."
-echo ""
-exit 1
+"$PY" "$TOOL" "${ARGS[@]}"
