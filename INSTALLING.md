@@ -41,8 +41,13 @@ instead: it works without the kit.
    existing file. The installer stops there too, before it writes anything,
    and names what it found. Add `--alongside-existing` only once the user has
    approved the plan that installs the kit beside those files.
-4. **Branch in the target.** Never work on its default branch.
+4. **Branch in the target, with nothing unfinished in it.** The first command
+   must print nothing. If it prints something, the user has work there that is
+   not committed, and the commit of the install would take it in: ask them to
+   commit or stash it, and do not do that for them. Never work on the default
+   branch.
    ```bash
+   git -C /path/to/project status --short
    git -C /path/to/project checkout -b chore/agentic-workspace
    ```
 5. **Run the installer from this repository.** It never overwrites a file.

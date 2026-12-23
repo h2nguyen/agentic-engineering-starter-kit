@@ -33,6 +33,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - It names the skill that does the work where the rule stands: `registry-entry`, `registry-conflict-triage` and `semver`. Codex shows its model only the names of skills, and off Claude Code no tool loads the rule files.
 - `starter-kit/README.md` shows how to add the workspace-graph hook in Codex and in Copilot CLI by hand: one command and one file, both run in the two tools. The installer still registers the hook on Claude Code alone, and its closing note names the section. ADR-0034 records why.
 - Principle 4 of the working principles says what "done" takes: run the check that proves it, quote the command and the end of its output, and name what was not run. It also says never to weaken a test, a lint rule or a type check to make it pass. Two questions at the end of the rule ask for both, and the constitution template has them in one line.
+- A first install names the files that had changes nobody committed before it ran. `git add -A` afterwards took them into the commit of the install. `INSTALLING.md` now looks for such work before it makes the branch.
 
 <!-- category: Changed -->
 ### Changed
@@ -74,6 +75,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   `**Breaking:**`, so whoever cuts the release sees it.
 - The template for a new rule says when to open it with a `paths:` header.
 - The kit's README says how to keep hooks out of a CI job in which Claude Code reviews pull requests: `--settings '{"disableAllHooks": true}'`. `WORKSPACE_GRAPH_HOOK=off` is not enough there.
+- The lint workflow also runs on a push to a default branch called `master`. An install you already have keeps its workflow; to change it, add `master` to `branches:` in `.github/workflows/lint.yml`.
 
 <!-- category: Deprecated -->
 

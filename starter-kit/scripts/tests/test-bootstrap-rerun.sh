@@ -243,6 +243,26 @@ P="$WORK/copied-in"; fresh_repo "$P"; cp -R "$KIT_DIR" "$P/starter-kit"
   && ok "a project holding a copy of starter-kit/ still installs with no --target" \
   || bad "the no-argument install into a project stopped working (exit $rc)"
 
+echo "=== the user's unfinished work is not the install's ==="
+# An install in the middle of someone's work: `git add -A` took the unfinished
+# line into the commit of the install, and nothing had mentioned it.
+U="$WORK/unfinished"; fresh_repo "$U"; mkdir -p "$U/src"; echo 'ready' > "$U/src/app.py"
+git -C "$U" add -A; git -C "$U" commit -q -m one
+"$BOOTSTRAP" --tool claude --target "$U" > "$WORK/unfinished-clean.log" 2>&1 < /dev/null
+! grep -q 'not committed' "$WORK/unfinished-clean.log" \
+  && ok "control — with everything committed the run says nothing about it" || bad "control: a clean repository is told it has uncommitted changes"
+U="$WORK/unfinished-2"; fresh_repo "$U"; mkdir -p "$U/src"; echo 'ready' > "$U/src/app.py"
+git -C "$U" add -A; git -C "$U" commit -q -m one; echo 'unfinished' >> "$U/src/app.py"; echo 'a note' > "$U/notes.txt"
+"$BOOTSTRAP" --tool claude --target "$U" > "$WORK/unfinished.log" 2>&1 < /dev/null; rc=$?
+[ "$rc" -eq 0 ] && grep -q 'not committed' "$WORK/unfinished.log" \
+  && grep -q '^ *M src/app.py$' "$WORK/unfinished.log" && grep -q '^ *?? notes.txt$' "$WORK/unfinished.log" \
+  && ! grep -q '^ *?? \(CLAUDE.md\|scripts/\)$' "$WORK/unfinished.log" \
+  && ok "with a changed and a new file of the user's, it installs and names those two, not its own" \
+  || bad "the run does not name the user's uncommitted files (exit $rc)"
+grep -q 'branches: \[main, master\]' "$U/.github/workflows/lint.yml" && ! grep -q 'commit to main' "$U/CLAUDE.md" \
+  && ok "the installed workflow and constitution hold on a default branch called master too" \
+  || bad "the installed workflow or constitution knows only a branch called main"
+
 echo "=== the SessionStart skeleton is a template, not a registered hook that does nothing ==="
 # It used to be installed, registered and run in every session, where it
 # checked nothing and printed "toolchain ready" — and what a SessionStart hook

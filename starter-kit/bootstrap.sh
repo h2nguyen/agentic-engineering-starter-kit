@@ -504,6 +504,9 @@ DEFAULT_RULES=(working-principles documentation comments-and-annotations version
 # constitution does not: a repository can have one and never have seen the kit.
 HAD_KIT=0
 if [ -e "$TARGET/scripts/registry_tool.py" ]; then HAD_KIT=1; fi
+# Read before the first write: afterwards the user's unfinished work stands
+# among the installed files, and `git add -A` commits both.
+UNFINISHED="$(git -C "$TARGET" status --porcelain 2>/dev/null || true)"
 
 # The constitution links its rules as .claude/rules/…; every other layout keeps
 # them under docs/agent-rules/, so the links are rewritten on those tools.
@@ -918,6 +921,14 @@ if [ "$(git -C "$TARGET" config --bool core.fileMode 2>/dev/null || true)" = fal
     echo "      git -C $(q "$TARGET") add --chmod=+x$_scripts"
   fi
 fi
+if [ "$RERUN" -eq 0 ] && [ -n "$UNFINISHED" ]; then
+  echo ""
+  echo "WARNING: these files had changes before this run that are not committed. Commit or stash them"
+  echo "  first, and only them, or the commit of this install takes them in:"
+  printf '%s\n' "$UNFINISHED" | sed -n '1,10s/^/      /p'
+  _more=$(( $(printf '%s\n' "$UNFINISHED" | wc -l) - 10 ))
+  if [ "$_more" -gt 0 ]; then echo "      and $_more more"; fi
+fi
 echo ""
 echo "Next steps:"
 # Numbered as they apply here, in an order that works from top to bottom: a
@@ -1128,8 +1139,8 @@ else
   echo "         gh run list --workflow lint.yml --limit 5"
   echo "     It must show a completed run that succeeded. No run, or one that ends within seconds,"
   echo "     checked nothing: a workflow file is not a run. The workflow starts on a pull request and"
-  echo "     on a push to main, not on a push of another branch. Then make 'lint' a required status check"
-  echo "     on the default branch: only that keeps out a pull request CI did not check."
+  echo "     on a push to main or master, not on a push of another branch. Then make 'lint' a required"
+  echo "     status check on the default branch: only that keeps out a pull request CI did not check."
 fi
 say_later() {
   local _kept_kit _s _p
