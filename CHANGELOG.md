@@ -105,6 +105,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The installer ends with an error at the first file it cannot write, and names the files it had created up to then. It used to go on, list the failed file as installed and end with exit status 0, which an agent reads as a complete install. A file it wrote only halfway is taken away again: a second run would have kept the half as yours.
 - A symbolic link whose target is missing counts as a file that is there. It is kept and reported, and nothing is written through it.
 - The installed `lint.yml`, the installer and the install instructions say that a CI run starts without your project's dependencies, and where to add the step that installs them. Without it `make lint` passed on your machine and failed on the first pull request, because it runs your tests.
+- On Claude Code a project can leave `CLAUDE.md` out, by listing it in `.starter-kit-declined`, and keep `AGENTS.md` as its one constitution: Claude Code reads that file where there is no `CLAUDE.md`. `make constitution` failed there with "CLAUDE.md cannot be read". You get this by upgrade step 2.
 - The `registry-conflict-triage` skill no longer drops a released section of the
   changelog. For a conflict in `CHANGELOG.md` it said that either side is a fine
   starting point. The generator rebuilds its own region only, so a rebase over a

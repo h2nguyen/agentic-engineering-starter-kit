@@ -191,6 +191,14 @@ dir="$(repo)"; record "$dir" claude; printf '# Project\n' > "$dir/CLAUDE.md"
 ( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
 [ "$rc" -eq 0 ] && ok "control — on Claude Code rules load on their own, and nothing has to link them" \
   || bad "control: an install recorded for claude was asked to link its rules (exit $rc)"
+dir="$(repo)"; record "$dir" claude; printf '# Project\n' > "$dir/AGENTS.md"
+( cd "$dir" && "$GATE" >/dev/null 2>&1 ); rc=$?
+[ "$rc" -eq 0 ] && ok "an install recorded for claude passes with AGENTS.md alone: Claude Code reads it then" \
+  || bad "claude with AGENTS.md and no CLAUDE.md: exit $rc"
+dir="$(repo)"; record "$dir" claude
+out="$( cd "$dir" && "$GATE" 2>&1 )"; rc=$?
+[ "$rc" -eq 1 ] && [[ "$out" == *"CLAUDE.md"* ]] \
+  && ok "control — with neither of the two files, it fails and names CLAUDE.md" || bad "control: neither file, exit $rc"
 # Claude Code reads a constitution in .claude/ too. It is the entry point only
 # where the root has none, so a repository with both is judged as before.
 dir="$(repo)"; record "$dir" claude; mkdir -p "$dir/.claude"; printf '# <Project Name>\n' > "$dir/.claude/CLAUDE.md"

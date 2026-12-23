@@ -78,7 +78,8 @@ def recorded_entry():
 
 active = recorded_entry() if not sys.argv[1:] else None
 files = sys.argv[1:] or [f for f in CONSTITUTIONS + PROJECT_FILES if os.path.isfile(f)]
-if active and active not in files:
+# Claude Code reads AGENTS.md where there is no CLAUDE.md, so that file will do.
+if active and active not in files and not (active == "CLAUDE.md" and "AGENTS.md" in files):
     files.append(active)
 if not files:
     print("SKIP: no constitution found (CLAUDE.md, AGENTS.md, .github/copilot-instructions.md).")
