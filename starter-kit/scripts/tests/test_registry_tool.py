@@ -241,6 +241,26 @@ class TestGeneration(RegistryTestCase):
         self.assertEqual(self.run_tool("generate"), 0)
         self.assertNotIn("## ISSUE", self.read("KB.md"))
 
+    def test_a_fragment_that_quotes_the_regions_marker_is_refused_by_name(self):
+        # Each generate added the rest of the entry once more, drift never
+        # turned green, and its advice was to generate again.
+        self.entry("2026-08-29-marker.md", extra="\n```\n<!-- END GENERATED: kb -->\n```\n")
+        before = self.read("KB.md")
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("generate", "--registry", "kb")
+        self.assertIn("kb.d/2026-08-29-marker.md:8 — quotes the end marker", str(caught.exception))
+        self.assertEqual(self.run_tool("check", "--registry", "kb"), 1)
+        self.assertEqual(self.read("KB.md"), before)
+
+    def test_a_marker_that_ends_nothing_may_be_quoted(self):
+        for marker in ("END GENERATED: changelog", "BEGIN GENERATED: kb"):
+            with self.subTest(marker=marker):
+                self.entry("2026-08-29-marker.md", extra=f"\n```\n<!-- {marker} -->\n```\n")
+                for _ in range(2):
+                    self.assertEqual(self.run_tool("generate", "--registry", "kb"), 0)
+                self.assertEqual(self.read("KB.md").count("something else."), 1)
+                self.assertEqual(self.run_tool("generate", "--check", "--registry", "kb"), 0)
+
     def test_drift_check_fails_on_a_hand_edited_artifact(self):
         self.entry("2026-08-29-one.md")
         self.run_tool("generate")

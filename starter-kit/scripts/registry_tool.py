@@ -349,6 +349,20 @@ def stray_changelog_paths(reg: Registry) -> list[str]:
     return sorted(stray)
 
 
+def fragment_lines(reg: Registry, path: str) -> list[str]:
+    """The lines of a fragment, without a byte-order mark. The end marker of
+    the region they go into is refused: the region would end there, and each
+    generate would add what follows once more."""
+    lines = read_text(path, "utf-8-sig").splitlines()
+    for number, line in enumerate(lines, 1):
+        if reg.output and f"END GENERATED: {reg.name}" in line:
+            raise RegistryError(
+                f"{reg.rel(path)}:{number} — quotes the end marker of the generated region this text "
+                f"goes into. Leave out the registry's name: 'the END GENERATED marker'.\n  See {reg.rule_pointer}."
+            )
+    return lines
+
+
 def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     """Read one per-change fragment into {category: [bullet, ...]}.
 
@@ -368,7 +382,7 @@ def parse_changelog_fragment(reg: Registry, path: str) -> dict[str, list[str]]:
     never rendered.
     """
     known = {c.lower(): c for c in reg.categories}
-    lines = read_text(path).splitlines()
+    lines = fragment_lines(reg, path)
 
     sections: dict[str, list[str]] = {}
     current: str | None = None
@@ -483,7 +497,7 @@ def _has_section(body: str, heading: str) -> bool:
 
 def read_fragment(reg: Registry, path: str) -> tuple[str, str]:
     """Return (title, body). The first level-1 heading is the title."""
-    lines = read_text(path, "utf-8-sig").splitlines()
+    lines = fragment_lines(reg, path)
     title = None
     body_start = 0
     start = _after_front_matter(lines) if reg.kind == "documents" else 0
