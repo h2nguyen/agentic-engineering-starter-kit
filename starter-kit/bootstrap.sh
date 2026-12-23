@@ -478,7 +478,8 @@ retarget_rule_links() { # $1 = target-relative file: rewrite .claude/rules/ link
 }
 
 install_dir() { # $1 = kit-relative src dir, $2 = target-relative dst dir
-  if there "$TARGET/$2"; then
+  # Not a folder without a file in it: a run that could not write one leaves that.
+  if [ -L "$TARGET/$2" ] || [ -n "$(find "$TARGET/$2" ! -type d 2>/dev/null | sed -n 1p)" ]; then
     SKIPPED+=("$2 (already exists — left untouched)")
     return 1
   fi
@@ -665,7 +666,11 @@ for _mk in makefile GNUmakefile; do  # -ef: on a disk that ignores case, `makefi
   if [ -e "$TARGET/$_mk" ] && ! [ "$TARGET/$_mk" -ef "$TARGET/Makefile" ]; then _own_makefile="$_mk"; fi
 done
 if [ -n "$_own_makefile" ]; then
-  SKIPPED+=("Makefile (make reads your $_own_makefile, and would never read this one)")
+  if there "$TARGET/Makefile"; then
+    SKIPPED+=("Makefile (already exists — left untouched; make reads your $_own_makefile first)")
+  else
+    SKIPPED+=("Makefile (make reads your $_own_makefile, and would never read this one)")
+  fi
   MAKEFILE_KEPT=1
 elif ! install_file Makefile.template Makefile; then
   MAKEFILE_KEPT=1
@@ -984,7 +989,7 @@ fi
 open_env() { # the .env files that no commit holds and git does not ignore, staged ones too, one per line
   { git -C "$TARGET" ls-files --others --exclude-standard -- '.env' '.env.*' '*/.env' '*/.env.*'
     git -C "$TARGET" diff --cached --relative --name-only --diff-filter=A -- '.env' '.env.*' '*/.env' '*/.env.*'
-  } 2>/dev/null | grep -vE '\.env\.(example|sample|template)$' || true
+  } 2>/dev/null | grep -vE '\.env\.(example|sample|template)"?$' || true  # git quotes a name such as café/
 }
 _env="$(open_env | sed 's/^/?? /')"
 if [ -n "$_env" ]; then UNFINISHED="$(printf '%s\n' "$UNFINISHED" | grep -vxF "$_env" || true)"; fi
@@ -1030,6 +1035,7 @@ say_makefile() {
   # older kit reaches some of them, and the one it misses is the news.
   _unchained=""
   for _gate in registry-drift registry-ids kb-shape graph-links ci-lint-coverage; do
+    [ -f "$TARGET/scripts/check-$_gate.sh" ] || continue  # declined
     if [ "${_dry_lint#*check-$_gate.sh}" = "$_dry_lint" ]; then _unchained="$_unchained $_gate"; fi
   done
   if [ -z "$_unchained" ]; then
@@ -1052,7 +1058,7 @@ say_makefile() {
 a_workflow_runs_lint() {
   cat "$TARGET"/.github/workflows/*.y*ml 2>/dev/null \
     | grep -E '(^|[^[:alnum:]_.-])g?make([[:space:]]+[^[:space:];&|]+)*[[:space:]]+lint([^[:alnum:]_.-]|$)' \
-    | grep -vE '[[:space:]](-[[:alnum:]]*[Cfn]|--(directory|file|makefile))' >/dev/null
+    | grep -vE '(^|[^[:alnum:]_.-])g?make([[:space:]]+[^[:space:];&|]+)*[[:space:]]+(-[[:alnum:]]*[Cfn]|--(directory|file|makefile))' >/dev/null
 }
 # GitHub names a check after the job's `name:`, or else its key; a matrix and a
 # called workflow add to that name. Prints each other workflow with a check `lint`.

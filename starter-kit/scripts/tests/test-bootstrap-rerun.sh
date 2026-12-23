@@ -324,6 +324,15 @@ list_before="$(cat "$R/.starter-kit-declined")"
   || bad "the run does not report three declined paths: $(grep -c 'declined in' "$WORK/declined.log")"
 [ "$(cat "$R/.starter-kit-declined")" = "$list_before" ] && ok "the installer does not edit the list" \
   || bad "the installer changed .starter-kit-declined"
+# The step that connects the gates named one that is not there. Done as printed, it broke `make lint`.
+rm "$R/scripts/check-graph-links.sh"; echo scripts/check-graph-links.sh >> "$R/.starter-kit-declined"
+sed -i.bak -E '/^lint:/s/ graph-links//' "$R/Makefile" && rm "$R/Makefile.bak"
+"$BOOTSTRAP" --tool claude --target "$R" > "$WORK/declined-gate.log" 2>&1
+sed -i.bak -E '/^lint:/s/ kb-shape//' "$R/Makefile" && rm "$R/Makefile.bak"
+"$BOOTSTRAP" --tool claude --target "$R" > "$WORK/declined-gate2.log" 2>&1
+grep -q "already reaches every gate" "$WORK/declined-gate.log" && grep -q "does not reach: kb-shape$" "$WORK/declined-gate2.log" \
+  && ok "a declined gate is not to be connected to the Makefile; one that is there and not connected is" \
+  || bad "the run asks to connect: $(grep -h "does not reach" "$WORK/declined-gate.log" "$WORK/declined-gate2.log" | tr '\n' ' ')"
 R="$WORK/declined-first"; fresh_repo "$R"
 printf '.claude/skills\n' > "$R/.starter-kit-declined"
 "$BOOTSTRAP" --tool claude --target "$R" > "$WORK/declined-first.log" 2>&1
@@ -892,7 +901,8 @@ listed="$(sed -n '/not committed/,/^Next steps/p' "$WORK/open-env.out")"
   && ok "and the warning about uncommitted files does not send it into a commit" \
   || bad "the warning about uncommitted files asks for a commit with .env in it: $(printf '%s' "$listed" | tr -s ' \n' '  ' | cut -c1-300)"
 # `git add -A` ran before the installer: the file is no longer untracked.
-X="$WORK/staged-env"; fresh_repo "$X"; mkdir "$X/cfg"; echo a > "$X/a.txt"; echo K= > "$X/.env.example"; git -C "$X" add -A
+X="$WORK/staged-env"; fresh_repo "$X"; mkdir "$X/cfg"; echo a > "$X/a.txt"; echo K= > "$X/.env.example"
+mkdir "$X/café"; echo K= > "$X/café/.env.example"; git -C "$X" add -A  # git puts this name into quotation marks
 "$BOOTSTRAP" --tool agents --target "$X" > "$WORK/staged-control.out" 2>&1
 X="$WORK/staged-env2"; fresh_repo "$X"; mkdir "$X/cfg"; echo K=1 > "$X/cfg/.env"; git -C "$X" add -A
 "$BOOTSTRAP" --tool agents --target "$X" > "$WORK/staged-env.out" 2>&1
@@ -900,6 +910,9 @@ flat "$WORK/staged-env.out" | grep 'Leave every \.env file out of that commit.*A
   && ! grep -q 'Leave every' "$WORK/staged-control.out" \
   && ok "also where it is staged already; a staged .env.example is no reason for that sentence" \
   || bad "the warning asks for a commit of a .env that is staged, or warns of a .env.example"
+X="$WORK/staged-env3"; fresh_repo "$X"; mkdir "$X/café"; echo K=1 > "$X/café/.env"; git -C "$X" add -A
+"$BOOTSTRAP" --tool agents --target "$X" 2>&1 | grep '^ *"caf.*/\.env"$' >/dev/null \
+  && ok "and one in a folder that git writes in quotation marks" || bad "a .env in a folder named café is not named"
 grep -qE '^ +cfg/\.env$' "$WORK/staged-env.out" && grep -q 'git rm --cached' "$WORK/staged-env.out" \
   && ! grep -q 'git rm --cached' "$WORK/staged-control.out" \
   && ok "and the step for .gitignore names it, with the command that takes it out again" \
@@ -1613,6 +1626,22 @@ out="$(PATH="$WORK/half-bin:$PATH" "$BOOTSTRAP" --tool claude --target "$X" </de
 grep -q '^# >>> starter-kit registries' "$X/.gitattributes" && [ -n "$(created "$out")" ] && [[ "$(created "$out")" != *gitattributes* ]] \
   && ok "and the files it says to remove leave out the project's own .gitattributes, to which a block was added" \
   || bad "the message asks to remove a file of the project's own"
+# The skills are copied as folders. The files that the message names go, the folders stay,
+# and a second run took such a folder for a skill of the project's own.
+X="$WORK/half-skill"; fresh_repo "$X"; mkdir -p "$WORK/skill-bin"
+sed 's#\*/check-kb-shape\.sh#*/semver/references/spec.md#' "$WORK/half-bin/cp" > "$WORK/skill-bin/cp"; chmod +x "$WORK/skill-bin/cp"
+out="$(PATH="$WORK/skill-bin:$PATH" "$BOOTSTRAP" --tool claude --target "$X" </dev/null 2>&1)"; rc=$?
+( cd "$X" && created "$out" | while IFS= read -r f; do rm -f "./$f"; done )
+[ "$rc" -ne 0 ] && [[ "$out" == *"could not write .claude/skills/semver/references/spec.md"* ]] && [ -d "$X/.claude/skills/semver" ] \
+  || bad "the case below proves nothing: the copy of the skill did not break off (exit $rc)"
+"$BOOTSTRAP" --tool claude --target "$X" > "$WORK/half-skill.log" 2>&1 </dev/null; rc=$?
+[ "$rc" -eq 0 ] && [ -z "$(diff -r "$KIT_DIR/skills/semver" "$X/.claude/skills/semver" 2>&1 | grep -v __pycache__)" ] \
+  && ok "a skill whose copy broke off is installed whole by the next run" \
+  || bad "after a copy that broke off the skill stays as it is (exit $rc): $(find "$X/.claude/skills/semver" -type f | wc -l | tr -d ' ') files"
+X="$WORK/own-semver"; fresh_repo "$X"; mkdir -p "$X/.claude/skills/semver"; echo ours > "$X/.claude/skills/semver/notes.md"
+"$BOOTSTRAP" --tool claude --alongside-existing --target "$X" > "$WORK/own-semver.log" 2>&1 </dev/null; rc=$?
+[ "$rc" -eq 0 ] && [ "$(ls "$X/.claude/skills/semver")" = notes.md ] \
+  && ok "control: a skill folder with a file of the project's own in it is left alone" || bad "the kit wrote into a skill folder of the project's own"
 # The same for that block. The file is the project's own, so it stays; a second run
 # took the half for the whole and said nothing.
 X="$WORK/half-block"; fresh_repo "$X"; echo "* text=auto" > "$X/.gitattributes"; mkdir -p "$WORK/half-grep"
@@ -1966,12 +1995,13 @@ out="$(flat "$WORK/own-lint-yml.log")"
   || bad "a lint.yml of the project's own: nothing says that no CI runs the kit's gates"
 left=""
 for run in "make -s lint" "make -j4 lint" "make eslint lint" "make --no-print-directory CI=1 lint" \
-           "make lint-js" "make -C web lint" "make -kC web lint" "make --directory=web lint" "make -n lint" "npm run make-lint"; do
+           "rm -rf build && make lint" "tar -xzf tools.tgz && make lint" "[ -f Makefile ] && make lint" "make lint && echo -n done" \
+           "make lint-js" "make -C web lint" "make -kC web lint" "make --directory=web lint" "make lint -C web" "make -n lint" "npm run make-lint"; do
   X="$WORK/runs-lint"; rm -rf "$X"; fresh_repo "$X"; mkdir -p "$X/.github/workflows"
   printf 'name: lint\non: [pull_request]\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: %s\n' "$run" > "$X/.github/workflows/lint.yml"
   "$BOOTSTRAP" --tool agents --target "$X" </dev/null > "$WORK/runs-lint.log" 2>&1
   said=no; grep -q 'lint.yml was already here' "$WORK/runs-lint.log" && said=yes
-  case "$run" in *-js|*web*|*-n\ *|npm*) want=yes ;; *) want=no ;; esac
+  case "$run" in *-js|*web*|"make -n "*|npm*) want=yes ;; *) want=no ;; esac
   [ "$said" = "$want" ] || left="$left [$run: $said]"
 done
 [ -z "$left" ] && ok "one that runs lint with options or beside another target is not told so, one that runs another lint is" \
@@ -2073,8 +2103,9 @@ done
 X="$WORK/mk-both"; fresh_repo "$X"; printf 'lint:\n\t@echo ours\n' > "$X/GNUmakefile"; printf 'lint:\n\tgmake lint\n' > "$X/Makefile"
 "$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/mk-both.log" 2>&1
 grep -q "your GNUmakefile\. Its 'make lint' does not reach" "$WORK/mk-both.log" \
-  && ok "with a GNUmakefile and a Makefile there, the lines are for the one that make reads" \
-  || bad "the gates are to be chained into a file make does not read: $(grep "Its 'make lint'" "$WORK/mk-both.log")"
+  && grep -q "= Makefile (already exists — left untouched; make reads your GNUmakefile first)" "$WORK/mk-both.log" \
+  && ok "with a GNUmakefile and a Makefile there, the lines are for the one that make reads, and the other is not called unread" \
+  || bad "with both files there the run says: $(grep "Its 'make lint'\|= Makefile" "$WORK/mk-both.log" | tr '\n' ' ')"
 
 # '%: ; @:' passes words on to a target. It answers for a target that is not
 # there, so the run left 'include registry.mk' out, and every gate did nothing.
