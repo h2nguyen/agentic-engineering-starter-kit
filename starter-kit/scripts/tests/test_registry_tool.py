@@ -758,6 +758,115 @@ class TestSemanticDriftCheck(RegistryTestCase):
         return rt.load_registries(args)[0]
 
 
+class TestLinesNoFragmentHolds(RegistryTestCase):
+    """A line somebody typed into the generated region is that person's entry.
+
+    Regenerating replaces the region, so such a line is deleted. The gate used
+    to give one advice for every difference — regenerate — and `generate` said
+    nothing about what it dropped: the entry was gone and everything was green.
+    """
+
+    def setUp(self):
+        super().setUp()
+        self.write("changelog.d/2026-08-29-export.md", "# Export\n\n## Fixed\n\n- Export keeps the last row.\n")
+        self.say("generate")
+
+    def say(self, *argv):
+        """Exit code and everything printed: here the message is the contract."""
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = self.run_tool(*argv)
+        return code, out.getvalue()
+
+    def type_into_region(self, line, below="- Export keeps the last row."):
+        self.write("CHANGELOG.md", self.read("CHANGELOG.md").replace(below, f"{below}\n{line}", 1))
+
+    def advice(self, *argv):
+        """What the gate says below its diff."""
+        code, said = self.say("generate", "--check", *argv)
+        lines = said.splitlines()
+        return code, "\n".join(l for l in lines if l.startswith("  ") and l.strip()), said
+
+    def test_the_gate_says_to_move_a_typed_entry_before_regenerating(self):
+        self.type_into_region("- INV-117 rounding error on credit notes.")
+        code, advice, said = self.advice()
+        self.assertEqual(code, 1)
+        self.assertIn("in no file under changelog.d/", advice)
+        self.assertIn("    ./scripts/python.sh scripts/registry_tool.py new --registry changelog", advice)
+        self.assertRegex(advice, r"CHANGELOG\.md:\d+: - INV-117 rounding error on credit notes\.")
+        self.assertLess(advice.index("new --registry changelog"), advice.index("make registry-generate"))
+
+    def test_the_line_number_it_names_is_the_line(self):
+        self.type_into_region("- INV-117 rounding error on credit notes.")
+        _, advice, _ = self.advice()
+        number = int(advice.split("CHANGELOG.md:")[1].split(":")[0])
+        self.assertEqual(self.read("CHANGELOG.md").splitlines()[number - 1], "- INV-117 rounding error on credit notes.")
+
+    def test_control_a_forgotten_regenerate_gets_one_instruction(self):
+        self.write("changelog.d/2026-08-30-import.md", "# Import\n\n## Added\n\n- Import from CSV.\n")
+        code, advice, said = self.advice()
+        self.assertEqual(code, 1)
+        self.assertNotIn("in no file under", said)
+        self.assertEqual(advice.splitlines(), ["  Run `make registry-generate` and commit the result. "
+                                               "See the shared-registries rule file."])
+
+    def test_generate_names_every_line_it_drops(self):
+        self.type_into_region("- INV-117 rounding error on credit notes.\n  Only for amounts below zero.")
+        code, said = self.say("generate")
+        self.assertEqual(code, 0)
+        self.assertIn("- INV-117 rounding error on credit notes.", said)
+        self.assertIn("Only for amounts below zero.", said)
+        self.assertNotIn("INV-117", self.read("CHANGELOG.md"))
+
+    def test_control_generate_is_silent_about_what_it_only_moves(self):
+        # What a union merge leaves: the same bullet twice, a heading twice.
+        self.type_into_region("- Export keeps the last row.\n### Fixed\n- Export keeps the last row.")
+        code, said = self.say("generate")
+        self.assertEqual((code, said.strip()), (0, "regenerated CHANGELOG.md"))
+
+    def test_control_a_released_bullet_is_not_reported_as_lost(self):
+        # A branch cut before the release still has the bullet in its region.
+        before = self.read("CHANGELOG.md")
+        self.say("release", "--registry", "changelog", "--version", "1.0.0", "--date", "2026-08-31")
+        released = self.read("CHANGELOG.md").split("<!-- END GENERATED: changelog -->", 1)[1]
+        self.write("CHANGELOG.md", before.rstrip("\n") + released)
+        code, said = self.say("generate")
+        self.assertEqual((code, said.strip()), (0, "regenerated CHANGELOG.md"))
+
+    def test_a_line_that_is_no_dash_bullet_is_named_by_the_gate_too(self):
+        # These read as bullets or text to a person and as nothing to the
+        # comparison, so the gate called them "order/spacing" and passed.
+        for typed in ("* INV-117 rounding error.", "+ INV-117 rounding error.", "INV-117 is under embargo."):
+            with self.subTest(typed=typed):
+                clean = self.read("CHANGELOG.md")
+                self.type_into_region(typed)
+                _, said = self.say("generate", "--check")
+                self.assertIn(typed, said)
+                self.assertNotIn("order/spacing", said)
+                self.write("CHANGELOG.md", clean)
+
+    def test_an_entry_typed_into_the_knowledge_base_is_named(self):
+        self.write("KB.md", self.read("KB.md").replace(
+            "<!-- END GENERATED: kb -->", "## ISSUE-7: Typed here\n\n**Symptom:** it hangs.\n\n<!-- END GENERATED: kb -->"))
+        _, advice, _ = self.advice("--registry", "kb")
+        self.assertIn("## ISSUE-7: Typed here", advice)
+        self.assertIn("**Symptom:** it hangs.", advice)
+        self.assertIn("new --registry kb", advice)
+
+    def test_release_refuses_while_the_region_holds_a_typed_entry(self):
+        self.type_into_region("- INV-117 rounding error on credit notes.")
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("release", "--registry", "changelog", "--version", "1.0.0")
+        self.assertIn("- INV-117 rounding error on credit notes.", str(caught.exception))
+        self.assertTrue(os.path.exists("changelog.d/2026-08-29-export.md"))
+
+    def test_a_file_with_entries_and_no_region_is_sent_to_adopt_first(self):
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n### Fixed\n\n- INV-117 rounding error.\n")
+        code, said = self.say("generate", "--check", "--registry", "changelog")
+        self.assertEqual(code, 1)
+        self.assertLess(said.index("adopt --registry changelog"), said.index("BEGIN GENERATED"))
+
+
 class TestAdopt(RegistryTestCase):
     """Brownfield: an existing artifact becomes fragments, losslessly."""
 

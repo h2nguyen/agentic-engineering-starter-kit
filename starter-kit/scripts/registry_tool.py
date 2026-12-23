@@ -45,6 +45,8 @@ import unicodedata
 CONFIG_NAME = "registries.json"
 ALLOWLIST_NAME = ".registry-id-duplicate-allowlist"
 
+TOOL_COMMAND = "./scripts/python.sh scripts/registry_tool.py"
+
 COMMENT_STYLES = {
     "html": ("<!-- ", " -->"),
     "hash": ("# ", ""),
@@ -709,12 +711,54 @@ def splice(reg: Registry, existing: str, body: str) -> str:
     if begin_index is None or end_index is None:
         raise RegistryError(
             f"{reg.rel(reg.output_path)}:1 — the generated region is missing.\n"
-            f"  Add these two lines where the entries belong:\n"
+            f"  If the file has entries already, this moves them into {reg.fragments}/ and adds the region:\n"
+            f"    {TOOL_COMMAND} adopt --registry {reg.name}\n"
+            f"  If it has none, add these two lines, with nothing between them:\n"
             f"    {begin}\n    {end}\n"
             f"  See {reg.rule_pointer}."
         )
     inner = [begin] + ([""] + body.splitlines() + [""] if body else [""]) + [end]
     return "\n".join(lines[:begin_index] + inner + lines[end_index + 1:]) + "\n"
+
+
+def lines_no_fragment_holds(reg: Registry, current: str, updated: str) -> list[str]:
+    """`<file>:<line>: <text>` of each line that regenerating deletes for good.
+
+    Somebody typed the line into the region, or it is the old text of a fragment
+    that has changed or is gone. The file does not say which, so the messages
+    name the line and leave the answer to the reader. A bullet that stands in
+    the newest release is not lost: a branch cut before that release still has
+    it in its region.
+    """
+    def bare(line: str) -> str:
+        return re.sub(r"^[-*+] ", "", line.strip())
+
+    after = updated.splitlines()
+    end = next(i for i, line in enumerate(after) if f"END GENERATED: {reg.name}" in line)
+    sections = [i for i in range(end, len(after)) if after[i].startswith("## ")]
+    kept = {bare(line) for line in after[:sections[1] if len(sections) > 1 else len(after)]}
+    kept |= {f"### {category}" for category in reg.categories}
+
+    held_by_none, inside = [], False
+    for number, line in enumerate(current.splitlines(), start=1):
+        if f"END GENERATED: {reg.name}" in line and inside:
+            break
+        if f"BEGIN GENERATED: {reg.name}" in line:
+            inside = True
+        elif inside and bare(line) and bare(line) not in kept \
+                and not line.startswith(("<!-- category: ", "<!-- end: ")):
+            held_by_none.append(f"{reg.rel(reg.output_path)}:{number}: {line.rstrip()}")
+    return held_by_none
+
+
+def unheld_message(reg: Registry, unheld: list[str], what_happens: str) -> str:
+    return (
+        f"these lines are in no file under {reg.fragments}/, {what_happens}:\n"
+        + "".join(f"    {line}\n" for line in unheld)
+        + f"  To keep a line that somebody typed here, put it into a file under {reg.fragments}/:\n"
+        f"    {TOOL_COMMAND} new --registry {reg.name} --title \"…\"\n"
+        f"  The old text of a fragment that has changed or is gone needs no saving."
+    )
 
 
 # --------------------------------------------------------------------------
@@ -845,7 +889,7 @@ def cmd_new(args) -> int:
 
 def cmd_generate(args) -> int:
     registries, _, _ = load_registries(args)
-    failures = 0
+    failures = noted = 0
     for reg in registries:
         if not reg.output_path:
             continue  # one file per entry — nothing to assemble
@@ -858,6 +902,7 @@ def cmd_generate(args) -> int:
         with open(reg.output_path, encoding="utf-8") as fh:
             current = fh.read()
         updated = splice(reg, current, render(reg))
+        unheld = lines_no_fragment_holds(reg, current, updated)
         # Outside the region regenerating repairs nothing, so these fail in
         # both modes: `make registry-generate` must not turn the gate green.
         layout = changelog_layout_problems(reg, updated) if reg.kind == "changelog" else []
@@ -878,6 +923,11 @@ def cmd_generate(args) -> int:
                     # Same entries, same content, same surroundings — only the
                     # order or spacing inside the region differs. That is what
                     # a union merge leaves behind, and it is not drift.
+                    if unheld:
+                        noted += 1
+                        print("NOTE: " + unheld_message(
+                            reg, unheld, f"and the next `{reg.regen_command}` deletes them"))
+                        continue
                     print(
                         f"OK: {reg.rel(reg.output_path)} matches its fragments "
                         f"(order/spacing is non-canonical after a merge; the "
@@ -898,16 +948,22 @@ def cmd_generate(args) -> int:
                     n=2,
                 )
                 sys.stderr.writelines(diff)
+                if unheld:
+                    print("  BEFORE YOU REGENERATE: " + unheld_message(
+                        reg, unheld, "and regenerating deletes them"), file=sys.stderr)
                 print(
-                    f"  Run `{reg.regen_command}` and commit the result. "
-                    f"See {reg.rule_pointer}.",
+                    f"  {'Then run' if unheld else 'Run'} `{reg.regen_command}` and commit the "
+                    f"result. See {reg.rule_pointer}.",
                     file=sys.stderr,
                 )
         elif current != updated:
             with open(reg.output_path, "w", encoding="utf-8") as fh:
                 fh.write(updated)
             print(f"regenerated {reg.rel(reg.output_path)}")
-    if args.check and failures == 0:
+            if unheld:
+                print("WARNING: " + unheld_message(
+                    reg, unheld, "and regenerating has just deleted them"), file=sys.stderr)
+    if args.check and failures == 0 and noted == 0:
         print("OK: every generated registry artifact matches its fragments")
     return 1 if failures else 0
 
@@ -1102,6 +1158,13 @@ def cmd_release(args) -> int:
         raise RegistryError(
             f"{reg.rel(reg.output_path)}:1 — generated region not found; "
             f"run `{reg.regen_command}` first."
+        )
+
+    unheld = lines_no_fragment_holds(reg, current, splice(reg, current, body))
+    if unheld:
+        raise RegistryError(
+            "refusing to release: " + unheld_message(reg, unheld, "and a release would drop them")
+            + f"\n  Then run `{reg.regen_command}`, and release again."
         )
 
     section = [""] + f"## [{args.version}] — {date}".splitlines() + [""] + body.splitlines()

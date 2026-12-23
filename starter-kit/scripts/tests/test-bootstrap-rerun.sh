@@ -79,6 +79,24 @@ case "$drift" in
   *non-canonical*) bad "a fresh install's drift gate reports a merge that never happened" ;;
   *) ok "a fresh install's drift gate reports nothing to normalise" ;;
 esac
+# Regenerating deletes what somebody typed into the generated part. The gate
+# used to answer every difference with "regenerate": the entry was gone, and
+# everything was green.
+awk '{ print } /^<!-- category: Fixed -->/ { print "### Fixed"; print ""; print "- INV-117 typed by hand." }' \
+  "$R/CHANGELOG.md" > "$WORK/typed.md" && cp "$WORK/typed.md" "$R/CHANGELOG.md"
+drift="$( cd "$R" && ./scripts/check-registry-drift.sh 2>&1 )" && bad "the drift gate passed an entry typed into the generated part"
+case "$drift" in
+  *"BEFORE YOU REGENERATE"*"INV-117 typed by hand."*"new --registry changelog"*"make registry-generate"*)
+    ok "the drift gate says to move a typed entry into a fragment before regenerating" ;;
+  *) bad "the drift gate sends a typed entry straight to the command that deletes it" ;;
+esac
+git -C "$R" checkout -q -- CHANGELOG.md
+printf '# A thing\n\n## Fixed\n\n- A thing works.\n' > "$R/changelog.d/2026-08-29-a-thing.md"
+drift="$( cd "$R" && ./scripts/check-registry-drift.sh 2>&1 )"
+[ "$(printf '%s\n' "$drift" | grep -c 'registry-generate')" -eq 1 ] && case "$drift" in *"BEFORE YOU"*) false ;; esac \
+  && ok "control: a fragment nobody regenerated for gets one instruction, and no warning" \
+  || bad "an ordinary forgotten regenerate gets more than one instruction"
+rm -f "$R/changelog.d/2026-08-29-a-thing.md"
 # The catalog is in the kit, not in the repository installed into. With
 # --target the two are different directories, and a relative path names a
 # file the reader's repository does not have.
