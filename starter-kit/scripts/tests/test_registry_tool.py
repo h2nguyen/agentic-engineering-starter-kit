@@ -1355,6 +1355,30 @@ class TestAdoptTolerance(RegistryTestCase):
         self.assertEqual(self.adopt()[0], 0)
         self.assertEqual(self.run_tool("generate", "--check", "--registry", "changelog"), 0)
 
+    def test_text_a_fragment_cannot_hold_leaves_no_fragment_behind(self):
+        before = ("# C\n\n## [Unreleased]\n\n### Added\n\n- One.\n\n  ### A heading in the bullet\n\n"
+                  "## [1.0.0]\n\n- Initial.\n")
+        self.write("CHANGELOG.md", before)
+        status, out = self.adopt()
+        self.assertEqual((status, self.read("CHANGELOG.md")), (1, before))
+        self.assertIn("Nothing was changed", out)
+        self.assertEqual(os.listdir(os.path.join(self.root, "changelog.d")), [])
+
+    def test_a_fragment_that_was_there_is_neither_overwritten_nor_removed(self):
+        name = "changelog.d/2026-09-03-migrated-from-changelog.md"
+        self.write(name, "# Mine\n\n## Added\n\n- Mine.\n")
+        self.write("CHANGELOG.md", "# C\n\n## [Unreleased]\n\n- One.\n")
+        self.assertEqual(self.adopt()[0], 1)
+        self.assertIn("- Mine.", self.read(name))
+        # And one that does not render is named, not blamed on the changelog.
+        os.remove(os.path.join(self.root, name))
+        self.write("changelog.d/2026-09-02-broken.md", "# Broken\n\n## Nonsense\n\n- X.\n")
+        status, out = self.adopt()
+        self.assertEqual(status, 1)
+        self.assertIn("2026-09-02-broken.md", out)
+        self.assertNotIn("mend it there", out)
+        self.assertEqual(os.listdir(os.path.join(self.root, "changelog.d")), ["2026-09-02-broken.md"])
+
     def test_entries_that_are_not_bullets_are_refused_not_dropped(self):
         before = "# C\n\n## [Unreleased]\n\n### Added\n\n1. Export.\n2. Import.\n\n## [1.0.0]\n\n- Initial.\n"
         self.write("CHANGELOG.md", before)
@@ -1429,6 +1453,28 @@ class TestAdoptKnowledgeBaseTolerance(RegistryTestCase):
         self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
         self.assertEqual(sorted(os.listdir(os.path.join(self.root, "kb.d"))), ["001-first.md", "002-second.md"])
         self.assertIn("## ISSUE-002: Second", self.read("KB.md"))
+
+    def test_a_heading_without_a_separator_is_refused_not_filed_inside_the_entry_above(self):
+        before = ("# KB\n\n## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n\n"
+                  "## ISSUE-002 Second\n\n**Symptom:** c.\n\n**Fix:** d.\n")
+        self.write("KB.md", before)
+        with self.assertRaises(rt.RegistryError) as caught:
+            self.run_raw("adopt", "--registry", "kb")
+        self.assertIn("KB.md:9 — ## ISSUE-002 Second", str(caught.exception))
+        self.assertEqual(self.read("KB.md"), before)
+        self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), [])
+
+    def test_an_en_dash_separates_like_the_other_dashes(self):
+        self.write("KB.md", "# KB\n\n## ISSUE-001 – First\n\n**Symptom:** a.\n\n**Fix:** b.\n")
+        self.assertEqual(self.run_tool("adopt", "--registry", "kb"), 0)
+        self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), ["001-first.md"])
+
+    def test_a_refusal_half_way_leaves_no_fragments(self):
+        self.write("KB.md", "# KB\n\n## ISSUE-001: First\n\n**Symptom:** a.\n\n**Fix:** b.\n\n"
+                            "## ISSUE-0002: Second\n\n**Symptom:** c.\n\n**Fix:** d.\n")
+        with self.assertRaises(rt.RegistryError):
+            self.run_raw("adopt", "--registry", "kb")
+        self.assertEqual(os.listdir(os.path.join(self.root, "kb.d")), [])
 
 
 class TestConfiguration(RegistryTestCase):

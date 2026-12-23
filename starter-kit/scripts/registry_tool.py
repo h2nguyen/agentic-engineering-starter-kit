@@ -1480,7 +1480,9 @@ def cmd_adopt(args) -> int:
     begin, end = markers(reg)
     lines = text.splitlines()
     date = args.date or _dt.date.today().isoformat()
-    os.makedirs(reg.fragments_dir, exist_ok=True)
+    # Written and said at the end: a refusal half-way must leave nothing behind.
+    planned: list[tuple[str, str]] = []
+    said: list[str] = []
 
     if reg.kind == "changelog":
         # Everything between "## [Unreleased]" and the next version's heading
@@ -1497,7 +1499,7 @@ def cmd_adopt(args) -> int:
             )
         if re.fullmatch(r"##\s+\[?unreleased\]?\s*", lines[start], re.I) and lines[start].strip() != "## [Unreleased]":
             lines[start] = "## [Unreleased]"
-            print("normalised the heading to '## [Unreleased]' (Keep a Changelog form)")
+            said.append("normalised the heading to '## [Unreleased]' (Keep a Changelog form)")
         stop = next((i for i in range(start + 1, len(lines)) if VERSION_HEADING.match(lines[i])), len(lines))
         known = {c.lower() for c in reg.categories}
         moved: list[str] = []
@@ -1527,7 +1529,7 @@ def cmd_adopt(args) -> int:
                     # would lose the adoption, or naming one the gate rejects.
                     category = "Changed" if "Changed" in reg.categories else reg.categories[0]
                     moved.append(f"## {category}")
-                    print(
+                    said.append(
                         f"note: bullets under [Unreleased] had no '### Category' "
                         f"heading — filed under {category}; move them in the "
                         f"fragment if another category fits"
@@ -1556,18 +1558,19 @@ def cmd_adopt(args) -> int:
                 f"  Write it as bullets, or delete it, and run adopt again. Nothing was changed."
             )
         if count:
-            with open(fragment, "w", encoding="utf-8") as fh:
-                fh.write("# Migrated from CHANGELOG.md [Unreleased]\n\n" + "\n".join(moved).rstrip() + "\n")
-            print(f"moved {count} bullets into {reg.rel(fragment)}")
+            if os.path.exists(fragment):
+                raise RegistryError(f"{reg.rel(fragment)} already exists — adopt would overwrite it")
+            planned.append((fragment, "# Migrated from CHANGELOG.md [Unreleased]\n\n" + "\n".join(moved).rstrip() + "\n"))
+            said.append(f"moved {count} bullets into {reg.rel(fragment)}")
             if prose:
-                print(f"note: {len(prose)} line(s) of prose under [Unreleased] kept as comments in "
-                      f"{reg.rel(fragment)} — they are not bullets, so they are not rendered")
+                said.append(f"note: {len(prose)} line(s) of prose under [Unreleased] kept as comments in "
+                            f"{reg.rel(fragment)} — they are not bullets, so they are not rendered")
         lines[start + 1:stop] = ["", begin, "", end, ""] + kept
     else:
         # Every "## <ID>: <title>" block becomes its own fragment; the prose
         # above the first entry stays in the artifact as its header.
         pattern = re.compile(
-            rf"^#{{2,3}} {re.escape(reg.id_prefix)}-(\S+?)\s*(?::|—|-)\s+(.+)$"
+            rf"^#{{2,3}} {re.escape(reg.id_prefix)}-(\S+?)\s*(?::|—|–|-)\s+(.+)$"
         )
         heads = [i for i, l in enumerate(lines) if pattern.match(l)]
         if not heads:
@@ -1581,7 +1584,15 @@ def cmd_adopt(args) -> int:
                 f"registry to FREEZE them (never renumber what is cited), then "
                 f"re-run adopt."
             )
-        count = 0
+        level = lines[heads[0]].split(" ", 1)[0]
+        unread = [f"  {reg.rel(reg.output_path)}:{i + 1} — {l}" for i, l in enumerate(lines)
+                  if l.startswith(f"{level} {reg.id_prefix}-") and i not in heads]
+        if unread:
+            raise RegistryError(
+                f"{reg.rel(reg.output_path)} — no ':' or dash between identifier and title, so these "
+                f"entries would be filed inside the ones above them:\n" + "\n".join(unread) + "\n"
+                f"  Write '{level} {reg.id_prefix}-<id>: <title>', then run adopt again. Nothing was changed."
+            )
         for n, head in enumerate(heads):
             stop = heads[n + 1] if n + 1 < len(heads) else len(lines)
             match = pattern.match(lines[head])
@@ -1600,19 +1611,30 @@ def cmd_adopt(args) -> int:
             body = _normalise(lines[head + 1:stop])
             slug = slugify(title) or "entry"
             fragment = os.path.join(reg.fragments_dir, f"{reg.filename_prefix}{number}-{slug}.md")
-            if os.path.exists(fragment):
+            if os.path.exists(fragment) or fragment in (path for path, _ in planned):
                 raise RegistryError(f"{reg.rel(fragment)} already exists — adopt would overwrite it")
-            with open(fragment, "w", encoding="utf-8") as fh:
-                fh.write(f"# {title}\n\n{body}\n" if body else f"# {title}\n")
-            count += 1
+            planned.append((fragment, f"# {title}\n\n{body}\n" if body else f"# {title}\n"))
         lines[heads[0]:] = [begin, "", end]
-        print(f"moved {count} entries into {reg.fragments}/")
+        said.append(f"moved {len(planned)} entries into {reg.fragments}/")
 
+    os.makedirs(reg.fragments_dir, exist_ok=True)
+    for path, content in planned:
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content)
     # Rendered before the file is opened: a fragment that does not render must
     # leave the artifact as it was, not empty.
-    adopted = splice(reg, "\n".join(lines).rstrip("\n") + "\n", render(reg))
+    try:
+        adopted = splice(reg, "\n".join(lines).rstrip("\n") + "\n", render(reg))
+    except RegistryError as exc:
+        for path, _ in planned:
+            os.remove(path)
+        ours = any(reg.rel(path) in str(exc) for path, _ in planned)
+        raise RegistryError(f"{exc}\n  Nothing was changed." + (
+            f" The text is from {reg.rel(reg.output_path)}: mend it there, then run adopt again." if ours else ""))
     with open(reg.output_path, "w", encoding="utf-8") as fh:
         fh.write(adopted)
+    for line in said:
+        print(line)
     print(f"installed the generated region in {reg.rel(reg.output_path)} and regenerated")
     return 0
 
