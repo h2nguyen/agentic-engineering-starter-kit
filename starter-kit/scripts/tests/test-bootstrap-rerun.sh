@@ -1950,11 +1950,15 @@ git -C "$X" add -A; git -C "$X" commit -q -m kit; rm -rf "$X-clone"; git clone -
 echo "=== a checkout with CRLF line endings ==="
 R2="$WORK/crlf"; fresh_repo "$R2"; printf 'one\ntwo\n' > "$R2/notes.txt"
 "$BOOTSTRAP" --tool claude --target "$R2" </dev/null >/dev/null 2>&1
+{ printf '# Retry storm\n\n'  # the last word of its Related line is the one with a carriage return behind it
+  for f in Symptom "Investigation Trail" "Root Cause" Fix Prevention "Debug Shortcut"; do printf '**%s:** text\n\n' "$f"; done
+  echo '**Related:** RULE:working-principles'; } > "$R2/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-14-retry-storm.md"
+( cd "$R2" && make registry-generate ) >/dev/null 2>&1
 git -C "$R2" add -A; git -C "$R2" commit -q -m kit; git clone -q -c core.autocrlf=true "$R2" "$R2-clone" 2>/dev/null
 out="$( cd "$R2-clone" && make registry-drift registry-ids kb-shape graph-links ci-lint-coverage 2>&1 )"; rc=$?
 [ "$rc" -eq 0 ] && ok "the gates run in a clone made with core.autocrlf=true" \
-  || bad "a clone made with core.autocrlf=true: $(printf '%s\n' "$out" | head -1)"
-grep -q $'\r' "$R2-clone/notes.txt" \
+  || bad "a clone made with core.autocrlf=true: $(printf '%s\n' "$out" | grep -m1 'FAIL\|rror')"
+grep -q $'\r' "$R2-clone/notes.txt" && grep -q $'principles\r' "$R2-clone/docs/DEBUGGING-KNOWLEDGE-BASE.md" \
   && ok "control — it is a CRLF checkout, and the project's own files are left to git's setting" \
   || bad "control: the clone has no CRLF file, so this measures nothing"
 cp "$R2-clone/docs/agent-templates/check-convention.sh.template" "$R2-clone/scripts/check-ours.sh"; chmod +x "$R2-clone/scripts/check-ours.sh"
@@ -2083,6 +2087,23 @@ grep -q 'adopt --registry changelog' "$WORK/own1.log" && ! grep -q 'adopt --regi
   && [ "$rc" -eq 0 ] && [ -z "$(ls -A "$X/changelog.d" 2>/dev/null)" ] \
   && ok "with the changelog registry deleted the gates pass, and a re-run does not ask to adopt the file" \
   || bad "a project without the changelog registry: gates exit $rc, and a re-run brings it back or asks to adopt the file"
+
+echo "=== a project without a knowledge base ==="
+X="$WORK/no-kb"; fresh_repo "$X"; printf 'docs/DEBUGGING-KNOWLEDGE-BASE.md\ndocs/DEBUGGING-KNOWLEDGE-BASE.d/\n' > "$X/.starter-kit-declined"
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/no-kb.log" 2>&1
+said="$( cd "$X" && make lint 2>&1 )"
+"$PY" - "$X/registries.json" <<'PYT'
+import json, sys
+cfg = json.load(open(sys.argv[1], encoding="utf-8"))
+cfg["registries"] = [r for r in cfg["registries"] if r["name"] != "debugging-kb"]
+json.dump(cfg, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+PYT
+( cd "$X" && make lint ) > "$WORK/no-kb-lint.log" 2>&1; rc=$?
+"$BOOTSTRAP" --tool claude --target "$X" </dev/null > "$WORK/no-kb2.log" 2>&1
+[[ "$said" == *'delete the "debugging-kb" registry from registries.json'* ]] && [ "$rc" -eq 0 ] \
+  && grep -q "already reaches every gate" "$WORK/no-kb2.log" && [ ! -e "$X/docs/DEBUGGING-KNOWLEDGE-BASE.md" ] \
+  && ok "one that declined it is told by lint what to delete; then lint is green and a re-run is content" \
+  || bad "a project without a knowledge base: lint exits $rc: $(grep -m1 FAIL "$WORK/no-kb-lint.log")"
 
 echo "=== a project whose make reads another file ==="
 # make takes GNUmakefile, then makefile, then Makefile. The kit's Makefile was

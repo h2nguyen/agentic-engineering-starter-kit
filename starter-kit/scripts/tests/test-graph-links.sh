@@ -443,6 +443,27 @@ contract_shape_gate_reads_registries_json() {
     || { case "$out" in *"FAIL: registries.json"*) ok "one that is not JSON fails, and is named" ;; *) bad "the shape gate fails and does not say why: '$out'" ;; esac; }
 }
 
+# The README says: to go without a file, delete it. Lint asked for this one again at each step.
+contract_shape_gate_without_a_knowledge_base() {
+  local repo="$WORK/no-kb" out
+  scaffold "$repo" .claude/rules
+  rm "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")" && { bad "a declared knowledge base is not there, and the gate passed"; show "$out"; } \
+    || ok "control: a declared knowledge base that is not there fails"
+  printf '{"registries": []}\n' > "$repo/registries.json"
+  out="$(shape_gate "$repo")" && [[ "$out" == "SKIP: registries.json declares no knowledge base"* ]] \
+    && ok "with none declared and none there, the gate says that it has nothing to check" \
+    || { bad "a project without a knowledge base fails the gate"; show "$out"; }
+  ( cd "$repo" && ./scripts/check-kb-shape.sh docs/other.md >/dev/null 2>&1 ) && bad "a file named on the command line is not there, and the gate passed" \
+    || ok "control: a file named on the command line has to be there"
+  printf '# KB\n\n## ISSUE-1: Too short\n' > "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  shape_gate "$repo" >/dev/null && bad "a knowledge base that nobody declared is no longer checked" \
+    || ok "control: a knowledge base that is there is checked, declared or not"
+  rm "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md" "$repo/registries.json"
+  shape_gate "$repo" >/dev/null && bad "without a registries.json, a missing knowledge base passed" \
+    || ok "control: without a registries.json the file at the default path has to be there"
+}
+
 # Two numbered entries that both landed are cited by one number. Rule, skill and
 # registry gate say: record the pair. The shape gate has to know it as well.
 contract_shape_gate_knows_recorded_pairs() {
@@ -505,6 +526,7 @@ contract_shape_gate_reads_entries
 contract_shape_gate_ends_a_block_where_it_ends
 contract_shape_gate_leaves_samples_alone
 contract_shape_gate_reads_registries_json
+contract_shape_gate_without_a_knowledge_base
 contract_shape_gate_knows_recorded_pairs
 
 echo ""

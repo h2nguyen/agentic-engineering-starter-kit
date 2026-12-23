@@ -1104,7 +1104,9 @@ def cmd_generate(args) -> int:
             raise RegistryError(
                 f"{reg.rel(reg.output_path)} does not exist.\n"
                 f"  Install it from the starter kit, or create it with the "
-                f"generated-region markers in place."
+                f"generated-region markers in place.\n"
+                f"  If this project goes without it, delete the \"{reg.name}\" registry from {CONFIG_NAME}, and "
+                f"correct what the constitution says about it."
             )
         current = read_text(reg.output_path)
         updated = splice(reg, current, render(reg))

@@ -45,8 +45,17 @@ if kb:
     print(kb["output"], kb.get("id_prefix", "ISSUE"), kb.get("id_width", cfg.get("id_width", 3)),
           adr.get("id_prefix", "ADR") if adr else "ADR",
           adr.get("id_width", cfg.get("id_width", 3)) if adr else "3,4")
+else:
+    print("none")
 PY
 )"
+fi
+if [ "$_cfg" = none ]; then
+  if [ $# -eq 0 ] && [ ! -e docs/DEBUGGING-KNOWLEDGE-BASE.md ]; then
+    echo "SKIP: registries.json declares no knowledge base — nothing to check."
+    exit 0
+  fi
+  _cfg=""
 fi
 if [ -n "$_cfg" ]; then
   set -- ${1:+"$1"}
@@ -85,6 +94,7 @@ ANY_ID="(${SLUG_ID}|${NUM_ID})"
 READ="$(mktemp)"; trap 'rm -f "$READ"' EXIT
 awk -v entry="## ${PREFIX}-" -v kb="$KB" '
   NR == FNR { if (/BEGIN GENERATED: /) region = 1; next }
+  { sub(/\r$/, "") }
   /BEGIN GENERATED: / { inside = 1; fence = ""; comment = 0 }
   /END GENERATED: / { inside = 0; fence = "" }
   { own = region && !inside }
