@@ -100,8 +100,8 @@ MARKDOWN_LINK = re.compile(r"^\*\*(%s):\*\*[ \t]*(.*)$" % _LABEL_ALT)
 COMMENT_LINK = re.compile(r"^\s*(?:#|//)\s*(%s):[ \t]+(.*)$" % _LABEL_ALT)
 # An ordinary link, issue number or address in the text, and what a token
 # still looks like once those are gone.
-INLINE_LINK = re.compile(r"\[[^\]]*\]\([^)]*\)|(?<!\w)#\d+\b|https?://\S+")
-TOKEN_LIKE = re.compile(r"[A-Z][A-Z0-9_]*(?::|-\d)")
+INLINE_LINK = re.compile(r"\[[^\[\]]*\]\([^)]{0,2000}\)|(?<!\w)#\d+\b|https?://\S+")
+TOKEN_LIKE = re.compile(r"(?<![A-Z0-9_])[A-Z][A-Z0-9_]*(?::|-\d)")
 # A list wrapped after a comma goes on in the next line, if a token opens it.
 GOES_ON = re.compile(r"(?:%s|HUMAN\b)" % TOKEN_LIKE.pattern)
 COMMENT_SIGN = re.compile(r"^\s*(?:#|//)")
@@ -363,7 +363,8 @@ class Graph:
             found = self._markdown_links(node, lines) if markdown else self._header_links(lines)
             for line_no, label, value in found:
                 self._read_link(node, line_no, label, value)
-                for number, below in enumerate(lines[line_no:], line_no + 1):
+                for number in range(line_no + 1, len(lines) + 1):
+                    below = lines[number - 1]
                     below = (below if markdown else COMMENT_SIGN.sub("", below)).strip()
                     if not value.rstrip().endswith(",") or not GOES_ON.match(below):
                         break

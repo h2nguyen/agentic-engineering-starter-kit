@@ -82,9 +82,12 @@ FENCE_OPEN = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 FENCE_CLOSE = re.compile(r"^ {0,3}(`{3,}|~{3,})[ \t]*$")
 SEPARATOR = re.compile(r"^(?:—|–|--|-|:)\s*")
 # What a renderer shows as the same line: the rest of the paragraph a commit
-# message was wrapped in. A list item, a heading, a comment or a trailer
-# (`Co-authored-by: …`) starts something else; so does an indented line.
-GOES_ON = re.compile(r"^(?![-*+] |\d+[.)] |#{1,6} |<!--|[A-Za-z][A-Za-z0-9-]*: )\S")
+# message was wrapped in. A list item, a heading, a table, a comment, a trailer
+# (`Co-authored-by: …`) or what git and GitHub write below a message starts
+# something else; so does an indented line.
+GOES_ON = re.compile(
+    r"^(?![-*+] |\d+[.)] |#{1,6} |\||<!--|[A-Za-z][A-Za-z0-9-]*: |BREAKING CHANGE: |\(cherry picked from commit |"
+    r"(?:(?:[Cc]lose[sd]?|[Ff]ix(?:e[sd])?|[Rr]esolve[sd]?):? \S*#\d+[,.;]?\s*)+$)\S")
 # What an excluded entry may still show of its author: an email or a login,
 # no longer than either can be — an identifier, never a sentence.
 IDENTITY = re.compile(r"^(?:[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}|[A-Za-z0-9][A-Za-z0-9-]{0,38})$")

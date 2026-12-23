@@ -428,6 +428,7 @@ octocat</textarea>
   var FENCE_OPEN = /^ {0,3}(`{3,}|~{3,})(.*)$/;
   var FENCE_CLOSE = /^ {0,3}(`{3,}|~{3,})[ \t]*$/;
   var SEP = /^(?:—|–|--|-|:)\s*/;
+  var GOES_ON = /^(?![-*+] |\d+[.)] |#{1,6} |\||<!--|[A-Za-z][A-Za-z0-9-]*: |BREAKING CHANGE: |\(cherry picked from commit |(?:(?:[Cc]lose[sd]?|[Ff]ix(?:e[sd])?|[Rr]esolve[sd]?):? \S*#\d+[,.;]?\s*)+$)\S/;
   var SAFE = /^(?:[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}|[A-Za-z0-9][A-Za-z0-9-]{0,38})$/;
   var EXAMPLES = [
     { label: { de: "Gutes Feedback", en: "Good feedback" }, author: "maintainer@example.com",
@@ -446,8 +447,9 @@ octocat</textarea>
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function parse(body) {
     // Same rules as feedback_tool.py: only a newline ends a line, a fence closes
-    // only on the same character at least as long, and quotes are not feedback.
-    var out = [], fence = null;
+    // only on the same character at least as long, quotes are not feedback, and
+    // a point goes on in the lines that its paragraph was wrapped into.
+    var points = [], open = null, fence = null;
     body.split("\n").forEach(function (line) {
       line = line.replace(/\r$/, "");
       if (fence !== null) {
@@ -455,17 +457,19 @@ octocat</textarea>
         if (c && c[1][0] === fence.ch && c[1].length >= fence.len) fence = null;
         return;
       }
-      var o = FENCE_OPEN.exec(line);
-      if (o && !(o[1][0] === "`" && o[2].indexOf("`") >= 0)) { fence = { ch: o[1][0], len: o[1].length }; return; }
-      if (/^\s*>/.test(line)) return;
       var k = KEY.exec(line);
-      if (!k) return;
-      var value = k[1].trim(), m = /^(\S+)(?:\s+([\s\S]*))?$/.exec(value) || ["", "", ""];
+      if (k) { open = [k[1]]; points.push(open); return; }
+      var o = FENCE_OPEN.exec(line);
+      if (o && !(o[1][0] === "`" && o[2].indexOf("`") >= 0)) { fence = { ch: o[1][0], len: o[1].length }; open = null; return; }
+      if (line[0] === ">" || !GOES_ON.test(line)) open = null;
+      else if (open) open.push(line.trim());
+    });
+    return points.map(function (point) {
+      var value = point.join(" ").trim(), m = /^(\S+)(?:\s+([\s\S]*))?$/.exec(value) || ["", "", ""];
       var target = (m[1] || "").replace(/^`+|`+$/g, "").replace(/[,;:.]+$/, "").replace(/^`+|`+$/g, "");
       var text = (m[2] || "").trim().replace(SEP, "").trim();
-      out.push({ target: target, text: text });
+      return { target: target, text: text };
     });
-    return out;
   }
   function simulate() {
     var author = document.getElementById("sim-author").value.trim();

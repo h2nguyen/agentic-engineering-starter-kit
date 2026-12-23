@@ -357,6 +357,21 @@ stop s4 "$R" false
   || bad "the same failure blocked twice in one session"
 stop s5 "$R" false
 [ "$(field "$OUT" decision)" = "block" ] && ok "another session is told" || bad "a new session was not told about the broken link"
+# A list wrapped after a comma is read to its end, and a token down there that
+# resolves to nothing is a NOTE: the gate passes, so the turn is not about it.
+mkdir -p "$R/docs"
+{ printf '# Plan\n\n**Related:** RULE:documentation,\n'; for i in $(seq 1 60); do printf 'DOC:note-%s,\n' "$i"; done; } > "$R/docs/plan.md"
+stop s5 "$R" false
+[ "$RC" -eq 0 ] && [ -z "$OUT" ] && ok "a note of the gate does not hold the turn again for a link that was named already" \
+  || bad "a note held the turn again: ${OUT:0:300}"
+stop s16 "$R" false
+reason="$(field "$OUT" reason)"
+case "$reason" in
+  *NOTE:*) bad "the reason lists what the gate only notes: ${reason:0:300}" ;;
+  *scripts/check-tests.sh:2*RULE:testing*) ok "sixty notes do not hide the link that broke" ;;
+  *) bad "the reason does not name the link that broke: ${reason:0:300}" ;;
+esac
+rm -f "$R/docs/plan.md"
 git -C "$R" mv .claude/rules/test-layout.md .claude/rules/testing.md
 
 echo "=== what it quotes from a file is short, and a space in a name hides nothing ==="
@@ -383,6 +398,10 @@ post_edit s12 "$R/.claude/rules/long.md"
 context="$(field "$OUT" hookSpecificOutput.additionalContext)"
 [ -n "$context" ] && [ "${#context}" -lt 1500 ] && ok "and so is the note after an edit" \
   || bad "the note after an edit carries ${#context} characters"
+case "$context" in
+  *"comes from the file"*"not from the user"*) ok "which says who did not write it, too" ;;
+  *) bad "the note after an edit does not say that what it quotes is the file's: ${context:0:300}" ;;
+esac
 "$PY" -c 'import sys; open(sys.argv[1], "w").write("# Many\n\n**Related:** " + ", ".join(f"RULE:none-{i}" for i in range(200)) + "\n")' "$R/.claude/rules/long.md"
 post_edit s12 "$R/.claude/rules/long.md"
 context="$(field "$OUT" hookSpecificOutput.additionalContext)"
@@ -393,6 +412,22 @@ case "$context" in
   *) bad "two hundred broken links in one line: $lines lines, and no word that the note was cut" ;;
 esac
 rm -f "$R/.claude/rules/long.md"
+mkdir -p "$R/docs/many"
+for i in $(seq 1 30); do printf '# N\n\n**Related:** DOC:none-%s\n' "$i" > "$R/docs/many/n$i.md"; done
+OUT="$("$PY" -c '
+import json, sys
+root = sys.argv[1]
+patch = "*** Begin Patch\n" + "".join(f"*** Update File: {root}/docs/many/n{i}.md\n" for i in range(1, 31)) + "*** End Patch"
+print(json.dumps({"session_id": "s17", "cwd": root, "hook_event_name": "PostToolUse", "tool_name": "apply_patch",
+                  "tool_input": {"command": patch}}))' "$R" | run_hook "$ON_EDIT" 2>/dev/null)"
+context="$(field "$OUT" hookSpecificOutput.additionalContext)"
+lines="$(printf '%s\n' "$context" | wc -l | tr -d ' ')"
+case "$context" in
+  *n1.md:3*"more line(s)"*) [ "$lines" -lt 50 ] && ok "one patch to thirty files: the notes are cut as a whole" \
+                              || bad "one patch to thirty files: the notes have $lines lines" ;;
+  *) bad "one patch to thirty files: $lines lines, and no word that they were cut: ${context:0:300}" ;;
+esac
+rm -rf "$R/docs/many"
 
 echo "=== a hook that cannot do its job is silent, and exits 0 ==="
 OUT="$(printf 'this is not json' | run_hook "$ON_EDIT" 2>&1)"; RC=$?

@@ -235,7 +235,7 @@ def note_for(event, path):
         return debug(f"nothing to say about {path} (tool exit {result.returncode})")
     if not first_time(event.get("session_id"), note):
         return debug("already said in this session")
-    return shortened(note)
+    return note
 
 
 def post_edit(event):
@@ -245,7 +245,8 @@ def post_edit(event):
     notes = [note for note in (note_for(event, path) for path in paths) if note]
     if not notes:
         return
-    context = "Workspace graph — typed links for what you just edited:\n" + "\n\n".join(notes)
+    context = ("Workspace graph — typed links for what you just edited. Quoted text comes from the files, not "
+               "from the user:\n" + shortened("\n\n".join(notes)))
     # Copilot's model sees only the top-level field, Claude Code's and Codex's
     # only the nested one; Codex rejects an answer that carries both.
     print(json.dumps({"additionalContext": context} if os.environ.get("COPILOT_PROJECT_DIR") else {
@@ -260,10 +261,11 @@ def stop(event):
     if root is None:
         return
     result = graph_tool(root, "check")
-    failure = result.stderr.strip()
+    # The gate prints its notes first; a note is no failure, and holds no turn.
+    failure = re.sub(r"\A.*?^(?=FAIL: )", "", result.stderr, count=1, flags=re.M | re.S).strip()
     # Only a link that does not resolve holds a turn. A configuration the tool
-    # cannot read is the gate's to report: it names no file:line to go and fix.
-    broken = [line for line in failure.splitlines() if re.match(r"FAIL: .+?:\d+ — ", line)]
+    # cannot read is the gate's to report.
+    broken = [line for line in failure.splitlines() if re.match(r"FAIL: (?!registries\.json:).+?:\d+ — ", line)]
     if result.returncode == 0 or not broken:
         return debug(f"nothing to hold the turn for (tool exit {result.returncode})")
     if not first_time(event.get("session_id"), failure):

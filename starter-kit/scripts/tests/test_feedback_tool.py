@@ -272,10 +272,18 @@ class LineSplitting(FeedbackTestCase):
 
     def test_what_starts_something_else_is_not_part_of_the_point(self):
         for below in ("Co-authored-by: X <x@example.com>", "> a stranger's words", "- a list item", "1. a list item",
-                      "    indented code", "```\nfenced\n```", "# a heading", "<!-- a comment -->", ""):
+                      "    indented code", "```\nfenced\n```", "# a heading", "<!-- a comment -->", "",
+                      "(cherry picked from commit 4f1c2d3e4f1c2d3e4f1c2d3e4f1c2d3e4f1c2d3e)", "Fixes #123",
+                      "closes: acme/app#12, closes #13", "BREAKING CHANGE: the api is gone", "| a | b |\n|---|---|"):
             with self.subTest(below=below):
                 body = "Agent-Feedback: RULE:testing — the point\n" + below + "\nafter it"
                 self.assertEqual(self.body_targets(body), [("RULE:testing", "the point")])
+
+    def test_a_reason_that_only_begins_like_one_goes_on(self):
+        for below in ("fix #12 did not hold", "closes the file twice", "breaking change: it is not one"):
+            with self.subTest(below=below):
+                self.assertEqual(self.body_targets("Agent-Feedback: RULE:testing — the first\n" + below),
+                                 [("RULE:testing", "the first " + below)])
 
     def test_two_points_in_one_paragraph_stay_two(self):
         self.assertEqual(self.body_targets("Agent-Feedback: RULE:testing — one\nAgent-Feedback: RULE:testing — two\nof two"),

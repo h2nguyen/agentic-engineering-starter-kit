@@ -23,6 +23,7 @@ import os
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -199,6 +200,16 @@ class ResolutionTest(GraphTestCase):
                 self.write(path, f"# T\n\n**Related:** {value}\n")
                 self.assertEqual(self.run_tool("check")[0], 1)
                 os.remove(os.path.join(self.root, path))
+
+    def test_no_line_and_no_list_is_too_long_to_read(self):
+        # Quadratic, each of these took between ten seconds and some minutes.
+        for text in ("**Related:** [a](b) " + "A" * 100_000, "**Related:** " + "[" * 200_000,
+                     "**Related:** " + "[a](" * 40_000, "**Related:** [a](b)\n" * 100_000):
+            with self.subTest(text[:30]):
+                self.write("docs/long.md", "# L\n\n" + text + "\n")
+                started = time.monotonic()
+                self.run_tool("check")
+                self.assertLess(time.monotonic() - started, 5)
 
     def test_installed_packages_are_not_the_projects_documents(self):
         self.write("docs/node_modules/dep/README.md", "# Dep\n\n**Related:** RULE:theirs\n")
