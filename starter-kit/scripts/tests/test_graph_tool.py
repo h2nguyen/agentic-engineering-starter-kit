@@ -340,6 +340,25 @@ class LinkLineTest(GraphTestCase):
         self.assertEqual(code, 1)
         self.assertIn("'RULE:security — because'", err)
 
+    def test_a_list_wrapped_after_a_comma_is_read_to_its_end(self):
+        # Everything below the first line was dropped: the gate was green over a
+        # dangling token, and `impact` did not list the file.
+        self.write(".claude/rules/other.md", "# T\n\n**Related:** RULE:other,\nRULE:testing,\nDOC:gone\nProse, after the list.\n")
+        self.write("scripts/check-x.sh", "#!/bin/sh\n# Related: RULE:other,\n#   RULE:testing\n")
+        code, _, err = self.run_tool("check")
+        self.assertEqual(code, 0)  # it passed before; a failure waits for the next major version
+        self.assertIn("NOTE: .claude/rules/other.md:5 — Related link 'DOC:gone'", err)
+        self.assertNotIn("Prose", err)
+        _, out, _ = self.run_tool("impact", "RULE:testing")
+        self.assertIn(".claude/rules/other.md:4", out)
+        self.assertIn("scripts/check-x.sh:3", out)
+
+    def test_a_trailing_comma_before_anything_else_reads_nothing_more(self):
+        for below in ("\nRULE:retired is prose here", "and the notes of the operations team", "- RULE:retired in a list"):
+            with self.subTest(below=below):
+                self.write(".claude/rules/other.md", "# T\n\n**Related:** RULE:testing,\n" + below + "\n")
+                self.assertEqual(self.run_tool("check")[::2], (0, ""))
+
     def test_an_empty_link_line_is_nothing(self):
         self.write(".claude/rules/testing.md", "# Testing Rules\n\n**Related:**\n")
         self.assertEqual(self.run_tool("check")[0], 0)

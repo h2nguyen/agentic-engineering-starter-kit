@@ -125,9 +125,10 @@ name is the file's name without its extension (a skill's is its directory), so
 a token survives a move between tool layouts and breaks only on a rename.
 `HUMAN` is the approval a workflow waits for.
 
-Several tokens are comma-separated. `Enforces` and `Hands off to` may add
-` § <section>` after a token and end with ` — <note>`; `Related` is a plain
-list. In a script the same lines are comments in the header block.
+Several tokens are comma-separated; a list wrapped after a comma goes on in the
+next line. `Enforces` and `Hands off to` may add ` § <section>` after a token
+and end with ` — <note>`; `Related` is a plain list. In a script the same lines
+are comments in the header block.
 
 ```text
 WRONG   — nothing can check this, and nothing finds the script from the rule

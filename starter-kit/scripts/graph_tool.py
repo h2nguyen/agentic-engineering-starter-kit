@@ -102,6 +102,9 @@ COMMENT_LINK = re.compile(r"^\s*(?:#|//)\s*(%s):[ \t]+(.*)$" % _LABEL_ALT)
 # still looks like once those are gone.
 INLINE_LINK = re.compile(r"\[[^\]]*\]\([^)]*\)|(?<!\w)#\d+\b|https?://\S+")
 TOKEN_LIKE = re.compile(r"[A-Z][A-Z0-9_]*(?::|-\d)")
+# A list wrapped after a comma goes on in the next line, if a token opens it.
+GOES_ON = re.compile(r"(?:%s|HUMAN\b)" % TOKEN_LIKE.pattern)
+COMMENT_SIGN = re.compile(r"^\s*(?:#|//)")
 FENCE = re.compile(r"^\s{0,3}(`{3,}|~{3,})")
 # " — why", " -- why", or a dash that ends the line because the sentence
 # continues on the next comment line.
@@ -267,6 +270,7 @@ class Graph:
         self.generated: set[str] = set()
         self.edges: list[Edge] = []
         self.problems: list[Problem] = []
+        self.wrapped: set[tuple[str, int]] = set()  # (path, line) of a list's further lines
         self.globs = self._node_globs()
         self._collect_entries()
         self._collect_files()
@@ -355,12 +359,17 @@ class Graph:
                     lines = fh.read().splitlines()
             except (OSError, UnicodeDecodeError):
                 continue
-            if node.path.lower().endswith(MARKDOWN_EXTENSIONS):
-                found = self._markdown_links(node, lines)
-            else:
-                found = self._header_links(lines)
+            markdown = node.path.lower().endswith(MARKDOWN_EXTENSIONS)
+            found = self._markdown_links(node, lines) if markdown else self._header_links(lines)
             for line_no, label, value in found:
                 self._read_link(node, line_no, label, value)
+                for number, below in enumerate(lines[line_no:], line_no + 1):
+                    below = (below if markdown else COMMENT_SIGN.sub("", below)).strip()
+                    if not value.rstrip().endswith(",") or not GOES_ON.match(below):
+                        break
+                    value = below
+                    self.wrapped.add((node.path, number))
+                    self._read_link(node, number, label, value)
 
     def _markdown_links(self, source: Node, lines: list[str]):
         """Link lines outside fenced code — an example is not a citation."""
@@ -643,8 +652,10 @@ def cmd_check(graph: Graph, args) -> int:
             )
             continue
         head, *rest = problem.lines
-        failures.append(f"FAIL: {problem.path}:{problem.line} — {head}")
-        failures.extend(f"      {line}" for line in rest)
+        wrapped = (problem.path, problem.line) in graph.wrapped
+        said = notes if wrapped else failures
+        said.append(f"{'NOTE' if wrapped else 'FAIL'}: {problem.path}:{problem.line} — {head}")
+        said.extend(f"      {line}" for line in rest)
     for key, number in sorted(allowed.items(), key=lambda item: item[1]):
         if key not in used:
             failures.append(
