@@ -143,9 +143,9 @@ opens the ones `AGENTS.md` links to.
   file and copy the directory instead: `cp -R .claude/skills .agents/`. Copy it
   again whenever a skill changes.
 - **Cursor has been called Grok Build since 30 November 2026.** Its desktop app
-  reads the same places as before. Its Terminal UI reads `AGENTS.md` too, but
-  looks for a project's skills in `.grok/skills/`. Link them there, also when
-  your team uses no other tool:
+  reads the same places as before. Its Terminal UI, by its documentation, reads
+  `AGENTS.md` too, but looks for a project's skills in `.grok/skills/`. Link them
+  there, also when your team uses no other tool (not tried in the product):
   ```bash
   mkdir -p .grok
   [ -e .grok/skills ] || ln -s ../.agents/skills .grok/skills
@@ -404,14 +404,14 @@ with the kit's, whichever version you started from.
      `versioning-and-changelog` invite you to add your own locations — and
      merge those by hand: `--apply` replaces the whole text of a rule you
      name, and only git brings the old one back.
-   - **The reference files are the kit's.** Copy the ones that the second
-     command listed; step 7 refuses while one is still the older kit's. Leave
-     out a file that a commit of yours changed, and merge it by hand: the
-     comments reference, if you had filled pointers into it and are not moving
-     them.
+   - **The reference files are the kit's.** Of the ones that the second command
+     listed, copy each that no commit of yours has changed; step 7 refuses while
+     one is still the older kit's:
      ```bash
-     cp "$KIT"/starter-kit/rules/reference/*.md docs/rule-reference/
+     cp "$KIT"/starter-kit/rules/reference/<file>.md docs/rule-reference/
      ```
+     Merge one that you changed by hand: the comments reference, if you had
+     filled pointers into it and are not moving them.
 4. **Leave what is yours.** The constitution (`CLAUDE.md`, `AGENTS.md` or
    `.github/copilot-instructions.md`), `Makefile`, `registries.json`, the CI
    workflow, the workspace changelog, and every changelog fragment,

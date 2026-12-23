@@ -82,11 +82,12 @@ instead: it works without the kit.
      the two lines under `test:` with the command that runs all its tests: until
      then `make test` fails, and CI runs none of them. Give its linter, its
      format check and its type check a target each, and name them on the `lint:`
-     line: the constitution calls `make lint` every check. A CI run starts from
-     a clean clone: add the step that installs what the project needs (`npm ci`,
-     for instance) to `.github/workflows/lint.yml`, above `make lint`. Where
-     another platform runs the CI, the installer left that file out: add a job
-     that runs `make lint` to the project's own
+     line: the constitution calls `make lint` every check. Leave out one that
+     fails today, and tell the user. A CI run starts from a clean clone: add the
+     step that installs what the project needs (`npm ci`, for instance) to
+     `.github/workflows/lint.yml`, above `make lint`. Where another platform
+     runs the CI, the installer left that file out: add a job that runs
+     `make lint` to the project's own
      ([example](starter-kit/README.md#ci-on-another-platform));
    - whose feedback counts, in `.agent-feedback-authors` — ask the user for
      the commit emails and logins; never infer them from the history;

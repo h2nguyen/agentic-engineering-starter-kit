@@ -747,7 +747,7 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 | Plan before code (§4.6) | `/plan` | `/plan` in Codex | Plan Mode | `/plan` in the CLI |
 | A second look at a diff (§4.6) | `/code-review` | `/review` in Codex | `/agent-review` (not on every plan) | `/review` in the CLI |
 
-**Cursor has been called Grok Build since 30 November 2026.** Its desktop app reads the places in the Cursor column as before. Its Terminal UI reads `AGENTS.md` too, keeps its own configuration in `.grok/`, and looks for a project's skills in `.grok/skills/`: `starter-kit/README.md` § "Using two tools" has the command that links them.
+**Cursor has been called Grok Build since 30 November 2026.** Its desktop app reads the places in the Cursor column as before. Its Terminal UI, by its documentation, reads `AGENTS.md` too, keeps its own configuration in `.grok/`, and looks for a project's skills in `.grok/skills/`: `starter-kit/README.md` § "Using two tools" has the command that links them.
 
 **One constitution for several tools.** Keep it in `AGENTS.md`, which Codex, Cursor and GitHub Copilot read, and add a `CLAUDE.md` with the one line `@AGENTS.md`. This repository does it that way, and `starter-kit/README.md` § "Using two tools" has the commands, the skills included. Claude Code reads `AGENTS.md` by itself only while there is neither a `CLAUDE.md` nor somebody's own `CLAUDE.local.md` in the directory it was started in or above it. With one of them and without that line it leaves `AGENTS.md` out, and nothing says so. An `AGENTS.md` in a subdirectory then needs a `CLAUDE.md` with the same line beside it. When the installer adds a `CLAUDE.md` beside your `AGENTS.md`, it writes the line, and `make constitution` prints a note where the line is missing.
 
@@ -838,7 +838,7 @@ Both live in the same files, use the same tokens and are checked by the same gat
 **Where the kinds live.** A bootstrapped repository needs no configuration: the tool knows the places on Claude Code, and for the skills and reviewers of the other tools the installer writes an entry into `registries.json`. A repository that keeps a kind somewhere else too — playbook docs standing in for skills, say — adds the place there. An entry replaces the defaults of its kind, so it names every place:
 
 ```json
-"graph": { "nodes": { "SKILL": [".agents/skills/*/SKILL.md", "docs/agent-playbooks/*.md"] } }
+"graph": { "nodes": { "SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md", "docs/agent-playbooks/*.md"] } }
 ```
 
 **The acceptance test to write first**, as in §3.11: a link to a rule that does not exist fails the lint target and names the citing line; renaming a cited rule names every citer. Its control case runs the three older gates over the same dangling link and requires them to *pass* — the defect, reproduced. The kit ships it as `scripts/tests/test-graph-links.sh`.

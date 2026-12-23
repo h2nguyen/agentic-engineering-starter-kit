@@ -534,7 +534,9 @@ PYEOF
   [ "$rc" -ne 0 ] && grep -q '^  *docs/rule-reference/' "$WORK/agents-7.log" \
     && ok "control — with the older kit's reference files step 7 refuses, and names them" \
     || bad "control: step 7 exits $rc with the reference files of $OLD_TAG: $(head -2 "$WORK/agents-7.log" | tr '\n' ' ')"
-  STEP3REF="$(block_with 'rules/reference/*.md')"
+  STEP3REF="$(block_with 'rules/reference/<file>.md')"
+  _older="$(sed -n 's|^  *docs/rule-reference/\([^ ]*\)\.md.*|\1|p' "$WORK/agents-7.log")"
+  STEP3REF="$(for _file in $_older; do printf '%s\n' "${STEP3REF//<file>/$_file}"; done)"
   printf '# Deploy\n' > "$R/.agents/skills/deploy/SKILL.md"   # the gate reads it now, so its prose link goes
   ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "${STEP3REF:-false}" && make registry-generate && make lint && KIT="$KIT_ROOT" bash -e -c "$STEP7" ) > "$WORK/agents-7.log" 2>&1; rc=$?
   [ "$rc" -eq 0 ] && grep -q "^version: $released\$" "$R/.starter-kit-version" \
