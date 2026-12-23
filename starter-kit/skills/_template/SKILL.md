@@ -4,6 +4,7 @@ description: >
   <What this skill does, in one sentence.> Use this skill whenever the user
   <invokes /<skill-name>, asks to <verb phrase>, mentions <trigger keywords>>
   — even if they don't name the skill. Do NOT use for <out-of-scope cases>.
+  <1,024 characters at most: past that, GitHub Copilot loads nothing of it.>
 ---
 
 # <Skill Title>

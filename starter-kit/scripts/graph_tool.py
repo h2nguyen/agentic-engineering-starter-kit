@@ -66,6 +66,8 @@ LABELS = ("Related", "Enforces", "Hands off to")
 # AGENTS.md one; a glob that matches nothing costs nothing. A repository that
 # keeps a kind somewhere else declares it under "graph": {"nodes": {...}} in
 # registries.json — that entry replaces the default for that kind only.
+# .agents/skills/ is declared there, by `registry_tool.py init`: a default
+# would start judging files of a repository that passes today (ADR-0027).
 # DOC is deliberately last: it is the catch-all, and a file a more specific
 # kind has claimed is not also a document.
 DEFAULT_NODES = {

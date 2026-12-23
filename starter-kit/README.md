@@ -56,8 +56,8 @@ conventions beat the blueprint's defaults (guide § 4.4).
 **A repository with an agent workspace of its own** — `CLAUDE.md`,
 `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, or files under
 `.claude/rules`, `.claude/skills`, `.claude/agents`, `.claude/commands`,
-`.cursor/rules`, `.github/instructions` or `docs/agent-rules` — stops a first
-install before anything is written. Linked rules and skill directories count
+`.cursor/rules`, `.github/instructions`, `docs/agent-rules` or
+`.agents/skills` — stops a first install before anything is written. Linked rules and skill directories count
 even when their contents live elsewhere. The message names what it found and
 points at the Harmonize track. Once the user has approved installing beside
 those files, re-run with `--alongside-existing`; they are still never
@@ -79,11 +79,13 @@ principles, documentation, comments & annotations, versioning & changelog,
 shared registries) + the
 knowledge-base and changelog skeletons in their fragment layout + the
 `.gitattributes`, `Makefile` and CI workflow that make the registry gates and
-the typed-link gate run
-(+ the prompt-enhancer, semver, registry-entry, registry-conflict-triage and
-rule-load-check skills on Claude Code, and the hook that hands the typed links to the agent —
+the typed-link gate run + the prompt-enhancer, semver, registry-entry and
+registry-conflict-triage skills
+(+ on Claude Code the rule-load-check skill and the hook that hands the typed links to the agent —
 [below](#the-workspace-graph-hook-claude-code)) to that tool's locations, and
-never overwrites existing files. Then: fill in the constitution's `<placeholders>` and
+never overwrites existing files. Skills go to `.claude/skills/` on Claude Code
+and to `.agents/skills/` on the other three, which Codex, Cursor and GitHub
+Copilot load themselves. Then: fill in the constitution's `<placeholders>` and
 `project-annotations.md`, the project's half of the comments-and-annotations rule
 ([how](#adopting-the-comments-and-annotations-rule)), run `make constitution`
 until it stops naming placeholders and links to files that do not exist, run
@@ -130,14 +132,14 @@ until it stops naming placeholders and links to files that do not exist, run
 | `scripts/check-graph-links.sh` | `scripts/check-graph-links.sh` | Chained into `make lint`; fails when a typed link names an artifact that does not exist (guide § 3.12) |
 | `scripts/check-constitution.sh` | `scripts/check-constitution.sh` | `make constitution` — fails while the constitution links to a file that does not exist, or it or `project-annotations.md` still has a template `<placeholder>` in it. **Not** chained into `make lint`: run it after filling the constitution in and after editing it, or add `constitution` to your `lint:` line to hold it on every pull request ([below](#the-constitution-check)) |
 | `scripts/tests/` | `scripts/tests/` | Unit tests, the coverage-gate and constitution-check tests, and the parallel-merge and typed-link acceptance tests — the target `registry-test`, which the installed Makefile chains into `make lint`; with a Makefile of your own, add `registry-test` to its `lint:` line to run them. The brownfield-adoption, bootstrap re-run, upgrade, kit-status and hook suites test the installer, the upgrade and the Claude Code hook, so they stay in the kit |
-| `skills/registry-entry/SKILL.md` | `.claude/skills/registry-entry/SKILL.md` | Authoring a registry entry (installed by bootstrap on Claude Code) |
-| `skills/registry-conflict-triage/SKILL.md` | `.claude/skills/registry-conflict-triage/SKILL.md` | Escalation only — resolving a registry conflict |
-| `skills/rule-load-check/SKILL.md` | `.claude/skills/rule-load-check/SKILL.md` | Which rules Claude Code really loaded, and when each arrives. Run it in a new session after installing, upgrading or editing a rule or its header |
+| `skills/registry-entry/SKILL.md` | `.claude/skills/registry-entry/SKILL.md` (every skill: `.agents/skills/<name>/` on the other tools) | Authoring a registry entry (installed by bootstrap) |
+| `skills/registry-conflict-triage/SKILL.md` | `.claude/skills/registry-conflict-triage/SKILL.md` | Escalation only — resolving a registry conflict (installed by bootstrap) |
+| `skills/rule-load-check/SKILL.md` | `.claude/skills/rule-load-check/SKILL.md` | Claude Code only: which rules it really loaded, and when each arrives. Run it in a new session after installing, upgrading or editing a rule or its header |
 | `rules/_rule-template.md` | `docs/agent-templates/_rule-template.md` | Template — copy per new domain rule file (installed by bootstrap; never loaded) |
 | `skills/common-catalog.md` | — (reference doc) | Enable the listed generic skills at setup |
-| `skills/prompt-enhancer/SKILL.md` | `.claude/skills/prompt-enhancer/SKILL.md` | Ready-to-use helper skill (installed by bootstrap on Claude Code) |
-| `skills/semver/` | `.claude/skills/semver/` | Ready-to-use SemVer decision skill incl. validator + tests (installed by bootstrap on Claude Code; upstream: h2nguyen/semver-skill) |
-| `skills/_template/SKILL.md` | `docs/agent-templates/_skill-template.md` | Template — copy to `.claude/skills/<name>/SKILL.md` per new skill, or use as a playbook skeleton on other tools |
+| `skills/prompt-enhancer/SKILL.md` | `.claude/skills/prompt-enhancer/SKILL.md` | Ready-to-use helper skill (installed by bootstrap) |
+| `skills/semver/` | `.claude/skills/semver/` | Ready-to-use SemVer decision skill incl. validator + tests (installed by bootstrap; upstream: h2nguyen/semver-skill) |
+| `skills/_template/SKILL.md` | `docs/agent-templates/_skill-template.md` | Template — copy to `.claude/skills/<name>/SKILL.md` per new skill, or to `.agents/skills/<name>/SKILL.md` on the other tools |
 | `agents/_agent-template.md` | `docs/agent-templates/_agent-template.md` | Template — copy to `.claude/agents/<name>.md` per new reviewer; it carries the cross-cutting checks every reviewer runs |
 | `agents/agent-coach.md` | `.claude/agents/agent-coach.md` | Level-4 meta-agent — installed via `bootstrap.sh --with-meta` |
 | `skills/ai-engineering-workspace-audit/` | `.claude/skills/ai-engineering-workspace-audit/` | Level-4 audit skill — installed via `--with-meta` |
@@ -241,10 +243,11 @@ with the kit's, whichever version you started from.
    them, delete the directory and run step 1 again — the installer puts them
    back, pointing at the rule location of your tool.
 
-   On Claude Code, the kit's skills, its `agent-coach`, its audit command and
-   the workspace-graph hook are also its own. List the ones that differ, then
-   copy each one that no commit of yours has changed (`git log --oneline --
-   <file>` again):
+   The kit's skills are also its own, and on Claude Code so are its
+   `agent-coach`, its audit command and the workspace-graph hook. List the ones
+   that differ, then copy each one that no commit of yours has changed (`git log
+   --oneline -- <file>` again). On the other tools it is one line, with
+   `.agents/skills` in place of `.claude/skills`:
    ```bash
    diff -q "$KIT"/starter-kit/hooks/workspace-graph.py .claude/hooks/workspace-graph.py
    diff -rq "$KIT"/starter-kit/skills .claude/skills | grep '^Files'
@@ -338,6 +341,14 @@ with the kit's, whichever version you started from.
    the constitution, and the hand-written preamble above the generated region
    of `CHANGELOG.md` and of the knowledge base. A change to one of those is
    named in the kit's changelog.
+
+   On Codex, Cursor and GitHub Copilot an install made by kit 5.0.0 or earlier
+   had no skills; step 1 added them to `.agents/skills/`. To have the typed-link
+   gate and `make graph-impact` read that directory, your own skills there
+   included, add this entry to `registries.json`:
+   ```json
+   "graph": {"nodes": {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"]}},
+   ```
 5. **Chain any new gate into your lint target.** If you keep your own
    Makefile, its `lint:` line must name every gate the kit installed —
    `registry-drift registry-ids kb-shape graph-links ci-lint-coverage`. The

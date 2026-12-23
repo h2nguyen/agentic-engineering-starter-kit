@@ -183,7 +183,7 @@ def owned(rel, tool):
     patterns = ("scripts/*.py", "scripts/check-*.sh", "scripts/python.sh", "scripts/tests/*",
                 "registry.mk", "docs/DEBUGGING-KNOWLEDGE-BASE.d/_template.md",
                 "docs/agent-templates/*", "docs/rule-reference/*",
-                ".claude/hooks/workspace-graph.py", ".claude/skills/*",
+                ".claude/hooks/workspace-graph.py", ".claude/skills/*", ".agents/skills/*",
                 ".claude/agents/agent-coach.md",
                 ".claude/commands/ai-engineering-workspace-audit.md")
     return any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns)
@@ -201,10 +201,14 @@ def yours(rel, tool):
     return any(fnmatch.fnmatchcase(rel, pattern) for pattern in patterns)
 
 
-def has_meta_layer(target):
-    return any(os.path.exists(os.path.join(target, rel)) for rel in (
-        ".claude/agents/agent-coach.md", ".claude/skills/ai-engineering-workspace-audit",
-        ".claude/skills/workspace-graph", ".claude/commands/ai-engineering-workspace-audit.md"))
+def has_meta_layer(target, tool):
+    """Whether what --with-meta installs for this tool is here. Another tool's
+    layout beside it does not count: the reference install has only this one's."""
+    skills = ".claude/skills/" if tool == "claude" else ".agents/skills/"
+    paths = [skills + "ai-engineering-workspace-audit", skills + "workspace-graph"]
+    if tool == "claude":
+        paths += [".claude/agents/agent-coach.md", ".claude/commands/ai-engineering-workspace-audit.md"]
+    return any(os.path.exists(os.path.join(target, rel)) for rel in paths)
 
 
 # --- what a kit would install ---------------------------------------------------
@@ -491,7 +495,7 @@ def main():
     dirty = bool(checkout and git("status", "--porcelain", "--", "starter-kit")[1])
     available_version = last_release(changelog)
     listed = declined_paths(target)
-    bench = Workbench(tool, tool == "claude" and has_meta_layer(target))
+    bench = Workbench(tool, has_meta_layer(target, tool))
     try:
         available = bench.working_tree()
         if available is None:

@@ -182,7 +182,7 @@ line is what holds before the rule arrives.
    CI is indistinguishable from a check that does not exist.
 3. **Common generic skills** — the prompt-enhancer and semver skills ship in
    the kit itself; if `skills/common-catalog.md` is available, enable what else
-   fits (architecture review, architecture docs). On tools without native
+   fits (architecture review, architecture docs). On a tool that loads no
    skills, install them as playbook docs linked from the constitution. Where
    the team already has a skill from elsewhere (an organisation plugin, a
    user-level skill), the kit's copy is a duplicate: delete it and list its
@@ -343,6 +343,7 @@ Appendix A.7 — the sequence:
 |---|---|---|---|---|
 | Constitution | `CLAUDE.md` | `AGENTS.md` | `AGENTS.md` | `.github/copilot-instructions.md` |
 | Rule files | `.claude/rules/*.md` | `docs/agent-rules/*.md` (linked from constitution) | `.cursor/rules/*.mdc` or `docs/agent-rules/` | `.github/instructions/*.instructions.md` or `docs/agent-rules/` |
+| Skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` (Codex loads them; elsewhere a playbook doc linked from the constitution) | `.agents/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` |
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` — identical for every tool | | | |
 | Enforcement | `scripts/check-*` + lint target — identical for every tool | | | |
 

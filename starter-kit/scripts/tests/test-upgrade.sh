@@ -489,6 +489,45 @@ else
   skip "tag $OLD_TAG is not in this checkout (an export, or a shallow clone): the real older install is not exercised here"
 fi
 
+echo "=== upgrading a real kit 5.0.0 install for an AGENTS.md tool ==="
+# From the kit after 5.0.0 on, these tools get the skills too. A team's own
+# skill in the same place was never read by the link gate, and a line in it
+# that only looks like a typed link must not fail a lint that passed.
+OLD_TAG=v5.0.0
+if git -C "$KIT_ROOT" rev-parse -q --verify "refs/tags/$OLD_TAG^{commit}" >/dev/null 2>&1; then
+  mkdir -p "$WORK/kit-$OLD_TAG"
+  git -C "$KIT_ROOT" archive "$OLD_TAG" starter-kit | tar -x -C "$WORK/kit-$OLD_TAG"
+  R="$WORK/real-agents"; fresh_repo "$R"
+  "$WORK/kit-$OLD_TAG/starter-kit/bootstrap.sh" --tool agents --target "$R" >/dev/null 2>&1
+  mkdir -p "$R/.agents/skills/deploy"
+  printf '# Deploy\n\n**Related:** the release checklist in the wiki\n' > "$R/.agents/skills/deploy/SKILL.md"
+  git -C "$R" add -A >/dev/null; git -C "$R" commit -q -m "install kit 5.0.0, with a skill of our own"
+  ( cd "$R" && ./scripts/check-graph-links.sh >/dev/null 2>&1 ) \
+    && ok "control — with $OLD_TAG that repository passes the link gate" \
+    || bad "control: the $OLD_TAG install does not pass its own link gate"
+  ( cd "$R" && KIT="$KIT_ROOT" bash -e -c "$STEP1" && KIT="$KIT_ROOT" bash -e -c "$STEP2" ) > "$WORK/agents-up.log" 2>&1 < /dev/null; rc=$?
+  [ "$rc" -eq 0 ] && [ -f "$R/.agents/skills/registry-entry/SKILL.md" ] && [ -z "$(git -C "$R" diff --name-only -- .agents registries.json AGENTS.md)" ] \
+    && ok "steps 1 and 2 add the kit's skills to .agents/skills/ and leave the team's own, registries.json and AGENTS.md alone" \
+    || bad "steps 1 and 2 on an agents install: exit $rc, or no .agents/skills/registry-entry/SKILL.md, or a file of the team's changed"
+  ( cd "$R" && ./scripts/check-graph-links.sh > "$WORK/agents-links.log" 2>&1 ) \
+    && ok "and the link gate passes as before: the team's skill is not judged without being asked for" \
+    || bad "the upgraded link gate fails on a skill it never read before: $(head -1 "$WORK/agents-links.log")"
+  declared="$(awk '/^## Upgrading an existing install/ {on=1; next} on && /^## / {exit} on && /"graph": *{"nodes"/ {print; exit}' "$README" | sed 's/^ *//')"
+  "$PY" -B - "$R/registries.json" "{${declared%,}}" <<'PYEOF' 2>/dev/null
+import json, sys
+path, block = sys.argv[1:3]
+data = json.load(open(path, encoding="utf-8"))
+data.update(json.loads(block))
+json.dump(data, open(path, "w", encoding="utf-8"), indent=2)
+PYEOF
+  found="$( cd "$R" && ./scripts/python.sh -B scripts/graph_tool.py impact SKILL:registry-entry 2>&1 )"
+  [[ "$found" == *".agents/skills/registry-entry/SKILL.md"* ]] \
+    && ok "the line the README gives for registries.json makes the graph read them" \
+    || bad "with the README's registries.json line the graph still does not find SKILL:registry-entry: '$declared'"
+else
+  skip "tag $OLD_TAG is not in this checkout (an export, or a shallow clone): the AGENTS.md upgrade is not exercised here"
+fi
+
 echo "=== step 1 where the repository carries two tools' files ==="
 # The installer no longer picks a tool when it finds two. An upgrade is a
 # re-run, so step 1 has to say what to do about that.

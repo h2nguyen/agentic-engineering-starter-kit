@@ -25,10 +25,13 @@
 # becomes an embedded repository nobody else can check out.
 #
 # Tool mapping (guide § 3.10 — conventions move fast; your tool's docs win):
-#   claude  → CLAUDE.md, .claude/rules/ (DEFAULT_RULES + shared-registries), .claude/settings.json, .claude/hooks/ (workspace-graph), .claude/skills/ (prompt-enhancer, semver, rule-load-check)
-#   agents  → AGENTS.md, docs/agent-rules/          (AGENTS.md-convention tools)
-#   cursor  → AGENTS.md, docs/agent-rules/          (note printed re .cursor/rules/*.mdc)
-#   copilot → .github/copilot-instructions.md, docs/agent-rules/
+#   claude  → CLAUDE.md, .claude/rules/ (DEFAULT_RULES + shared-registries), .claude/skills/,
+#             .claude/settings.json, .claude/hooks/ (workspace-graph)
+#   agents  → AGENTS.md, docs/agent-rules/, .agents/skills/   (Codex and other AGENTS.md-convention tools)
+#   cursor  → AGENTS.md, docs/agent-rules/, .agents/skills/   (note printed re .cursor/rules/*.mdc)
+#   copilot → .github/copilot-instructions.md, docs/agent-rules/, .agents/skills/
+#   skills  → prompt-enhancer, semver, registry-entry, registry-conflict-triage;
+#             on claude also rule-load-check, which is about Claude Code's own loading
 #   all     → docs/DEBUGGING-KNOWLEDGE-BASE.md + its fragment directory,
 #             changelog.d/, CHANGELOG.md, registries.json (INFERRED from what the
 #             repo already has), .gitattributes (appended to if present),
@@ -38,9 +41,9 @@
 #             check-constitution.sh, feedback_tool.py), .agent-feedback-authors,
 #             .starter-kit-version (first install only: the kit's release, its
 #             commit and the tool — kit-status.sh reads it and checks it)
-#   --with-meta (Level-4 opt-in, NOT part of a day-1 install): agent-coach
-#             subagent + workspace-audit skill/command + workspace-graph skill
-#             + workspace-changelog directory (Claude Code; others: that directory only)
+#   --with-meta (Level-4 opt-in, NOT part of a day-1 install): workspace-audit
+#             skill + workspace-graph skill + workspace-changelog directory;
+#             on claude also the agent-coach subagent and the audit command
 #   --with-coach-schedule (opt-in, any tool): .github/workflows/agent-feedback.yml,
 #             a weekly digest of the Agent-Feedback lines on an issue, plus the
 #             coach's proposals there when an ANTHROPIC_API_KEY secret, or else a
@@ -239,7 +242,7 @@ existing_workspace() {
     if [ -f "$TARGET/$f" ] || [ -L "$TARGET/$f" ]; then echo "$f"; fi
   done
   for d in .claude/rules .claude/skills .claude/agents .claude/commands .cursor/rules \
-           .github/instructions docs/agent-rules; do
+           .github/instructions docs/agent-rules .agents/skills; do
     if [ -d "$TARGET/$d" ] || [ -L "$TARGET/$d" ]; then
       ( cd "$TARGET" && find "$d" \( -type f -o -type l \) | sort | sed -n '1,5p' )
     fi
@@ -390,14 +393,16 @@ install_tree() { # $1 = kit-relative src dir, $2 = target-relative dst dir
   return $any
 }
 
-# One decision per tool — where the constitution goes and where rule files
-# go — then one install line per rule. A new default rule is one entry in
-# DEFAULT_RULES rather than one edit per tool arm; test-bootstrap-rerun.sh
-# checks that every shipped rule lands for every tool.
+# One decision per tool — where the constitution goes, where rule files go and
+# where skills go — then one install line per rule and skill. A new default
+# rule is one entry in DEFAULT_RULES rather than one edit per tool arm;
+# test-bootstrap-rerun.sh checks that every shipped rule lands for every tool.
+# Codex, Cursor and GitHub Copilot all load .agents/skills/<name>/SKILL.md
+# themselves (ADR-0027); Claude Code reads .claude/skills/ and not that one.
 case "$TOOL" in
-  claude)        CONSTITUTION=CLAUDE.md;                       RULES_DIR=.claude/rules ;;
-  agents|cursor) CONSTITUTION=AGENTS.md;                       RULES_DIR=docs/agent-rules ;;
-  copilot)       CONSTITUTION=.github/copilot-instructions.md; RULES_DIR=docs/agent-rules ;;
+  claude)        CONSTITUTION=CLAUDE.md;                       RULES_DIR=.claude/rules;    SKILLS_DIR=.claude/skills ;;
+  agents|cursor) CONSTITUTION=AGENTS.md;                       RULES_DIR=docs/agent-rules; SKILLS_DIR=.agents/skills ;;
+  copilot)       CONSTITUTION=.github/copilot-instructions.md; RULES_DIR=docs/agent-rules; SKILLS_DIR=.agents/skills ;;
 esac
 DEFAULT_RULES=(working-principles documentation comments-and-annotations versioning-and-changelog)
 # The registry tool is the kit's own file and nothing else's, so finding it
@@ -443,9 +448,13 @@ fi
 # gotcha write-ups. One location for every tool, outside the rules directory:
 # read when the pointer is followed, never loaded by default.
 install_tree rules/reference docs/rule-reference || true
+# Before registries.json is written: where .agents/skills/ exists, init declares
+# it to the graph tool.
+install_file skills/prompt-enhancer/SKILL.md "$SKILLS_DIR/prompt-enhancer/SKILL.md" || true
+install_dir skills/semver "$SKILLS_DIR/semver" || true
+install_file skills/registry-entry/SKILL.md "$SKILLS_DIR/registry-entry/SKILL.md" || true
+install_file skills/registry-conflict-triage/SKILL.md "$SKILLS_DIR/registry-conflict-triage/SKILL.md" || true
 if [ "$TOOL" = claude ]; then
-  install_file skills/prompt-enhancer/SKILL.md .claude/skills/prompt-enhancer/SKILL.md || true
-  install_dir skills/semver .claude/skills/semver || true
   install_file settings.json.template .claude/settings.json || true
   # What actually loads is decided by Claude Code, not by this script: a header
   # it cannot parse is ignored in silence, and a session already running keeps
@@ -658,10 +667,6 @@ if [ "$TOOL" = claude ]; then
     fi
   fi
 fi
-if [ "$TOOL" = "claude" ]; then
-  install_file skills/registry-entry/SKILL.md .claude/skills/registry-entry/SKILL.md || true
-  install_file skills/registry-conflict-triage/SKILL.md .claude/skills/registry-conflict-triage/SKILL.md || true
-fi
 
 # One fragment per change lives directly in changelog.d/, so there are no
 # category directories to pre-create — the categories are headings inside each
@@ -669,11 +674,11 @@ fi
 [ -d "$TARGET/changelog.d" ] || mkdir -p "$TARGET/changelog.d"
 
 if [ "$WITH_META" -eq 1 ]; then
+  install_dir skills/ai-engineering-workspace-audit "$SKILLS_DIR/ai-engineering-workspace-audit" || true
+  install_file skills/workspace-graph/SKILL.md "$SKILLS_DIR/workspace-graph/SKILL.md" || true
   case "$TOOL" in
     claude)
       install_file agents/agent-coach.md .claude/agents/agent-coach.md || true
-      install_dir skills/ai-engineering-workspace-audit .claude/skills/ai-engineering-workspace-audit || true
-      install_file skills/workspace-graph/SKILL.md .claude/skills/workspace-graph/SKILL.md || true
       install_file commands/ai-engineering-workspace-audit.md .claude/commands/ai-engineering-workspace-audit.md || true
       # One file per run, not one file every run inserts into at the same line.
       # An install that has the single file from an earlier kit keeps it as its archive.
@@ -806,15 +811,9 @@ else
   echo "     see 'Adopting the comments-and-annotations rule' in $KIT_DIR/README.md.)"
   echo "  2. Optional: enable further generic skills — the catalog is $KIT_DIR/skills/common-catalog.md"
   echo "     (in the kit, not in this repository)."
-  if [ "$TOOL" = claude ]; then
-    echo "     A skill installed here that your team already has from elsewhere — an organisation"
-    echo "     plugin, say — is a duplicate: delete the kit's copy and list its path in"
-    echo "     $DECLINE_LIST ('# reason' after it), or a later run of this installer puts it back."
-  fi
-  if [ "$TOOL" != claude ]; then
-    echo "     On $TOOL nothing loads a skill by itself: one you want becomes a playbook"
-    echo "     document linked from $CONSTITUTION. Skipping this step leaves nothing broken."
-  fi
+  echo "     A skill installed here ($SKILLS_DIR/) that your team already has from elsewhere — an"
+  echo "     organisation plugin, say — is a duplicate: delete the kit's copy and list its path in"
+  echo "     $DECLINE_LIST ('# reason' after it), or a later run of this installer puts it back."
   echo "  3. Run 'make constitution'. It fails, naming the line, for as long as $CONSTITUTION"
   echo "     links to a file that does not exist, or it or project-annotations.md still carries a"
   echo "     template <placeholder> — 'make lint' does not check either, so a green lint does not"
@@ -908,7 +907,7 @@ if [ "$RERUN" -eq 0 ] && [ -f "$TARGET/$VERSION_RECORD" ] && [ ${#SKIPPED[@]} -g
       *"already exists"*)
         _p="${_s%% (*}"
         case "$_p" in
-          scripts/*.py|scripts/check-*.sh|scripts/python.sh|scripts/tests/*|registry.mk|docs/agent-templates/*|docs/rule-reference/*|.claude/hooks/workspace-graph.py|.claude/skills/*|.claude/agents/agent-coach.md|.claude/commands/ai-engineering-workspace-audit.md|"$RULES_DIR"/*.md)
+          scripts/*.py|scripts/check-*.sh|scripts/python.sh|scripts/tests/*|registry.mk|docs/agent-templates/*|docs/rule-reference/*|.claude/hooks/workspace-graph.py|"$SKILLS_DIR"/*|.claude/agents/agent-coach.md|.claude/commands/ai-engineering-workspace-audit.md|"$RULES_DIR"/*.md)
             [ "$_p" = "$RULES_DIR/project-annotations.md" ] || _kept_kit="$_kept_kit $_p" ;;
         esac ;;
     esac
@@ -972,14 +971,15 @@ case "$TOOL" in
     echo "  Cursor also supports scoped project rules in .cursor/rules/*.mdc — migrate there"
     echo "  if you want per-path triggers (frontmatter required; see Cursor's docs)."
     ;;
-  agents|copilot)
-    echo "  Note ($TOOL): native skills/subagents/hooks have no direct equivalent — the"
-    echo "  concepts still apply as playbook docs and CI checks (guide § 3.10)."
-    ;;
 esac
-if [ "$WITH_META" -eq 1 ] && [ "$TOOL" != "claude" ]; then
-  echo "  Note ($TOOL): the meta subagent/skill are agent-tool-native — convert them to"
-  echo "  playbook docs per guide § 3.10; only the workspace-changelog directory was installed."
+if [ "$TOOL" != claude ]; then
+  echo "  Note ($TOOL): the skills are in $SKILLS_DIR/, which Codex, Cursor and GitHub Copilot load"
+  echo "  themselves. Left out, because they are Claude Code's: the rule-load-check skill and the"
+  echo "  workspace-graph hook. Here 'make graph-impact NODE=…' answers what the hook would have said."
+  if [ "$WITH_META" -eq 1 ]; then
+    echo "  Of the Level-4 layer the agent-coach subagent and the audit command are left out for the"
+    echo "  same reason; run the ai-engineering-workspace-audit skill by name instead."
+  fi
 fi
 if [ "$WITH_META" -eq 0 ]; then
   echo "  Level-4 meta artifacts (agent-coach, workspace-audit, workspace-graph, workspace changelog) ship"

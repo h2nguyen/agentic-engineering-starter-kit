@@ -922,6 +922,15 @@ class TestInit(unittest.TestCase):
         os.makedirs("docs/agent-rules")
         self.assertEqual(self.init("--force")["rule_pointer"], ".claude/rules/shared-registries.md")
 
+    def test_skills_outside_the_claude_layout_are_declared_to_the_graph(self):
+        self.write(".agents/skills/release/SKILL.md", "# Release\n")
+        self.assertEqual(self.init()["graph"]["nodes"],
+                         {"SKILL": [".claude/skills/*/SKILL.md", ".agents/skills/*/SKILL.md"]})
+
+    def test_a_repository_without_them_gets_no_graph_block(self):
+        self.write(".claude/skills/release/SKILL.md", "# Release\n")
+        self.assertNotIn("graph", self.init())
+
     def test_list_does_not_print_an_identifier_shape_for_a_changelog(self):
         self.init()
         out = io.StringIO()

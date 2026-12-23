@@ -84,7 +84,7 @@ instead: it works without the kit.
    where decisions live; the documentation rule defers to that. If, on Claude Code, it kept an existing
    `.claude/settings.json`, show the user the two hook entries it printed and
    add them only with their approval: that file is theirs.
-   If, on Claude Code, a skill it installed duplicates one the user already
+   If a skill it installed duplicates one the user already
    has from elsewhere — an organisation plugin, a user-level skill — say so,
    and with their approval delete the kit's copy and list its path in the
    target's `.starter-kit-declined`. A later run of the installer puts back

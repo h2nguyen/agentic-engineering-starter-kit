@@ -406,7 +406,7 @@ entry or ticket that produced this knowledge.>
 
 **Design rules**
 
-1. The `description` frontmatter is the **trigger contract** — enumerate the phrasings, slash command, and situations that should activate it, including negative scope ("do NOT use for …"). This field determines whether the skill fires at all.
+1. The `description` frontmatter is the **trigger contract** — enumerate the phrasings, slash command, and situations that should activate it, including negative scope ("do NOT use for …"). This field determines whether the skill fires at all. Keep it within the Agent Skills format's 1,024 characters: GitHub Copilot loads nothing of a skill whose description is longer.
 2. The body is a numbered procedure with phases and explicit quality gates — written so an agent can follow it without improvising the order.
 3. Push deep detail into `references/*.md` (loaded only when needed); ship executable helpers in `scripts/`.
 4. Name the failure modes: what to do when a step fails, when to stop and ask.
@@ -422,6 +422,7 @@ description: >
   <What this skill does, in one sentence.> Use this skill whenever the user
   <invokes /<skill-name>, asks to <verb phrase>, mentions <trigger keywords>>
   — even if they don't name the skill. Do NOT use for <out-of-scope cases>.
+  <1,024 characters at most: past that, GitHub Copilot loads nothing of it.>
 ---
 
 # <Skill Title>
@@ -713,7 +714,7 @@ The setup is a system of *concepts*; the tool determines only file names and loc
 |---|---|---|
 | Constitution | `CLAUDE.md` | `AGENTS.md` (emerging cross-tool convention) or your tool's instruction file |
 | Rules | `.claude/rules/` | Any always-loaded instruction set / system-prompt fragments |
-| Skills | `.claude/skills/` | Prompt playbooks, workflow templates, tool-specific "custom instructions" |
+| Skills | `.claude/skills/` | `.agents/skills/<name>/SKILL.md`, the Agent Skills format Codex, Cursor and GitHub Copilot load; elsewhere prompt playbooks and workflow templates |
 | Subagents | `.claude/agents/` | Multi-agent frameworks' role definitions; separate reviewer bots |
 | Enforcement | `make ci-lint` scripts | Plain CI — this layer has nothing agent-specific and works everywhere |
 | Knowledge base | KB doc | Works verbatim with any tool (and helps humans just as much) |
@@ -725,13 +726,13 @@ Concrete file locations for widely-used tools (conventions move fast — treat y
 |---|---|---|---|---|
 | Constitution | `CLAUDE.md` | `AGENTS.md` at repo root | `AGENTS.md` (also legacy `.cursorrules`) | `.github/copilot-instructions.md` |
 | Rules | `.claude/rules/*.md` | `docs/agent-rules/*.md`, linked from `AGENTS.md` | `.cursor/rules/*.mdc` | `.github/instructions/*.instructions.md` |
-| Skills / playbooks | `.claude/skills/` | playbook docs linked from `AGENTS.md` | rule files with scoped triggers | prompt files |
+| Skills | `.claude/skills/<name>/SKILL.md` | `.agents/skills/<name>/SKILL.md` (Codex); a playbook doc linked from `AGENTS.md` where the tool loads no skills | `.agents/skills/<name>/SKILL.md` (also `.cursor/skills/`) | `.agents/skills/<name>/SKILL.md` (also `.github/skills/`) |
 | Knowledge base | `docs/DEBUGGING-KNOWLEDGE-BASE.md` | same — plain doc, tool-independent | same | same |
 | Enforcement scripts | `scripts/check-*` + lint target | same — plain CI, tool-independent | same | same |
 | Typed links + link gate | `Related:` / `Enforces:` / `Hands off to:` lines, `scripts/graph_tool.py` | same — plain text and plain CI; a token names a file, not a path, so it resolves in every layout | same | same |
 | Feedback to an agent | `Agent-Feedback:` lines, `scripts/feedback_tool.py`, `.agent-feedback-authors` | same — a line in a commit message or comment, read offline | same | same |
 
-The starter kit's **`bootstrap.sh`** encodes this mapping: it detects which tool your repo uses, is told via `--tool`, or asks — when it finds none, and when it finds the files of several, which it never chooses between; with nobody to ask it stops before writing — then installs the constitution, the universal working-principles rule, and the knowledge-base skeleton to the right locations. Artifacts with no equivalent in the target tool (native skills, subagents, hooks) are skipped with a note naming the nearest substitute from the table above.
+The starter kit's **`bootstrap.sh`** encodes this mapping: it detects which tool your repo uses, is told via `--tool`, or asks — when it finds none, and when it finds the files of several, which it never chooses between; with nobody to ask it stops before writing — then installs the constitution, the universal rule files, the day-1 skills and the knowledge-base skeleton to the right locations. What is written for Claude Code alone — the workspace-graph hook, the rule-load-check skill, the agent-coach subagent — is left out elsewhere, with a note that says so.
 
 Two layers are 100 % portable regardless of tool — the enforcement scripts and the knowledge base. Build those first if you're unsure which agent tooling you'll standardize on; they also pay off for the humans on the team.
 

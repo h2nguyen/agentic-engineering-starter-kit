@@ -47,7 +47,7 @@ audit/consolidation.
 1. Detect every agentic configuration artifact in this repo, adapting to the
    actual layout and tooling: constitution and always-loaded memory (e.g.
    `CLAUDE.md`, `CLAUDE.local.md`, auto-memory files), rules (`.claude/rules/*`),
-   skills (`.claude/skills/*`), subagents (`.claude/agents/*`), commands
+   skills (`.claude/skills/*`, `.agents/skills/*`), subagents (`.claude/agents/*`), commands
    (`.claude/commands/*`), hooks and settings (`.claude/settings*.json`),
    progress/memory docs.
 2. Record for each file: purpose, load class (defined in Phase 1), approximate

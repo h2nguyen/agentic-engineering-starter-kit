@@ -468,6 +468,29 @@ for tool in claude agents cursor copilot; do
   done
   [ -z "$uncited" ] && ok "$tool: every shipped rule is named by a typed link of another installed artifact" \
     || bad "$tool: no typed link names:$uncited"
+  # Codex, Cursor and GitHub Copilot read .agents/skills/ themselves, as Claude
+  # Code reads .claude/skills/. Only Claude Code got the kit's skills, and the
+  # installer told the others that nothing there loads a skill.
+  case "$tool" in
+    claude) skills_dir=.claude/skills; want_skills="prompt-enhancer registry-conflict-triage registry-entry rule-load-check semver " ;;
+    *)      skills_dir=.agents/skills; want_skills="prompt-enhancer registry-conflict-triage registry-entry semver " ;;
+  esac
+  got_skills="$(for d in "$R/$skills_dir"/*/SKILL.md; do [ -f "$d" ] && basename "$(dirname "$d")"; done | sort | tr '\n' ' ')"
+  [ "$got_skills" = "$want_skills" ] \
+    && ok "$tool: the day-1 skills are in $skills_dir/, where this tool loads them from" \
+    || bad "$tool: $skills_dir/ holds: ${got_skills:-nothing}"
+  found="$( cd "$R" && "$PY" -B scripts/graph_tool.py impact SKILL:registry-entry 2>&1 )"
+  [[ "$found" == *"$skills_dir/registry-entry/SKILL.md"* ]] \
+    && ok "$tool: and the graph tool finds them there" \
+    || bad "$tool: 'graph_tool.py impact SKILL:registry-entry' does not find the installed skill"
+  if [ "$tool" != claude ]; then
+    [ ! -e "$R/.claude" ] && grep -q 'rule-load-check' "$WORK/boot-$tool.out" \
+      && ok "$tool: rule-load-check stays out — it is about Claude Code's loading — and the run says so" \
+      || bad "$tool: a .claude/ directory was written, or the run does not say why rule-load-check is left out"
+    ! grep -q 'nothing loads a skill by itself' "$WORK/boot-$tool.out" \
+      && ok "$tool: the run no longer says that nothing on this tool loads a skill" \
+      || bad "$tool: the closing message still denies that $tool loads skills"
+  fi
   # A file the installer has put in place is at its destination. A header that
   # still says to copy it there is an instruction with nothing left to do —
   # read, in the installed Makefile and workflow, by every later session. The
@@ -514,6 +537,46 @@ for tool in claude agents cursor copilot; do
     || { bad "$tool: a filled-in constitution and project-annotations.md still fail:"; grep -E '^FAIL' "$WORK/constitution-$tool.log" | head -3 | sed 's/^/         /'; }
   cp "$WORK/constitution-$tool.orig" "$c"; cp "$WORK/annotations-$tool.orig" "$pa"
 done
+
+echo "=== every skill the kit ships is one all four tools accept ==="
+# The Agent Skills format allows a name 64 characters and a description 1024.
+# GitHub Copilot refuses a longer description and loads nothing of the skill:
+# workspace-graph's had 1054, so it was missing there with every gate green.
+skill_problems() { # $1 = a skill directory: what the format would reject, one per line
+  "$PY" -B - "$1" <<'PYEOF'
+import os, re, sys
+name_wanted = os.path.basename(os.path.normpath(sys.argv[1]))
+text = open(os.path.join(sys.argv[1], "SKILL.md"), encoding="utf-8").read()
+head = re.match(r"---\n(.*?)\n---\n", text, re.S)
+fields, key = {}, None
+for line in head.group(1).split("\n") if head else []:
+    top = re.match(r"([A-Za-z-]+):\s*(.*)$", line)
+    if top:
+        key = top.group(1)
+        # A folded or literal block keeps one line break at its end.
+        fields[key] = ["", "\n"] if top.group(2) in (">", "|") else [top.group(2), ""]
+    elif key:
+        fields[key][0] = (fields[key][0] + " " + line.strip()).strip()
+name, description = ("".join(fields.get(k, [""])) for k in ("name", "description"))
+if name != name_wanted:
+    print("name is %r, the directory %r" % (name, name_wanted))
+if not re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", name) or len(name) > 64:
+    print("name %r is not 1-64 lowercase letters, digits and single hyphens" % name)
+if not 1 <= len(description) <= 1024:
+    print("description has %d characters, not 1-1024" % len(description))
+PYEOF
+}
+for d in "$KIT_DIR"/skills/*/; do
+  skill="$(basename "$d")"
+  case "$skill" in _*) continue ;; esac
+  problems="$(skill_problems "$d")"
+  [ -z "$problems" ] && ok "$skill: name and description are within the format's limits" \
+    || bad "$skill: $(printf '%s' "$problems" | tr '\n' ';')"
+done
+mkdir -p "$WORK/long-skill"
+printf -- '---\nname: long-skill\ndescription: >\n  %s\n---\n\n# Long\n' "$(printf 'word %.0s' $(seq 1 205))" > "$WORK/long-skill/SKILL.md"
+[ -n "$(skill_problems "$WORK/long-skill")" ] \
+  && ok "control — a description of 1025 characters is reported" || bad "control: a description over the limit was not reported"
 
 echo "=== load classes: which rules Claude Code loads into every session ==="
 # All five rules loaded at every session start — 788 lines, most of them
@@ -916,10 +979,17 @@ git -C "$E" diff --quiet -- .claude/WORKSPACE_CHANGELOG.md && [ -f "$E/.claude/w
   && ok "an install with the single file keeps it untouched, gets the directory, and the directory's README says what the old file is now" \
   || bad "adding the meta layer to an install with WORKSPACE_CHANGELOG.md changed it, or left no directory"
 A="$WORK/meta-agents"; fresh_repo "$A"
-"$BOOTSTRAP" --tool agents --with-meta --target "$A" >/dev/null 2>&1
+"$BOOTSTRAP" --tool agents --with-meta --target "$A" > "$WORK/meta-agents.log" 2>&1
 [ -f "$A/docs/workspace-changelog/README.md" ] && [ ! -e "$A/docs/WORKSPACE_CHANGELOG.md" ] \
   && ok "on a tool without .claude/ the directory is docs/workspace-changelog/" \
   || bad "agents --with-meta: no docs/workspace-changelog/README.md, or the single file was installed"
+[ -f "$A/.agents/skills/ai-engineering-workspace-audit/SKILL.md" ] && [ -f "$A/.agents/skills/workspace-graph/SKILL.md" ] \
+  && ( cd "$A" && ./scripts/check-graph-links.sh >/dev/null 2>&1 ) \
+  && ok "the audit skill and the workspace-graph skill are in .agents/skills/ there, and their links resolve" \
+  || bad "agents --with-meta: a Level-4 skill is missing from .agents/skills/, or cites something not installed"
+[ ! -e "$A/.claude" ] && grep -q 'agent-coach' "$WORK/meta-agents.log" \
+  && ok "the agent-coach and the audit command stay out, and the run says so" \
+  || bad "agents --with-meta wrote .claude/, or does not say that the agent-coach was left out"
 
 echo "=== where an agent puts the kit: never inside the target ==="
 # An agent handed only the kit's URL clones it where it stands — in the
@@ -957,6 +1027,7 @@ echo "=== a target with an agent workspace of its own: stop, then harmonize ==="
 # constitution's links nothing linked them.
 for case in "claude CLAUDE.md" "agents AGENTS.md" "copilot .github/copilot-instructions.md" \
             "claude .claude/skills/deploy/SKILL.md" "agents .cursor/rules/style.mdc" \
+            "agents .agents/skills/deploy/SKILL.md" \
             "claude .claude/rules/team.md" "claude .claude/skills/linked-skill"; do
   tool="${case%% *}"; file="${case#* }"
   X="$WORK/existing-$(echo "$file" | tr '/.' '__')"; fresh_repo "$X"
