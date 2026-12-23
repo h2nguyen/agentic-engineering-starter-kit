@@ -43,6 +43,7 @@ scaffold() {
   git -C "$repo" config user.email "test@example.invalid"
   git -C "$repo" config user.name  "graph-acceptance-test"
   git -C "$repo" config commit.gpgsign false
+  git -C "$repo" config core.hooksPath .git/hooks   # not the developer's own hooks
   mkdir -p "$repo/scripts" "$repo/$rules" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d" \
            "$repo/docs/adr" "$repo/changelog.d"
   for f in python.sh registry_tool.py graph_tool.py check-kb-shape.sh check-registry-drift.sh \

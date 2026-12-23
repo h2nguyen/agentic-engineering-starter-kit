@@ -57,6 +57,11 @@ git_init() { # $1 = repo dir
   git -C "$1" config user.email "test@example.invalid"
   git -C "$1" config user.name  "registry-acceptance-test"
   git -C "$1" config commit.gpgsign false
+  # Not the developer's own settings: diff3 and zdiff3 merge the entries whole,
+  # CRLF hides the anchors from the edits below, and a hook can refuse a commit.
+  git -C "$1" config merge.conflictStyle merge
+  git -C "$1" config core.autocrlf false
+  git -C "$1" config core.hooksPath .git/hooks
 }
 
 commit_all() { # $1 = repo, $2 = message

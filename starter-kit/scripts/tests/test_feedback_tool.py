@@ -52,6 +52,7 @@ class FeedbackTestCase(unittest.TestCase):
         os.chdir(self.root)
         self.git("init", "-q", "-b", "main")
         self.git("config", "commit.gpgsign", "false")
+        self.git("config", "core.hooksPath", ".git/hooks")  # not the developer's own hooks
         self.write("registries.json", json.dumps(CONFIG))
         self.write(".claude/skills/registry-entry/SKILL.md", "# Registry entry\n")
         self.write(".claude/rules/testing.md", "# Testing\n")
