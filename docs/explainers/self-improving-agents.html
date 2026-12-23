@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -45,7 +45,7 @@
   .grid { display: grid; gap: 14px; }
   .chip { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
   .chip.have { color: var(--have); background: var(--have-soft); }
-  .chip.new { color: var(--new); background: var(--new-soft); }
+  .chip.opt { color: var(--new); background: var(--new-soft); }
   .chip.plan { color: var(--plan); background: var(--plan-soft); }
   .chip.never { color: var(--never); background: var(--never-soft); }
   .legend { display: flex; gap: 10px; flex-wrap: wrap; margin: 6px 0 16px; font-size: 14px; }
@@ -80,7 +80,6 @@
   .rung .lvl { font-weight: 800; font-size: 15px; }
   .rung .more { grid-column: 1 / -1; display: none; color: var(--muted); font-size: 15px; }
   .rung[aria-expanded="true"] .more { display: block; }
-  .rung.here { border-left: 6px solid var(--new); }
   @media (max-width: 620px) { .rung { grid-template-columns: 1fr; } }
 
   /* simulator */
@@ -101,13 +100,13 @@
   a { color: var(--accent); }
 </style>
 </head>
-<body class="de">
+<body class="en">
 <main>
   <header class="top">
     <span class="kicker">Agentic Engineering Starter Kit · <span lang="de">Erklärung</span><span lang="en">Explainer</span></span>
     <div class="lang-switch" role="group" aria-label="Sprache / Language">
-      <button type="button" data-lang="de" aria-pressed="true">Deutsch</button>
-      <button type="button" data-lang="en" aria-pressed="false">English</button>
+      <button type="button" data-lang="de" aria-pressed="false">Deutsch</button>
+      <button type="button" data-lang="en" aria-pressed="true">English</button>
     </div>
   </header>
 
@@ -124,7 +123,7 @@
   <h2><span lang="de">1 · Der Kreislauf — klick dich durch</span><span lang="en">1 · The loop — click through it</span></h2>
   <div class="legend">
     <span class="chip have" data-i18n="have"></span>
-    <span class="chip new" data-i18n="new"></span>
+    <span class="chip opt" data-i18n="opt"></span>
     <span class="chip plan" data-i18n="plan"></span>
   </div>
   <div class="loop-wrap">
@@ -133,20 +132,20 @@
   </div>
 
   <!-- 2. what we have -->
-  <h2><span lang="de">2 · Was wir schon hatten und was jetzt dazukommt</span><span lang="en">2 · What we already had, and what this change adds</span></h2>
+  <h2><span lang="de">2 · Was im Kit ist, was du dazuwählst und was noch wartet</span><span lang="en">2 · What is in the kit, what you opt in to, and what still waits</span></h2>
   <p class="muted">
-    <span lang="de">Die zweite Hälfte des Kreislaufs gab es im Kit schon. Gefehlt hat der <em>Eingang</em>: eine feste Form für Feedback und etwas, das es einsammelt.</span>
-    <span lang="en">The kit already had the back half of the loop. What it lacked was the <em>input</em>: a fixed shape for feedback, and something that collects it.</span>
+    <span lang="de">Die Bausteine des Kreislaufs und ihr Stand. Am Anfang steht der <em>Eingang</em>: eine feste Form für Feedback und etwas, das es einsammelt.</span>
+    <span lang="en">The building blocks of the loop, and where each one stands. It starts with the <em>input</em>: a fixed shape for feedback, and something that collects it.</span>
   </p>
   <div class="card" style="padding:4px 8px; overflow-x:auto">
     <table id="compare"></table>
   </div>
 
   <!-- 3. autonomy ladder -->
-  <h2><span lang="de">3 · Wie viel Autonomie? Die Stufen</span><span lang="en">3 · How much autonomy? The levels</span></h2>
+  <h2><span lang="de">3 · Wie viel Autonomie? Die Stufen</span><span lang="en">3 · How much autonomy? The stages</span></h2>
   <p class="muted">
     <span lang="de">Jede Stufe macht mehr passiv. Wo die Grenze liegt, ist so wichtig wie die Automatik selbst. Klick auf eine Stufe für Details.</span>
-    <span lang="en">Each level makes more of the loop passive. Where the line is drawn matters as much as the automation. Click a level for details.</span>
+    <span lang="en">Each stage makes more of the loop passive. Where the line is drawn matters as much as the automation. Click a stage for details.</span>
   </p>
   <div class="ladder" id="ladder"></div>
 
@@ -212,9 +211,9 @@ octocat</textarea>
 
   // ---------------------------------------------------------------- i18n
   var T = {
-    have: { de: "vorhanden", en: "already there" },
-    new:  { de: "neu mit dieser Änderung", en: "new in this change" },
-    plan: { de: "geplant, mit Signal", en: "deferred, with its signal" },
+    have: { de: "im Kit", en: "in the kit" },
+    opt:  { de: "wählbar", en: "opt-in" },
+    plan: { de: "zurückgestellt, mit Signal", en: "deferred, with its signal" },
     never:{ de: "bewusst nie", en: "deliberately never" },
     prev: { de: "← Zurück", en: "← Back" },
     next: { de: "Weiter →", en: "Next →" },
@@ -233,7 +232,7 @@ octocat</textarea>
     rNoToken: { de: "kein Token nach Agent-Feedback:", en: "no token after Agent-Feedback:" },
     textWithheld: { de: "Text zurückgehalten", en: "text withheld" }
   };
-  var lang = "de";
+  var lang = "en";
   function t(key) { return (T[key] || {})[lang] || key; }
   function L(obj) { return typeof obj === "string" ? obj : obj[lang]; }
 
@@ -245,13 +244,13 @@ octocat</textarea>
               en: "Rules, skills, agents and commands are files in the repository. Every session starts with what every earlier one learned." },
       idea: { de: "Wissen gehört in versionierte Dateien, nicht in den Prompt einer einzelnen Sitzung.", en: "Knowledge belongs in versioned files, not in the prompt of a single session." },
       kit: { de: "Constitution, <code>rules/</code>, <code>skills/</code>, <code>agents/</code>, Knowledge-Base — seit jeher im Kit.", en: "Constitution, <code>rules/</code>, <code>skills/</code>, <code>agents/</code>, knowledge base — in the kit from the start." } },
-    { short: { de: "Feedback", en: "Feedback" }, state: "new",
+    { short: { de: "Feedback", en: "Feedback" }, state: "have",
       title: { de: "2. Ein Mensch schreibt Feedback auf — dort, wo er sowieso arbeitet", en: "2. A person writes feedback down — where they already work" },
       body: { de: "Eine Zeile in der Commit-Nachricht oder im PR-Kommentar, die das Artefakt per Token nennt und sagt, <strong>was</strong> falsch war und <strong>warum</strong>. Wird der Agent im Chat korrigiert, bietet er an, die Zeile selbst in den Commit zu schreiben.",
               en: "One line in the commit message or PR comment that names the artifact by its token and says <strong>what</strong> went wrong and <strong>why</strong>. When a person corrects the agent in chat, it offers to write the line into the commit itself." },
       idea: { de: "Feedback muss mühelos sein, sonst kommt keins: dort, wo das Review ohnehin stattfindet, ohne extra Formular.", en: "Feedback has to be effortless or it does not come: where review happens anyway, with no extra form." },
       kit: { de: "<code>Agent-Feedback: SKILL:registry-entry — …, weil …</code> — beschrieben in der Documentation-Regel, § Feedback to an agent.", en: "<code>Agent-Feedback: SKILL:registry-entry — …, because …</code> — described in the documentation rule, § Feedback to an agent." } },
-    { short: { de: "Sammeln", en: "Collect" }, state: "new",
+    { short: { de: "Sammeln", en: "Collect" }, state: "have",
       title: { de: "3. Ein Skript sammelt und filtert", en: "3. A script collects and filters" },
       body: { de: "Liest die Zeilen aus der Git-Historie (und optional aus einem JSON-Export von Kommentaren), prüft jedes Token gegen den Link-Graphen und gruppiert nach Artefakt. Nur Autoren aus <code>.agent-feedback-authors</code> zählen, von allen anderen erscheint kein Text.",
               en: "Reads the lines from the git history (and optionally from a JSON export of comments), checks every token against the link graph, and groups by artifact. Only authors in <code>.agent-feedback-authors</code> count; nobody else's text appears." },
@@ -262,7 +261,7 @@ octocat</textarea>
       body: { de: "Der <code>agent-coach</code> liest den Bericht beim Beobachten, schlägt pro Schwäche genau eine minimale Änderung vor und nennt das Feedback, das sie ausgelöst hat. Wer will, lässt ihn wöchentlich laufen: Seine Vorschläge landen dann als Kommentar im Digest-Issue.",
               en: "The <code>agent-coach</code> reads the report when it observes, proposes exactly one minimal edit per weakness, and cites the feedback behind it. Projects that opt in run it weekly: its proposals arrive as a comment on the digest issue." },
       idea: { de: "Eine Schwäche, eine minimale Änderung, mit Beleg. Keine „könnte schöner sein“-Änderungen.", en: "One weakness, one minimal edit, with evidence. No \"could be nicer\" edits." },
-      kit: { de: "<code>agent-coach</code> (mit <code>--with-meta</code>, Claude Code): OBSERVE → DIAGNOSE → PROPOSE. Liest jetzt den Feedback-Bericht.", en: "<code>agent-coach</code> (with <code>--with-meta</code>, Claude Code): OBSERVE → DIAGNOSE → PROPOSE. Now reads the feedback report." } },
+      kit: { de: "<code>agent-coach</code> (mit <code>--with-meta</code>, Claude Code): OBSERVE → DIAGNOSE → PROPOSE. Liest den Feedback-Bericht.", en: "<code>agent-coach</code> (with <code>--with-meta</code>, Claude Code): OBSERVE → DIAGNOSE → PROPOSE. Reads the feedback report." } },
     { short: { de: "Merge", en: "Merge" }, state: "have",
       title: { de: "5. Ein Mensch prüft, merged und es wird protokolliert", en: "5. A person reviews, merges, and it is logged" },
       body: { de: "Nur nach Freigabe wird geändert, als normaler PR. Das Workspace-Protokoll (<code>.claude/workspace-changelog/</code>, eine Datei je Durchgang) hält fest, was angenommen, abgelehnt und bewusst nicht geändert wurde. Der nächste Lauf misst, ob es geholfen hat.",
@@ -275,19 +274,19 @@ octocat</textarea>
     { part: { de: "Wissen in Skill-Dateien", en: "Knowledge in skill files" },
       kit: { de: "Constitution, Regeln, Skills, Debugging-Knowledge-Base", en: "Constitution, rules, skills, debugging knowledge base" }, state: "have" },
     { part: { de: "Feedback, wo man arbeitet", en: "Feedback where people work" },
-      kit: { de: "<code>Agent-Feedback:</code>-Zeile in Commit oder Kommentar", en: "<code>Agent-Feedback:</code> line in a commit or comment" }, state: "new" },
+      kit: { de: "<code>Agent-Feedback:</code>-Zeile in Commit oder Kommentar", en: "<code>Agent-Feedback:</code> line in a commit or comment" }, state: "have" },
     { part: { de: "Skript sammelt Feedback als JSON", en: "Script collects feedback as JSON" },
-      kit: { de: "<code>make agent-feedback</code>", en: "<code>make agent-feedback</code>" }, state: "new" },
+      kit: { de: "<code>make agent-feedback</code>", en: "<code>make agent-feedback</code>" }, state: "have" },
     { part: { de: "Filtern, wessen Feedback zählt", en: "Filter whose feedback counts" },
-      kit: { de: "<code>.agent-feedback-authors</code>, startet leer", en: "<code>.agent-feedback-authors</code>, ships empty" }, state: "new" },
+      kit: { de: "<code>.agent-feedback-authors</code>, startet leer", en: "<code>.agent-feedback-authors</code>, ships empty" }, state: "have" },
     { part: { de: "Verbesserer schlägt kleinste Änderung vor", en: "Improver proposes the smallest edit" },
-      kit: { de: "<code>agent-coach</code>, liest jetzt den Bericht", en: "<code>agent-coach</code>, now reads the report" }, state: "have" },
+      kit: { de: "<code>agent-coach</code>, liest den Bericht", en: "<code>agent-coach</code>, reads the report" }, state: "have" },
     { part: { de: "Mensch merged per PR", en: "A person merges the PR" },
       kit: { de: "PR-only, Prinzip P7", en: "PR-only, principle P7" }, state: "have" },
     { part: { de: "Protokoll der Verbesserungen", en: "A log of improvements" },
       kit: { de: "<code>workspace-changelog/</code>", en: "<code>workspace-changelog/</code>" }, state: "have" },
     { part: { de: "Verbesserer läuft nach Zeitplan", en: "Improver runs on a schedule" },
-      kit: { de: "Wöchentlicher Workflow, bei der Installation wählbar: Digest + Coach-Vorschläge im Issue", en: "Weekly workflow, chosen at install: digest + coach proposals on an issue" }, state: "new" },
+      kit: { de: "Wöchentlicher Workflow, bei der Installation wählbar: Digest + Coach-Vorschläge im Issue", en: "Weekly workflow, chosen at install: digest + coach proposals on an issue" }, state: "opt" },
     { part: { de: "Ein Verbesserer für viele Agenten", en: "One improver shared by many agents" },
       kit: { de: "Coach verbessert bisher nur Agenten, nur auf Claude Code", en: "The coach improves only agents so far, on Claude Code only" }, state: "plan" },
     { part: { de: "Verifikation zuerst, Golden-Outputs", en: "Verification first, golden outputs" },
@@ -295,16 +294,16 @@ octocat</textarea>
   ];
 
   var LADDER = [
-    { lvl: { de: "Stufe 0", en: "Level 0" }, state: "have",
-      title: { de: "Vorher: Gates laufen passiv, Lernen nur von Hand", en: "Before: gates run passively, learning only by hand" },
-      more: { de: "CI-Lint und der Graph-Hook liefen schon automatisch. Feedback ging aber verloren, wenn es nicht jemand von sich aus in eine Regel schrieb.", en: "CI lint and the graph hook already ran on their own. But feedback was lost unless someone chose to write it into a rule." } },
-    { lvl: { de: "Stufe 1", en: "Level 1" }, state: "have",
-      title: { de: "Jetzt: Feedback wird festgehalten und mit einem Befehl gesammelt", en: "Now: feedback is written down and collected with one command" },
+    { lvl: { de: "Stufe 0", en: "Stage 0" }, state: "have",
+      title: { de: "Ohne Kreislauf: Gates laufen passiv, Lernen nur von Hand", en: "Without the loop: gates run passively, learning only by hand" },
+      more: { de: "CI-Lint und der Graph-Hook laufen von selbst. Feedback geht aber verloren, wenn es nicht jemand von sich aus in eine Regel schreibt.", en: "CI lint and the graph hook run on their own. But feedback is lost unless someone chooses to write it into a rule." } },
+    { lvl: { de: "Stufe 1", en: "Stage 1" }, state: "have",
+      title: { de: "Ab dem ersten Tag: Feedback wird festgehalten und mit einem Befehl gesammelt", en: "From day one: feedback is written down and collected with one command" },
       more: { de: "<code>Agent-Feedback:</code>-Zeilen ab dem ersten Commit, <code>make agent-feedback</code> gruppiert und filtert. Der Mensch startet den Coach und entscheidet.", en: "<code>Agent-Feedback:</code> lines from the first commit; <code>make agent-feedback</code> groups and filters them. A person starts the coach and decides." } },
-    { lvl: { de: "Stufe 2", en: "Level 2" }, state: "new", here: true,
+    { lvl: { de: "Stufe 2", en: "Stage 2" }, state: "opt",
       title: { de: "Wöchentlich: Digest und Coach-Vorschläge im Issue (opt-in)", en: "Weekly: digest and coach proposals on an issue (opt-in)" },
-      more: { de: "Bei der Installation wählbar (<code>--with-coach-schedule</code>). Montags sammelt ein Workflow das Feedback der Woche und postet es als Digest in ein Issue; mit API-Key schreibt der Coach seine Vorschläge dazu. Er darf nur lesen und kommentieren, nie pushen. In diesem Repo ist es eingeschaltet (ADR-0021).", en: "Chosen at install (<code>--with-coach-schedule</code>). On Mondays a workflow collects the week's feedback and posts it as a digest on an issue; with an API key the coach adds its proposals. It may only read and comment, never push. Switched on in this repository (ADR-0021)." } },
-    { lvl: { de: "Stufe 3", en: "Level 3" }, state: "plan",
+      more: { de: "Bei der Installation wählbar (<code>--with-coach-schedule</code>). Montags sammelt ein Workflow das Feedback der Woche und postet es als Digest in ein Issue; mit einem API-Key oder dem Token eines Claude-Abos schreibt der Coach seine Vorschläge dazu. Er darf nur lesen und kommentieren, nie pushen. In diesem Repo ist es eingeschaltet (ADR-0021).", en: "Chosen at install (<code>--with-coach-schedule</code>). On Mondays a workflow collects the week's feedback and posts it as a digest on an issue; with an API key or a Claude subscription token the coach adds its proposals. It may only read and comment, never push. Switched on in this repository (ADR-0021)." } },
+    { lvl: { de: "Stufe 3", en: "Stage 3" }, state: "plan",
       title: { de: "Vorschläge werden vor dem Merge automatisch geprüft", en: "Proposals are checked automatically before the merge" },
       more: { de: "Golden-Testfälle pro Skill laufen vor und nach dem Vorschlag. Signal: ein gemergter Vorschlag, der etwas verschlechtert hat.", en: "Golden cases per skill run before and after a proposal. Signal: a merged proposal that made something worse." } },
     { lvl: { de: "Nie", en: "Never" }, state: "never",
@@ -324,7 +323,7 @@ octocat</textarea>
   ];
 
   // ---------------------------------------------------------------- loop
-  var COLORS = { have: "--have", new: "--new", plan: "--plan" };
+  var COLORS = { have: "--have", opt: "--new", plan: "--plan" };
   var current = 0;
   function css(v) { return getComputedStyle(document.documentElement).getPropertyValue(v).trim(); }
   function svgEl(name, attrs) {
@@ -407,10 +406,10 @@ octocat</textarea>
     LADDER.forEach(function (r, i) {
       var b = document.createElement("button");
       b.type = "button";
-      b.className = "rung" + (r.here ? " here" : "");
+      b.className = "rung";
       b.setAttribute("aria-expanded", String(i === openRung));
       b.innerHTML = '<span class="lvl">' + L(r.lvl) + '</span><span>' + L(r.title) + '</span>' +
-                    '<span class="chip ' + r.state + '">' + (r.here ? (lang === "de" ? "← hier sind wir" : "← we are here") : t(r.state)) + '</span>' +
+                    '<span class="chip ' + r.state + '">' + t(r.state) + '</span>' +
                     '<span class="more">' + L(r.more) + '</span>';
       b.onclick = function () { openRung = openRung === i ? -1 : i; drawLadder(); };
       box.appendChild(b);
@@ -524,14 +523,16 @@ octocat</textarea>
     // An example is shown in the new language; what the reader typed is kept.
     show(current); drawCompare(); drawLadder(); drawHowto(); drawExamples();
     if (edited) simulate(); else loadExample();
-    try { localStorage.setItem("explainer-lang", next); } catch (e) { /* file:// may refuse storage */ }
   }
   document.querySelectorAll(".lang-switch button").forEach(function (b) {
-    b.addEventListener("click", function () { setLang(b.getAttribute("data-lang")); });
+    b.addEventListener("click", function () {
+      setLang(b.getAttribute("data-lang"));
+      try { localStorage.setItem("explainer-lang", lang); } catch (e) { /* file:// may refuse storage */ }
+    });
   });
   var saved = null;
   try { saved = localStorage.getItem("explainer-lang"); } catch (e) { /* ignore */ }
-  setLang(saved === "en" ? "en" : "de");
+  setLang(saved || (/^de\b/i.test(navigator.language || "") ? "de" : "en"));
   if (window.matchMedia) {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () { drawLoop(); });
   }

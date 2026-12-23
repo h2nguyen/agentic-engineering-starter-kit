@@ -105,6 +105,10 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
   clone the kit outside the project, like every other document.
 - The guide's path for an existing project began with a `CLAUDE.md` at which the
   installer then stopped.
+- `docs/explainers/self-improving-agents.html` starts in German or English, by
+  the browser's language, and no longer in German for everyone. Its labels say
+  what is in the kit, what is opt-in and what is deferred, instead of what was
+  new when the page was written.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared
   registry although its entries carry no number. The checklist in
