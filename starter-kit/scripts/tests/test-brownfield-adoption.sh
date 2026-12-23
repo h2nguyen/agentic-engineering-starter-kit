@@ -202,6 +202,22 @@ case "$_dry" in
   *) bad "lint still does not run the gates" ;;
 esac
 
+# Make runs the first target it reads when it is started without a name. A
+# project whose bare `make` starts its development server must still get that
+# after the include line, at whatever place in its Makefile the line stands.
+default_goal() { # $1 = Makefile content, as a printf format; prints what a bare `make` would run
+  printf "$1" > "$R/default-goal.mk"
+  ( cd "$R" && make -n -f default-goal.mk 2>&1 | sed -n '1p' ); rm -f "$R/default-goal.mk"; }
+own='.PHONY: dev lint\ndev:\n\t@echo dev server\nlint:\n\t@echo lint\n'
+for place in "first:include registry.mk\n$own" "last:${own}include registry.mk\n" \
+             "first, own goal set after it:include registry.mk\n.DEFAULT_GOAL := lint\n$own" \
+             "first, own goal set before it:.DEFAULT_GOAL := lint\ninclude registry.mk\n$own"; do
+  case "$place" in *'.DEFAULT_GOAL'*) want='echo lint' ;; *) want='echo dev server' ;; esac
+  got="$(default_goal "${place#*:}")"
+  [ "$got" = "$want" ] && ok "a bare 'make' still runs the project's own default target (registry.mk included ${place%%:*})" \
+    || bad "registry.mk included ${place%%:*}: a bare 'make' now runs '$got' instead of '$want'"
+done
+
 # An upgrade is a re-run into a repository whose own Makefile predates a gate.
 # The installer used to look for the drift gate alone and call the lint target
 # verified, so the reader of a re-run was told all was chained when one gate

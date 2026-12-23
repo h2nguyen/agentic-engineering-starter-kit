@@ -60,6 +60,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 <!-- category: Fixed -->
 ### Fixed
 
+- `make` without a target runs the first target it reads. With `include registry.mk` above your own targets, that was `registry-generate`, which rewrites the changelog. It is now your own first target again, or the `.DEFAULT_GOAL` you set, wherever in your Makefile the include line stands. In an installed Makefile a bare `make` runs `lint`. You get this with the newer `registry.mk` (upgrade step 2).
 - `registry_tool.py adopt --registry changelog` moved the whole released history into the new `[Unreleased]` fragment when the version headings were not written as `## [1.2.0]`, and the next release would have published it again under its own number. Every version heading now ends the section: `## 1.2.0`, `# 1.2.0`, and the `### 1.2.1` some release tools write. The drift check reads the same headings. If your changelog went through this, restore `CHANGELOG.md` from the commit before the adoption, delete the `…-migrated-from-changelog.md` fragment and adopt again.
 - On a changelog without an `[Unreleased]` section, `adopt` now says what to do: add that heading above the newest version and run it again.
 - The `registry-conflict-triage` skill no longer drops a released section of the

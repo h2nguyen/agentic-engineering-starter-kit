@@ -55,6 +55,9 @@ markers="$(grep -c '>>> starter-kit registries >>>' "$R/.gitattributes")"
 [ "$markers" -eq 1 ] && ok ".gitattributes carries the registry block marker exactly once" || bad "marker present $markers times"
 attrs="$(grep -c '^CHANGELOG.md .*merge=union' "$R/.gitattributes")"
 [ "$attrs" -eq 1 ] && ok "and the CHANGELOG.md merge attribute exactly once" || bad "CHANGELOG.md attribute present $attrs times"
+[ "$( cd "$R" && make -n 2>/dev/null )" = "$( cd "$R" && make -n lint 2>/dev/null )" ] \
+  && ok "a bare 'make' runs lint, the first target of the installed Makefile" \
+  || bad "a bare 'make' does not run lint but: $( cd "$R" && make -n 2>&1 | sed -n '1p' )"
 grep -q 'registry block already present' "$WORK/run2.log" \
   && ok "second run reports the block as already present" || bad "second run did not recognise its own block"
 # A re-run is how the Level-4 layer and newer kit files arrive, so its output

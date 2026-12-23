@@ -17,6 +17,10 @@
 # name this machine gives it (python3, python, py -3). To choose one yourself:
 #     make lint PYTHON=/path/to/python
 
+# `make` without a target runs the first target it reads. This line and the last
+# one keep that place for your Makefile, wherever in it you include this file.
+_REGISTRY_MK_GOAL := $(.DEFAULT_GOAL)
+
 .PHONY: registry-generate registry-list registry-drift registry-ids kb-shape \
         graph-links graph-impact graph-coverage ci-lint-coverage constitution \
         agent-feedback kit-status registry-test
@@ -111,3 +115,5 @@ registry-test:
 	./scripts/tests/test-parallel-merge.sh
 	./scripts/tests/test-graph-links.sh
 	./scripts/tests/test-python-launcher.sh
+
+.DEFAULT_GOAL := $(_REGISTRY_MK_GOAL)
