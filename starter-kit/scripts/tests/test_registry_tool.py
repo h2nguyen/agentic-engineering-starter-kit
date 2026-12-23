@@ -1520,6 +1520,14 @@ class TestAdoptTolerance(RegistryTestCase):
         with open(path, "rb") as fh:
             self.assertEqual(fh.read(), before)
 
+    def test_a_file_a_windows_shell_wrote_is_converted_from_utf_16(self):
+        # PowerShell 5 redirects into UTF-16; read as ISO-8859-1 it would keep
+        # a NUL after every letter.
+        path = self.write("CHANGELOG.md", "")
+        with open(path, "wb") as fh:
+            fh.write("# C\n".encode("utf-16"))
+        self.assertIn("iconv -f UTF-16 -t UTF-8 CHANGELOG.md", self.adopt()[1])
+
     def test_a_changelog_a_release_tool_writes_is_told_both_ways_on(self):
         # It has no [Unreleased] section and never will: the installer said to
         # adopt it, adopt said only that the heading is missing.

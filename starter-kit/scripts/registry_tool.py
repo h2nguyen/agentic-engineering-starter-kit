@@ -287,10 +287,12 @@ def read_text(path: str, encoding: str = "utf-8") -> str:
             shown = os.path.relpath(path)
             line = exc.object[:exc.start].count(b"\n") + 1
             source, copy = shlex.quote(shown), shlex.quote(shown + ".utf8")
+            wide = exc.object[:2] in (b"\xff\xfe", b"\xfe\xff")  # what PowerShell 5 redirects into
+            guess = "UTF-16" if wide else "ISO-8859-1"
             raise RegistryError(
                 f"{shown}:{line} — not UTF-8, the one encoding this tool reads.\n"
-                f"  Convert the file and run this again. From ISO-8859-1, for instance:\n"
-                f"      iconv -f ISO-8859-1 -t UTF-8 {source} > {copy} && mv {copy} {source}"
+                f"  Convert the file and run this again. From {guess}, for instance:\n"
+                f"      iconv -f {guess} -t UTF-8 {source} > {copy} && mv {copy} {source}"
             ) from None
 
 
