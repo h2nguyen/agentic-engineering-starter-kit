@@ -6,7 +6,8 @@ Ready-to-copy templates for bootstrapping the agentic engineering setup describe
 
 The kit is **tool-agnostic**: the templates' content works with any agentic coding
 tool, and `bootstrap.sh` installs them to the file locations your tool expects
-(Claude Code, `AGENTS.md`-convention tools, Cursor, GitHub Copilot — guide § 3.10).
+(Claude Code, OpenAI Codex and other tools that read `AGENTS.md`, Cursor, GitHub
+Copilot — guide § 3.10).
 
 > Nothing in this directory is auto-loaded by any agentic tool — it only
 > becomes active once installed to the canonical paths in a target repo

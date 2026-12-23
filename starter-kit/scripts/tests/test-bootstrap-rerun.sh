@@ -229,6 +229,14 @@ K="$WORK/kit-root"; mkdir -p "$K"; cp -R "$KIT_DIR" "$K/starter-kit"; : > "$K/AG
   || bad "the installer installed the kit into its own repository (exit $rc)"
 grep -q -- '--target' "$WORK/self.log" && ok "and it says to name the repository to install into" \
   || bad "the refusal does not mention --target"
+# starter-kit/ itself is no project either. Standing in it, "./bootstrap.sh
+# --tool claude" put the constitution and the gates among the templates.
+for how in "" "--target ."; do
+  ( cd "$K/starter-kit" && ./bootstrap.sh --tool claude $how > "$WORK/inside.log" 2>&1 ); rc=$?
+  [ "$rc" -ne 0 ] && [ ! -e "$K/starter-kit/CLAUDE.md" ] && [ ! -e "$K/starter-kit/registries.json" ] \
+    && ok "run inside starter-kit/ with ${how:-no --target}, it refuses and writes nothing" \
+    || bad "run inside starter-kit/ with ${how:-no --target}, it installed the kit into its own templates (exit $rc)"
+done
 P="$WORK/copied-in"; fresh_repo "$P"; cp -R "$KIT_DIR" "$P/starter-kit"
 ( cd "$P" && ./starter-kit/bootstrap.sh --tool agents > "$WORK/copied-in.log" 2>&1 ); rc=$?
 [ "$rc" -eq 0 ] && [ -f "$P/AGENTS.md" ] \
@@ -1132,10 +1140,21 @@ before="$(tree "$R")"
   || bad "CLAUDE.md beside AGENTS.md was settled silently (exit $rc)"
 
 R="$WORK/no-tool"; fresh_repo "$R"; before="$(tree "$R")"
-"$BOOTSTRAP" --target "$R" > /dev/null 2>&1 < /dev/null; rc=$?
+"$BOOTSTRAP" --target "$R" > "$WORK/no-tool.log" 2>&1 < /dev/null; rc=$?
 [ "$rc" -ne 0 ] && [ "$(tree "$R")" = "$before" ] \
   && ok "no tool detected, no --tool, nobody to ask: the installer fails and writes nothing" \
   || bad "a repository with no agent tool was installed into without a tool being named (exit $rc)"
+# Someone who uses Codex does not know the kit calls it "agents". The refusals
+# say what each name stands for, and none joins the names with "|": pasted,
+# that installed for the first one into whatever directory the shell stood in.
+"$BOOTSTRAP" --target "$R" --tool codex > "$WORK/unknown-tool.log" 2>&1 < /dev/null; rc=$?
+[ "$rc" -ne 0 ] && [ "$(tree "$R")" = "$before" ] \
+  && grep -q '^ *agents .*Codex' "$WORK/unknown-tool.log" && grep -q '^ *agents .*Codex' "$WORK/no-tool.log" \
+  && ok "with no tool, or one it does not know, the refusal says which name is Codex's" \
+  || bad "the refusals do not say that agents is the name for Codex (exit $rc)"
+! grep -hE -- '--tool [a-z]+\|' "$WORK/no-tool.log" "$WORK/several.log" "$WORK/two.log" \
+  && ok "and no refusal prints a command that a shell reads as a pipe" \
+  || bad "a refusal prints a command with | between the tool names"
 
 # With a terminal there is someone to ask. A pseudo-terminal stands in for
 # one; where the platform has none (Windows) the case is skipped, and says so.

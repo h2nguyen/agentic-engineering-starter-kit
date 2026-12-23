@@ -24,7 +24,8 @@ instead: it works without the kit.
 
 1. **Know the target.** You need the path of the project's git repository. If
    the user did not give one, ask.
-2. **Know the tool.** One of `claude`, `agents`, `cursor`, `copilot`. The
+2. **Know the tool.** One of `claude`, `agents`, `cursor`, `copilot`; `agents`
+   is OpenAI Codex and every other tool that reads `AGENTS.md`. The
    installer detects it from what the target already has (`.claude/` or
    `CLAUDE.md`, `.cursor/` or `.cursorrules`, `.github/copilot-instructions.md`,
    `AGENTS.md`).

@@ -56,6 +56,7 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - The lines to add to an existing Makefile are only the ones it lacks. Your own `lint:` line stays as it is, because make runs what both lines name.
 - Where the project already had a constitution, the installer says which parts of the kit's template your file may lack: the section `Debugging`, and the row of each rule that no session has loaded when it starts.
 - Where the project already had a changelog or a knowledge base, the installer also prints a search for the lines that tell people to write into that file. After `adopt` each entry is a new file, and an instruction such as "update CHANGELOG.md" sends the next session the wrong way.
+- Asked for a tool, or given a name it does not know, the installer lists the four names with what each stands for: `agents` is OpenAI Codex and every other tool that reads `AGENTS.md`. The README and `INSTALLING.md` say so too.
 - The rules that a session always loads are a third shorter. A default install
   on Claude Code loads 537 lines before the first question where it loaded 770
   (with `--source-paths`: 355 where it was 421). `comments-and-annotations`,
@@ -156,6 +157,8 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 - A first install now also stops where the project's own instructions, skills or reviewers are in `.claude/CLAUDE.md`, `.claude/AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `.cursor/skills`, `.cursor/agents`, `.cursor/commands`, `.github/skills`, `.github/agents`, `.github/prompts`, `.codex/skills` or `.codex/agents`. Before, it installed beside them without a word.
 - With `--tool claude --alongside-existing`, a project that keeps its constitution in `.claude/CLAUDE.md` no longer gets a second one at the root, which Claude Code would load beside it. `make constitution` reads the file where it is. You get the check by upgrade step 2.
 - On a machine without Python 3.9 the installer stops before it writes anything. It used to stop in the middle, with most of the kit installed, and the next run then left out every first-install step and the version record.
+- No refusal prints a command with `claude|agents|cursor|copilot` in it any more. Pasted into a shell, that is a pipe, and it installed for the first name into the directory the shell was in.
+- The installer refuses to install into `starter-kit/` itself. Run from inside it, `./bootstrap.sh --tool claude` put a constitution and the gates among the templates.
 - The commands the installer prints quote a path with a space or an umlaut in it. `kit-status.sh --target …` ended with "No such file or directory" there.
 - The rules no longer contradict themselves. A TODO needs a tracking id, and the
   audience check no longer sends that id away. A changelog counts as a shared

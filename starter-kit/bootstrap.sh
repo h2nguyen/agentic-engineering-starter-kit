@@ -112,10 +112,12 @@ q() {
 # is right when a project holds a copy of starter-kit/. It is wrong in the
 # kit's own repository: that one carries the guide beside starter-kit/, and
 # agent instructions of its own, so detection would succeed and the kit would
-# be installed into itself.
-if [ "$TARGET_GIVEN" -eq 0 ] && [ -f "$TARGET/AGENTIC-ENGINEERING-GUIDE.md" ] \
-   && [ "$(cd "$TARGET" && pwd -P)" = "$(cd "$KIT_DIR/.." && pwd -P)" ]; then
-  echo "ERROR: this is the starter kit's own repository, not a project to install into." >&2
+# be installed into itself. starter-kit/ is never a project, named or not.
+_target_real="$(cd "$TARGET" && pwd -P)"
+if [ "$_target_real" = "$(cd "$KIT_DIR" && pwd -P)" ] \
+   || { [ "$TARGET_GIVEN" -eq 0 ] && [ -f "$TARGET/AGENTIC-ENGINEERING-GUIDE.md" ] \
+        && [ "$_target_real" = "$(cd "$KIT_DIR/.." && pwd -P)" ]; }; then
+  echo "ERROR: $TARGET is the starter kit itself, not a project to install into." >&2
   echo "Name the repository the kit should be installed into:" >&2
   echo "    $(q "$0") --target /path/to/your-repo" >&2
   exit 1
@@ -126,7 +128,6 @@ fi
 # commits the clone as an embedded repository. A copy of starter-kit/ alone at
 # the project's root stays allowed: that is the documented copy-and-delete path.
 _kit_repo="$(cd "$KIT_DIR/.." && pwd -P)"
-_target_real="$(cd "$TARGET" && pwd -P)"
 if [ -f "$_kit_repo/AGENTIC-ENGINEERING-GUIDE.md" ] && [ "$_kit_repo" != "$_target_real" ]; then
   case "$_kit_repo/" in
     "$_target_real"/*)
@@ -175,6 +176,15 @@ if [ -z "$TOOL" ] && [ -f "$TARGET/.starter-kit-version" ]; then
   esac
 fi
 
+# The values of --tool. One line each, not "claude|agents|…": typed at a
+# prompt that is a pipe, and the installer runs for the first name alone.
+tool_names() {
+  echo "    claude   Claude Code"
+  echo "    agents   OpenAI Codex, and other tools that read AGENTS.md"
+  echo "    cursor   Cursor"
+  echo "    copilot  GitHub Copilot"
+}
+
 # Decided before anything is written: --tool, else the recorded tool, else the
 # one tool detected, else a question. Several detected tools are a question
 # too, and with nobody at a terminal to answer it the run ends here, with the
@@ -185,11 +195,16 @@ if [ -z "$TOOL" ]; then
   case "$CANDIDATES" in
     "")
       if [ -t 0 ]; then
-        printf "No agentic tool detected in %s.\nWhich tool will this repo use? [claude/agents/cursor/copilot]: " "$TARGET"
+        printf "No agentic tool detected in %s.\n" "$TARGET"
+        tool_names
+        printf "Which tool will this repo use? [claude/agents/cursor/copilot]: "
         read -r TOOL
       else
-        echo "ERROR: no agentic tool detected and no --tool given." >&2
-        echo "Re-run with: ./bootstrap.sh --tool claude|agents|cursor|copilot" >&2
+        {
+          echo "ERROR: no agentic tool detected in $TARGET, and no --tool was given."
+          echo "Nothing was written. Run the same command again with --tool <tool> added; <tool> is one of:"
+          tool_names
+        } >&2
         exit 1
       fi
       ;;
@@ -203,8 +218,8 @@ if [ -z "$TOOL" ]; then
         {
           echo "ERROR: more than one agentic tool is set up in $TARGET, and no --tool was given:"
           printf '%s\n' "$DETECTED" | sed 's/^\([a-z]*\) *\(.*\)$/  \1 (\2)/'
-          echo "The installer does not pick one for you. Name the primary tool; nothing was written:"
-          echo "    $(q "$0") --tool $CANDIDATES --target $(q "$TARGET")"
+          echo "The installer does not pick one for you, and nothing was written. Run the same command"
+          echo "again with --tool <tool> added, naming the primary one."
         } >&2
         exit 1
       fi
@@ -217,7 +232,7 @@ if [ -z "$TOOL" ]; then
 fi
 case "$TOOL" in
   claude|agents|cursor|copilot) ;;
-  *) echo "ERROR: unknown tool '$TOOL' (expected claude|agents|cursor|copilot)" >&2; exit 1 ;;
+  *) { echo "ERROR: unknown tool '$TOOL'. Nothing was written. The tool is one of:"; tool_names; } >&2; exit 1 ;;
 esac
 
 # The globs go into a YAML header between double quotes. One that cannot be

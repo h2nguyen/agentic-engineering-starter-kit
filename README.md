@@ -5,8 +5,8 @@ the practice of treating AI coding agents as team members with versioned
 conventions, guardrails, workflows, and feedback loops, so every agent session
 starts with the accumulated knowledge of all previous ones.
 
-Works with any agentic coding tool — Claude Code, `AGENTS.md`-convention tools,
-Cursor, GitHub Copilot (guide § 3.10). Extracted from a mature production
+Works with Claude Code, OpenAI Codex and other tools that read `AGENTS.md`,
+Cursor, and GitHub Copilot (guide § 3.10). Extracted from a mature production
 repository (called *the reference project* throughout the guide) and fully
 de-branded: its material is illustration, never prescription.
 
@@ -60,7 +60,7 @@ installs runs on `ubuntu-latest`.
 2. **Script.** From a checkout of this repository:
    ```bash
    ./starter-kit/bootstrap.sh --target /path/to/your-repo                 # detects your tool; asks if it finds none, or several
-   ./starter-kit/bootstrap.sh --target /path/to/your-repo --tool claude   # claude | agents | cursor | copilot
+   ./starter-kit/bootstrap.sh --target /path/to/your-repo --tool claude   # or agents (Codex and others), cursor, copilot
    ```
    It installs to that tool's expected locations, never overwrites a file and
    is safe to re-run. A first install into a repository that already has agent
