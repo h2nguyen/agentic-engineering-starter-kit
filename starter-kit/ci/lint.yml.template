@@ -1,7 +1,8 @@
-# Installed as .github/workflows/lint.yml where there was no such file; with a
-# workflow of your own, fold these steps into that one instead. Adapt the
-# runner, the checkout action version and the language setup to the project;
-# the load-bearing part is the last step.
+# Installed as .github/workflows/lint.yml where there was no such file. If a
+# workflow of your own has a job called `lint` too, rename one of the two, or
+# move these steps into yours, delete this file and list it in
+# .starter-kit-declined. Adapt the runner, the checkout action version and the
+# language setup to the project; the load-bearing part is the last step.
 #
 # It invokes the AGGREGATE target. That is deliberate and it is the entire
 # design: a workflow that lists sub-targets individually starts correct and

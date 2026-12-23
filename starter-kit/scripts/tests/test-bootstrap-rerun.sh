@@ -1792,6 +1792,28 @@ grep -q $'\r' "$R2-clone/notes.txt" \
   && ok "control — it is a CRLF checkout, and the project's own files are left to git's setting" \
   || bad "control: the clone has no CRLF file, so this measures nothing"
 
+echo "=== a project with a lint job of its own ==="
+# GitHub knows a required check by its job's name alone. Two jobs of one name are
+# one check, and its result can hold up every merge.
+own_job() { # $1 = what stands under `jobs:` → what the run says about a job of that name
+  X="$WORK/own-job"; rm -rf "$X"; fresh_repo "$X"; mkdir -p "$X/.github/workflows"
+  printf 'name: ci\non:\n  workflow_call:\n    outputs:\n      lint:\n        value: x\njobs:\n%b' "$1" > "$X/.github/workflows/ci.yml"
+  "$BOOTSTRAP" --tool agents --target "$X" </dev/null 2>&1 | tr -s ' \n' '  ' | grep -oE "\.github/workflows/[a-z.]+ has a job named 'lint' too\."
+}
+body='    runs-on: ubuntu-latest\n    steps:\n      - name: lint\n        run: npm run lint\n'
+left=""
+for jobs in "  lint:\n$body" "  test:\n$body\n  lint: # ours\n$body" "  style:\n    name: \"lint\"\n$body"; do
+  [ "$(own_job "$jobs")" = ".github/workflows/ci.yml has a job named 'lint' too." ] || left="$left [${jobs%%:*}]"
+done
+[ -z "$left" ] && ok "a job of the project that is also called lint is named, with what to do about it" \
+  || bad "a second job called lint is not named:$left"
+left=""
+for jobs in "  style:\n$body" "  lint:\n    name: ESLint\n$body" "  lint:\n    strategy:\n      matrix:\n        node: [22, 24]\n$body" "  lint:\n    uses: ./.github/workflows/style.yml\n"; do
+  [ -z "$(own_job "$jobs")" ] || left="$left [$jobs]"
+done
+[ -z "$left" ] && ok "control: a job GitHub shows under another name is not" \
+  || bad "control: a job that GitHub shows under another name is called a second lint:$left"
+
 echo "=== a project whose CI is not GitHub's ==="
 # GitLab never reads .github/workflows/. The install wrote the workflow there
 # all the same, and the coverage gate then said that CI invokes 'make lint'.

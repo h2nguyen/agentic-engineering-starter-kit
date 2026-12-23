@@ -993,6 +993,27 @@ say_makefile() {
   echo "     run your tests, your linter and your type check, put their targets on the new line too:"
   echo "     the installed workflow runs 'make lint' and nothing else."
 }
+# GitHub names a check after the job's `name:`, or else its key; a matrix and a
+# called workflow add to that name. Prints each other workflow with a check `lint`.
+other_lint_jobs() {
+  local _w
+  for _w in "$TARGET"/.github/workflows/*.yml "$TARGET"/.github/workflows/*.yaml; do
+    [ -f "$_w" ] && [ "${_w##*/}" != lint.yml ] || continue
+    awk '
+      function job_ends() { if (name == "lint" && !longer) hit = 1; name = "" }
+      /^[ \t\r]*(#|$)/ { next }
+      /^[^ ]/ { job_ends(); in_jobs = ($1 ~ /^jobs:/); key = 0; next }
+      !in_jobs { next }
+      { match($0, /^ +/); word = $1; gsub(/[\042\047:\r]/, "", word) }
+      !key { key = RLENGTH }
+      RLENGTH == key { job_ends(); name = word; longer = 0; field = 0; next }
+      !field { field = RLENGTH }
+      RLENGTH == field && word == "name" { name = $0; sub(/^ *name:/, "", name); sub(/ #.*$/, "", name); gsub(/[\042\047 \r]/, "", name) }
+      RLENGTH == field && (word == "strategy" || word == "uses") { longer = 1 }
+      END { job_ends(); exit !hit }' "$_w" && printf '%s\n' "${_w#"$TARGET"/}"
+  done
+  return 0
+}
 say_adopt() {
   local _file _reg
   for _file in CHANGELOG.md docs/DEBUGGING-KNOWLEDGE-BASE.md; do
@@ -1151,7 +1172,13 @@ else
   case " ${INSTALLED[*]:-} " in
     *" .github/workflows/lint.yml "*)
       echo "     - .github/workflows/lint.yml, above 'make lint': the step that installs what your project"
-      echo "       needs for its tests ('npm ci', for instance). A CI run starts from a clean clone." ;;
+      echo "       needs for its tests ('npm ci', for instance). A CI run starts from a clean clone."
+      other_lint_jobs | while IFS= read -r _w; do
+        echo "     - $_w has a job named 'lint' too. GitHub tells required checks"
+        echo "       apart by the job's name alone, so the two can block a merge. Rename one of them. Or"
+        echo "       take the steps of the kit's lint.yml over into yours, delete that file and list"
+        echo "       .github/workflows/lint.yml in $DECLINE_LIST."
+      done ;;
   esac
   if [ -n "$OTHER_CI" ]; then
     echo "     - $OTHER_CI: add a job that runs 'make lint' for every pull or merge request. It needs"

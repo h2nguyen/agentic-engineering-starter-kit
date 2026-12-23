@@ -24,6 +24,10 @@ Released sections are immutable — errata go under a new `[Unreleased]` bullet.
 ### Added
 
 - `make constitution` prints a note where a `CLAUDE.md`, at the root or in `.claude/`, does not import the `AGENTS.md` at the root, because Claude Code then reads only `CLAUDE.md`. The exit status does not change. The remedy is the line `@AGENTS.md` in `CLAUDE.md`, or `@../AGENTS.md` in `.claude/CLAUDE.md`.
+- Where a workflow of the project already has a job called `lint`, the installer
+  names that file. The kit's workflow has a job of the same name, GitHub tells
+  required checks apart by the job's name alone, and two of one name can block a
+  merge. Rename one of the two, or move the steps of the kit's `lint.yml` into yours.
 - On Claude Code the installer adds `.claude/.gitignore`. It keeps the git worktrees that Claude Code makes under `.claude/worktrees/`, and one person's `settings.local.json`, out of a commit. Without it, `git add -A` beside a `claude --worktree` session commits that checkout as a repository inside yours. You get the file by upgrade step 1. Where you have a `.claude/.gitignore`, the installer prints the line it lacks.
 - The guide says how to run several sessions at once: each in a git worktree of its own (§ 3.11).
 - The guide says what a cloud agent needs from a project (§ 3.7): one script that prepares a fresh machine, its place in the constitution, the network while it runs, and keys as secrets of the tool. The table in § 3.10 names the place each tool calls the script from. What the kit installs works there as it is.

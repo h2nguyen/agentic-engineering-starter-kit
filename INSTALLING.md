@@ -98,6 +98,11 @@ instead: it works without the kit.
    - The project had a Makefile: add the lines it printed. If `make lint` does
      not run the project's tests, linter and type check yet, put their targets
      on the new `lint:` line too.
+   - It named a workflow that has a job called `lint` too: ask the user which
+     of the two gets another name, or whether the steps of the kit's `lint.yml`
+     move into theirs. In that case delete the kit's file and list
+     `.github/workflows/lint.yml` in the target's `.starter-kit-declined`.
+     GitHub tells required checks apart by the job's name alone.
    - The project had a changelog or a knowledge base: run the `adopt` command
      it printed. From then on nobody types into that file: run the search it
      printed as well, and correct, with the user's approval, every line that
