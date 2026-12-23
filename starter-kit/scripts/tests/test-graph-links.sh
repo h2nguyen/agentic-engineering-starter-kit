@@ -309,6 +309,50 @@ EOF
   ok "an allowlist entry for a link that resolves again is reported as stale"
 }
 
+# ---------------------------------------------------------------------------
+# The shape gate reads the assembled knowledge base: entries, and not what only
+# looks like one.
+# ---------------------------------------------------------------------------
+shape_gate() { ( cd "$1" && ./scripts/check-kb-shape.sh 2>&1 ); }
+
+contract_shape_gate_reads_entries() {
+  local repo="$WORK/shape" out entry
+  scaffold "$repo" .claude/rules
+  entry="$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-14-flaky-fixture.md"
+
+  write_entry "$repo" flaky-fixture ""
+  out="$(shape_gate "$repo")" && ok "a Related line with nothing on it is nothing, in any bash" \
+    || { bad "an empty Related line failed the shape gate"; show "$out"; }
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # A '## ' line in a sample, a longer fence around a shorter one, tildes.
+  # shellcheck disable=SC2016
+  printf '\n```markdown\n## Heading in the sample\n```\n\n````text\n```\n## Another\n````\n\n~~~\n## Third\n~~~\n' >> "$entry"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && ok "a '## ' line in an entry's code block is not an entry heading" \
+    || { bad "a '## ' line in an entry's code block failed the shape gate"; show "$out"; }
+
+  { printf '# Debugging Knowledge Base\n\n## How to use this file\n\nSearch it first.\n'
+    sed 1d "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"; } > "$repo/kb.new"
+  mv "$repo/kb.new" "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.md"
+  out="$(shape_gate "$repo")" && ok "the project's own section above the entries is left alone" \
+    || { bad "the project's own section above the entries failed the shape gate"; show "$out"; }
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  printf '\n## Not an entry\n' >> "$entry"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && { bad "a malformed heading among the entries passed"; show "$out"; } \
+    || ok "control: a malformed heading among the entries still fails"
+
+  write_entry "$repo" flaky-fixture "RULE:testing"
+  # shellcheck disable=SC2016
+  printf '\n```\nnever closed\n' >> "$entry"
+  printf '# Later one\n\n**Symptom:** only this field.\n' > "$repo/docs/DEBUGGING-KNOWLEDGE-BASE.d/2026-11-15-later.md"
+  ( cd "$repo" && "$PY" scripts/registry_tool.py generate >/dev/null 2>&1 )
+  out="$(shape_gate "$repo")" && { bad "an entry below an unclosed code block was not checked"; show "$out"; } \
+    || ok "control: an entry below a code block that is never closed is still checked"
+}
+
 echo "=== control: what the older gates let through (this MUST reproduce the defect) ==="
 control_dangling_link_is_silent
 
@@ -324,6 +368,10 @@ else
   contract_layout_without_claude
   contract_immutable_citer_is_allowlisted
 fi
+
+echo ""
+echo "=== contract: the shape gate reads entries ==="
+contract_shape_gate_reads_entries
 
 echo ""
 echo "=== $pass passed, $fail failed ==="

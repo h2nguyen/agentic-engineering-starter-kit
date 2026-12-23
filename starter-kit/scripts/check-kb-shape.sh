@@ -75,6 +75,22 @@ SLUG_ID="${PREFIX}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*"
 NUM_ID="${PREFIX}-[0-9]{${WIDTH}}"
 ANY_ID="(${SLUG_ID}|${NUM_ID})"
 
+# What the checks read: the file, with a blank line in place of what only looks
+# like the shape of an entry — a code block, and the headings of the project's
+# own text around the generated region. Blanked, so line numbers stay true.
+READ="$(mktemp)"; trap 'rm -f "$READ"' EXIT
+awk -v entry="## ${PREFIX}-" '
+  NR == FNR { if (/BEGIN GENERATED: /) region = 1; next }
+  index($0, entry) == 1 { fence = ""; print; next }
+  { bare = $0; sub(/^ ? ? ?/, "", bare) }
+  fence != "" { if (index(bare, fence) == 1) fence = ""; print ""; next }
+  match(bare, /^(```+|~~~+)/) { fence = substr(bare, 1, RLENGTH); print ""; next }
+  /BEGIN GENERATED: / { inside = 1 }
+  /END GENERATED: / { inside = 0 }
+  region && !inside && /^## / { print ""; next }
+  { print }
+' "$KB" "$KB" > "$READ"
+
 # 1. Heading shape
 while IFS=: read -r lineno rest; do
   if ! printf '%s' "$rest" | grep -qE "^## ${ANY_ID}: .+"; then
@@ -83,13 +99,13 @@ while IFS=: read -r lineno rest; do
     echo "            or '## ${PREFIX}-$(printf '%0*d' "$WIDTH" 0 | tr '0' 'N'): <title>'"
     fail=1
   fi
-done < <(grep -n '^## ' "$KB" || true)
+done < <(grep -n '^## ' "$READ" || true)
 
 # 2. One scheme per file. A file that mixes them has drifted: the two grammars
 #    sort differently and cite differently, and readers stop being able to tell
 #    at a glance whether an identifier is complete.
-slug_count="$(grep -cE "^## ${SLUG_ID}: " "$KB" || true)"
-num_count="$(grep -cE "^## ${NUM_ID}: " "$KB" || true)"
+slug_count="$(grep -cE "^## ${SLUG_ID}: " "$READ" || true)"
+num_count="$(grep -cE "^## ${NUM_ID}: " "$READ" || true)"
 if [ "$slug_count" -gt 0 ] && [ "$num_count" -gt 0 ]; then
   echo "FAIL: $KB — mixes both identifier schemes ($slug_count slug, $num_count numeric)."
   echo "      Pick the one declared in registries.json; migrating existing"
@@ -99,7 +115,7 @@ if [ "$slug_count" -gt 0 ] && [ "$num_count" -gt 0 ]; then
 fi
 
 # 3. Unique identifiers
-dups="$(grep -oE "^## ${ANY_ID}" "$KB" | sort | uniq -d || true)"
+dups="$(grep -oE "^## ${ANY_ID}" "$READ" | sort | uniq -d || true)"
 if [ -n "$dups" ]; then
   echo "FAIL: $KB — duplicate entry identifiers (identifiers are stable and never reused):"
   printf '%s\n' "$dups"
@@ -123,14 +139,14 @@ awk -v kb="$KB" '
   /^## / { flush(); id = $2; sub(/:$/, "", id); startline = NR; body = ""; next }
   { body = body "\n" $0 }
   END { flush(); exit bad }
-' "$KB" || fail=1
+' "$READ" || fail=1
 
 # 5. Related-line token syntax
 TOKEN="(${SLUG_ID}|${NUM_ID}|${ADR_PREFIX}-[0-9]{4}-[0-9]{2}-[0-9]{2}-[a-z0-9]+(-[a-z0-9]+)*|${ADR_PREFIX}-[0-9]{${ADR_WIDTH}}|(RULE|SKILL|AGENT|COMMAND|SCRIPT|DOC):[A-Za-z0-9._/-]+)"
 while IFS=: read -r lineno rest; do
   tokens="$(printf '%s' "$rest" | sed -E 's/^\*\*Related:\*\* *//')"
   IFS=',' read -ra toks <<< "$tokens"
-  for t in "${toks[@]}"; do
+  for t in ${toks[@]+"${toks[@]}"}; do   # an empty line: no element, an error in bash 3.2 under set -u
     t="$(printf '%s' "$t" | sed -E 's/^ +| +$//g')"
     [ -z "$t" ] && continue
     if ! printf '%s' "$t" | grep -qE "^${TOKEN}$"; then
@@ -139,7 +155,7 @@ while IFS=: read -r lineno rest; do
       fail=1
     fi
   done
-done < <(grep -n '^\*\*Related:\*\*' "$KB" || true)
+done < <(grep -n '^\*\*Related:\*\*' "$READ" || true)
 
 if [ "$fail" -ne 0 ]; then
   echo ""
