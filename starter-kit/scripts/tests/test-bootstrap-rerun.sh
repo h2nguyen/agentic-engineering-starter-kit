@@ -144,7 +144,7 @@ grep -q "under 'test:'" "$WORK/run1.log" \
   || bad "the next steps never say that the installed Makefile runs none of the project's tests"
 # Green on the machine that installed it, red on the pull request: a CI run has
 # the repository and not what the project's tests need to start.
-grep -q 'installs what your project needs' "$WORK/run1.log" \
+tr '\n' ' ' < "$WORK/run1.log" | tr -s ' ' | grep 'installs what your project needs for its tests' >/dev/null \
   && grep -B 6 'run: make lint' "$R/.github/workflows/lint.yml" | grep -q '#   - run: npm ci' \
   && ok "the next steps and the workflow say where the project's dependencies are installed in CI" \
   || bad "neither the next steps nor the workflow say that CI starts without the project's dependencies"
